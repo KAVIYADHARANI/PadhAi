@@ -13,6 +13,8 @@
 import { signalRecorder } from "./recorder";
 import { focusEvaluator } from "./focusEvaluator";
 import { reminderManager } from "./reminderManager";
+import { DrowsinessDetector } from "./drowsiness";
+import { DEFAULT_BASELINE, SessionCalibrator } from "./calibration";
 import {
   CameraState,
   CameraStudyMode,
@@ -33,6 +35,8 @@ export class SignalManager {
   private targetIntervalMs = 125; // ~8 FPS
   private isProcessing = false;
   private isTabVisible = true;
+  private drowsinessDetector = new DrowsinessDetector();
+  private calibrator = new SessionCalibrator(15_000);
 
   private state: CameraState = {
     isEnabled: false,
@@ -42,6 +46,7 @@ export class SignalManager {
     qualityScore: 100,
     isLowQuality: false,
     error: null,
+    modelStatus: "loading",
   };
 
   private signalsListeners: Set<SignalsListener> = new Set();
@@ -96,12 +101,31 @@ export class SignalManager {
       this.notifyState();
     }
 
-    // Evaluate focus and gaze state
+    const nowMs = payload.timestamp || Date.now();
+    const isAiModelReady = this.state.modelStatus === "ready";
+
+    // Only calibrate and score drowsiness when real MediaPipe landmarks are active
+    let baseline = DEFAULT_BASELINE;
+    let drowsinessScore = 0;
+
+    if (isAiModelReady) {
+      baseline = this.calibrator.addSample(payload, nowMs);
+      const dMetrics = this.drowsinessDetector.processSignal(
+        payload,
+        baseline,
+        this.state.mode,
+        "balanced"
+      );
+      drowsinessScore = dMetrics.score;
+    }
+
     focusEvaluator.process(payload, {
       cameraEnabled: this.state.isEnabled && this.state.isStreaming,
       tabVisible: this.isTabVisible,
-      studyMode: this.state.mode,
-      nowMs: payload.timestamp || Date.now(),
+      studyMode: isAiModelReady ? this.state.mode : "presence_only",
+      drowsinessScore,
+      eyeClosureThreshold: baseline.closedThreshold,
+      nowMs,
     });
 
     this.signalsListeners.forEach((l) => l(payload));
@@ -139,13 +163,20 @@ export class SignalManager {
       this.mediaStream = stream;
       this.state.hasPermission = true;
 
-      // 3. Create hidden off-screen video element
+      // 3. Create hidden off-screen video element (must stay in layout tree for frame decoding)
       if (!this.videoElement) {
         this.videoElement = document.createElement("video");
         this.videoElement.playsInline = true;
         this.videoElement.muted = true;
         this.videoElement.autoplay = true;
-        this.videoElement.style.display = "none";
+        this.videoElement.style.position = "fixed";
+        this.videoElement.style.top = "-9999px";
+        this.videoElement.style.left = "-9999px";
+        this.videoElement.style.width = "640px";
+        this.videoElement.style.height = "480px";
+        this.videoElement.style.opacity = "0";
+        this.videoElement.style.pointerEvents = "none";
+        this.videoElement.style.zIndex = "-9999";
         document.body.appendChild(this.videoElement);
       }
 
@@ -185,15 +216,26 @@ export class SignalManager {
     this.notifyState();
 
     focusEvaluator.reset();
+    this.drowsinessDetector.reset();
+    this.calibrator.reset();
     reminderManager.dismiss();
   }
 
   private initWorker(): void {
     try {
+      this.state.modelStatus = "loading";
+      this.notifyState();
+
       this.worker = new Worker(
         new URL("../workers/face-signals.worker.ts", import.meta.url),
         { type: "module" }
       );
+
+      this.worker.onerror = (err) => {
+        console.error("[SignalManager] Worker thread error:", err);
+        this.state.modelStatus = "fallback";
+        this.notifyState();
+      };
 
       this.worker.onmessage = (event: MessageEvent<FaceWorkerOutMessage>) => {
         const msg = event.data;
@@ -201,14 +243,21 @@ export class SignalManager {
 
         if (msg.type === "SIGNALS") {
           this.notifySignals(msg.data);
-        } else if (msg.type === "INITIALIZED" && !msg.success) {
-          console.warn("[SignalManager] Worker initialization warning:", msg.error);
+        } else if (msg.type === "INITIALIZED") {
+          this.state.modelStatus = msg.success ? "ready" : "fallback";
+          if (!msg.success) {
+            console.warn("[SignalManager] Worker initialization notice:", msg.error);
+          }
+          this.notifyState();
         } else if (msg.type === "ERROR") {
           console.warn("[SignalManager] Worker processing error:", msg.error);
         }
       };
 
-      const initMsg: FaceWorkerInMessage = { type: "INIT" };
+      const initMsg: FaceWorkerInMessage = {
+        type: "INIT",
+        wasmLoaderPath: "/mediapipe/wasm",
+      };
       this.worker.postMessage(initMsg);
     } catch (workerErr) {
       console.error("[SignalManager] Failed to create face signals worker:", workerErr);
@@ -248,7 +297,7 @@ export class SignalManager {
         now - this.lastFrameTimestamp >= this.targetIntervalMs &&
         !this.isProcessing &&
         this.videoElement &&
-        this.videoElement.readyState >= 2 && // HAVE_CURRENT_DATA
+        (this.videoElement.readyState >= 2 || this.videoElement.videoWidth > 0) &&
         this.worker
       ) {
         this.lastFrameTimestamp = now;
@@ -260,12 +309,13 @@ export class SignalManager {
           const processMsg: FaceWorkerInMessage = {
             type: "PROCESS_FRAME",
             bitmap,
-            timestamp: now,
+            timestamp: Date.now(),
           };
           // Transfer bitmap to worker to avoid main-thread copy
           this.worker.postMessage(processMsg, [bitmap]);
-        } catch {
-          // Ignore transient capture error
+        } catch (captureErr) {
+          // Log transient capture error for diagnostics
+          console.warn("[SignalManager] Frame capture error:", captureErr);
         } finally {
           this.isProcessing = false;
         }

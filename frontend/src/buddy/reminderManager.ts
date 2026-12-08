@@ -30,6 +30,7 @@ export class ReminderManager {
   private quietMode = false;
   private listeners: Set<ReminderListener> = new Set();
   private unsubFocus: (() => void) | null = null;
+  private autoDismissTimeout: any = null;
 
   private lookAwayPhrases = [
     "Hey, shall we get back to this topic?",
@@ -111,6 +112,10 @@ export class ReminderManager {
   }
 
   public dismiss(): void {
+    if (this.autoDismissTimeout !== null) {
+      clearTimeout(this.autoDismissTimeout);
+      this.autoDismissTimeout = null;
+    }
     this.activeReminder = null;
     speechService.cancel();
     this.notify();
@@ -118,26 +123,42 @@ export class ReminderManager {
 
   public handleFocusEvent(event: FocusEvent): void {
     if (event.type === "focus_restored" || event.type === "state_changed") {
-      // Clear reminder when focus is naturally restored
-      if (this.activeReminder && event.state === "focused") {
-        this.activeReminder = null;
-        this.notify();
+      // Never auto-dismiss a drowsiness reminder early just because eyes reopened;
+      // let it stay visible for the full 10s (or until dismissed/accepted by the user).
+      // For look-away reminders, keep visible at least 7s so the learner can notice it.
+      if (
+        this.activeReminder &&
+        this.activeReminder.type === "look_away" &&
+        event.state === "focused"
+      ) {
+        const elapsed = Date.now() - this.activeReminder.timestamp;
+        if (elapsed >= 7000) {
+          this.dismiss();
+        }
       }
       return;
     }
 
     if (event.type === "sustained_look_away") {
       const phrase = this.lookAwayPhrases[Math.floor(Math.random() * this.lookAwayPhrases.length)];
+      const now = Date.now();
       const reminder: ActiveReminder = {
-        id: `look_away_${event.timestamp}`,
+        id: `look_away_${now}`,
         type: "look_away",
         message: phrase,
         spokenText: phrase,
-        timestamp: event.timestamp,
+        timestamp: now,
       };
 
       this.activeReminder = reminder;
       this.notify();
+
+      if (this.autoDismissTimeout !== null) {
+        clearTimeout(this.autoDismissTimeout);
+      }
+      this.autoDismissTimeout = setTimeout(() => {
+        this.dismiss();
+      }, 10000);
 
       // Trigger optional voice if enabled and not quiet
       if (this.proactiveVoiceEnabled && !this.quietMode && !speechService.isSpeaking()) {
@@ -146,16 +167,24 @@ export class ReminderManager {
     } else if (event.type === "possible_drowsiness") {
       const phrase =
         this.drowsinessPhrases[Math.floor(Math.random() * this.drowsinessPhrases.length)];
+      const now = Date.now();
       const reminder: ActiveReminder = {
-        id: `drowsy_${event.timestamp}`,
+        id: `drowsy_${now}`,
         type: "drowsiness",
         message: phrase,
         spokenText: phrase,
-        timestamp: event.timestamp,
+        timestamp: now,
       };
 
       this.activeReminder = reminder;
       this.notify();
+
+      if (this.autoDismissTimeout !== null) {
+        clearTimeout(this.autoDismissTimeout);
+      }
+      this.autoDismissTimeout = setTimeout(() => {
+        this.dismiss();
+      }, 10000);
 
       if (this.proactiveVoiceEnabled && !this.quietMode && !speechService.isSpeaking()) {
         speechService.speak(reminder.spokenText);
@@ -177,12 +206,24 @@ export class ReminderManager {
     };
     this.activeReminder = reminder;
     this.notify();
+
+    if (this.autoDismissTimeout !== null) {
+      clearTimeout(this.autoDismissTimeout);
+    }
+    this.autoDismissTimeout = setTimeout(() => {
+      this.dismiss();
+    }, 10000);
+
     if (this.proactiveVoiceEnabled && !this.quietMode && !speechService.isSpeaking()) {
       speechService.speak(reminder.spokenText);
     }
   }
 
   public destroy(): void {
+    if (this.autoDismissTimeout !== null) {
+      clearTimeout(this.autoDismissTimeout);
+      this.autoDismissTimeout = null;
+    }
     if (this.unsubFocus) {
       this.unsubFocus();
       this.unsubFocus = null;

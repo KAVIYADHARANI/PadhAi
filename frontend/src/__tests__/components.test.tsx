@@ -33,12 +33,13 @@ describe("UI Components", () => {
   });
 
   describe("Navbar", () => {
-    it("renders brand name and logged-in user profile", () => {
+    it("renders brand name, global camera monitor badge, and logged-in user profile", () => {
       render(<Navbar />);
 
       expect(screen.getByText(PRODUCT_NAME)).toBeInTheDocument();
       expect(screen.getByText("student@example.com")).toBeInTheDocument();
       expect(screen.getByText("Sign Out")).toBeInTheDocument();
+      expect(screen.getByText("Camera Off")).toBeInTheDocument();
     });
   });
 

@@ -291,4 +291,113 @@ describe("FocusEvaluator State Machine", () => {
     expect(state).toBe("drowsy");
     expect(events.some((e) => e.type === "possible_drowsiness")).toBe(true);
   });
+
+  it("detects immediate possible drowsiness when yawning for >= 800ms", () => {
+    const events: FocusEvent[] = [];
+    evaluator.subscribe((e) => events.push(e));
+
+    // Yawn starts at t=1000 with jawOpen >= 0.38
+    evaluator.process(createSignal({ jawOpen: 0.5 }), {
+      cameraEnabled: true,
+      tabVisible: true,
+      nowMs: 1000,
+    });
+    expect(events.filter((e) => e.type === "possible_drowsiness")).toHaveLength(0);
+
+    // Sustained yawn at t=1900 (900ms elapsed >= 800ms)
+    const state = evaluator.process(createSignal({ jawOpen: 0.5 }), {
+      cameraEnabled: true,
+      tabVisible: true,
+      nowMs: 1900,
+    });
+
+    expect(state).toBe("drowsy");
+    expect(events.filter((e) => e.type === "possible_drowsiness")).toHaveLength(1);
+  });
+
+  it("detects immediate possible drowsiness when eye closure is sustained >= 1000ms", () => {
+    const events: FocusEvent[] = [];
+    evaluator.subscribe((e) => events.push(e));
+
+    // Normal blink at t=1000
+    evaluator.process(createSignal({ eyeClosure: 0.7 }), {
+      cameraEnabled: true,
+      tabVisible: true,
+      nowMs: 1000,
+    });
+    // At t=1200 (200ms elapsed, standard blink duration): not drowsy yet
+    const stateBlink = evaluator.process(createSignal({ eyeClosure: 0.7 }), {
+      cameraEnabled: true,
+      tabVisible: true,
+      nowMs: 1200,
+    });
+    expect(stateBlink).toBe("focused");
+    expect(events.filter((e) => e.type === "possible_drowsiness")).toHaveLength(0);
+
+    // Prolonged closure reaches 1000ms at t=2100
+    const stateProlonged = evaluator.process(createSignal({ eyeClosure: 0.7 }), {
+      cameraEnabled: true,
+      tabVisible: true,
+      nowMs: 2100,
+    });
+    expect(stateProlonged).toBe("drowsy");
+    expect(events.filter((e) => e.type === "possible_drowsiness")).toHaveLength(1);
+  });
+
+  it("does not trigger false drowsiness on normal talking, smiling, or squinting", () => {
+    const events: FocusEvent[] = [];
+    evaluator.subscribe((e) => events.push(e));
+
+    // Talking/smiling (jawOpen = 0.35) and mild squinting (eyeClosure = 0.50) for 3 seconds
+    evaluator.process(createSignal({ jawOpen: 0.35, eyeClosure: 0.5 }), {
+      cameraEnabled: true,
+      tabVisible: true,
+      nowMs: 1000,
+    });
+    const state = evaluator.process(createSignal({ jawOpen: 0.35, eyeClosure: 0.5 }), {
+      cameraEnabled: true,
+      tabVisible: true,
+      nowMs: 4000,
+    });
+
+    expect(state).toBe("focused");
+    expect(events.filter((e) => e.type === "possible_drowsiness")).toHaveLength(0);
+  });
+
+  it("detects repeated slow heavy blinks (>= 3 blinks >= 280ms within 12s) but ignores normal quick blinks", () => {
+    const events: FocusEvent[] = [];
+    evaluator.subscribe((e) => events.push(e));
+
+    // 3 normal quick awake blinks (150ms each) -> should NOT trigger drowsiness
+    for (let i = 0; i < 3; i++) {
+      const start = 1000 + i * 1000;
+      evaluator.process(createSignal({ eyeClosure: 0.7 }), {
+        cameraEnabled: true,
+        tabVisible: true,
+        nowMs: start,
+      });
+      evaluator.process(createSignal({ eyeClosure: 0.1 }), {
+        cameraEnabled: true,
+        tabVisible: true,
+        nowMs: start + 150,
+      });
+    }
+    expect(events.filter((e) => e.type === "possible_drowsiness")).toHaveLength(0);
+
+    // 3 slow heavy blinks (350ms each) within 12s -> SHOULD trigger drowsiness
+    for (let i = 0; i < 3; i++) {
+      const start = 5000 + i * 1500;
+      evaluator.process(createSignal({ eyeClosure: 0.7 }), {
+        cameraEnabled: true,
+        tabVisible: true,
+        nowMs: start,
+      });
+      evaluator.process(createSignal({ eyeClosure: 0.1 }), {
+        cameraEnabled: true,
+        tabVisible: true,
+        nowMs: start + 350,
+      });
+    }
+    expect(events.filter((e) => e.type === "possible_drowsiness")).toHaveLength(1);
+  });
 });

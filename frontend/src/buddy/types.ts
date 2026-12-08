@@ -136,6 +136,7 @@ export interface CameraState {
   qualityScore: number;
   isLowQuality: boolean;
   error: string | null;
+  modelStatus?: "loading" | "ready" | "fallback";
 }
 
 export type FaceWorkerInMessage =

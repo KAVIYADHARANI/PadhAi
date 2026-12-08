@@ -35,7 +35,7 @@ export interface FocusEvaluatorConfig {
 }
 
 export const DEFAULT_FOCUS_CONFIG: FocusEvaluatorConfig = {
-  sustainedThresholdS: 10,
+  sustainedThresholdS: 8,
   cooldownS: 60,
   minQualityScore: 35,
   yawThresholdDeg: 28,
@@ -64,6 +64,10 @@ export class FocusEvaluator {
   private lookAwayStartMs: number | null = null;
   private lastReminderMs: number | null = null;
   private hasEmittedSustainedEventForCurrentRun = false;
+  private hasEmittedDrowsinessForCurrentRun = false;
+  private yawnStartMs: number | null = null;
+  private eyeClosureStartMs: number | null = null;
+  private slowBlinkTimestamps: number[] = [];
   private listeners: Set<FocusEventListener> = new Set();
 
   constructor(config: Partial<FocusEvaluatorConfig> = {}) {
@@ -97,6 +101,10 @@ export class FocusEvaluator {
     this.lookAwayStartMs = null;
     this.lastReminderMs = null;
     this.hasEmittedSustainedEventForCurrentRun = false;
+    this.hasEmittedDrowsinessForCurrentRun = false;
+    this.yawnStartMs = null;
+    this.eyeClosureStartMs = null;
+    this.slowBlinkTimestamps = [];
 
     if (prevState !== "disabled") {
       this.emit({
@@ -118,12 +126,16 @@ export class FocusEvaluator {
       tabVisible: boolean;
       studyMode?: CameraStudyMode;
       drowsinessScore?: number;
+      eyeClosureThreshold?: number;
+      yawnThreshold?: number;
       nowMs?: number;
     }
   ): FocusState {
     const nowMs = options.nowMs ?? Date.now();
     const mode = options.studyMode ?? "screen";
     const drowsinessScore = options.drowsinessScore ?? 0;
+    const eyeClosureThreshold = options.eyeClosureThreshold ?? 0.55;
+    const yawnThreshold = options.yawnThreshold ?? 0.45;
     const prevState = this.state;
 
     // 1. Camera disabled
@@ -131,6 +143,10 @@ export class FocusEvaluator {
       this.state = "disabled";
       this.lookAwayStartMs = null;
       this.hasEmittedSustainedEventForCurrentRun = false;
+      this.hasEmittedDrowsinessForCurrentRun = false;
+      this.yawnStartMs = null;
+      this.eyeClosureStartMs = null;
+      this.slowBlinkTimestamps = [];
       if (prevState !== "disabled") {
         this.emit({
           type: "state_changed",
@@ -147,6 +163,10 @@ export class FocusEvaluator {
       this.state = "paused";
       this.lookAwayStartMs = null;
       this.hasEmittedSustainedEventForCurrentRun = false;
+      this.hasEmittedDrowsinessForCurrentRun = false;
+      this.yawnStartMs = null;
+      this.eyeClosureStartMs = null;
+      this.slowBlinkTimestamps = [];
       if (prevState !== "paused") {
         this.emit({
           type: "state_changed",
@@ -164,6 +184,9 @@ export class FocusEvaluator {
       this.state = "uncertain";
       this.lookAwayStartMs = null;
       this.hasEmittedSustainedEventForCurrentRun = false;
+      this.hasEmittedDrowsinessForCurrentRun = false;
+      this.yawnStartMs = null;
+      this.eyeClosureStartMs = null;
 
       if (prevState !== "uncertain") {
         this.emit({
@@ -176,15 +199,48 @@ export class FocusEvaluator {
       return this.state;
     }
 
-    // 4. Check for possible drowsiness first if model indicates high PERCLOS/closure
-    if (drowsinessScore >= this.config.drowsinessScoreThreshold && mode !== "presence_only") {
+    // 4. Check for possible drowsiness (Yawn, Prolonged Eye Closure, Repeated Slow Blinks, or High PERCLOS)
+    if (signal.jawOpen >= yawnThreshold && mode !== "presence_only") {
+      if (this.yawnStartMs === null) {
+        this.yawnStartMs = nowMs;
+      }
+    } else {
+      this.yawnStartMs = null;
+    }
+
+    // Track both prolonged eye closures (>= 850ms) and repeated slow/heavy blinks (>= 280ms)
+    this.slowBlinkTimestamps = this.slowBlinkTimestamps.filter((ts) => nowMs - ts <= 12_000);
+    if (signal.eyeClosure >= eyeClosureThreshold && mode !== "presence_only") {
+      if (this.eyeClosureStartMs === null) {
+        this.eyeClosureStartMs = nowMs;
+      }
+    } else {
+      if (this.eyeClosureStartMs !== null) {
+        const blinkDurationMs = nowMs - this.eyeClosureStartMs;
+        if (blinkDurationMs >= 280) {
+          this.slowBlinkTimestamps.push(nowMs);
+        }
+        this.eyeClosureStartMs = null;
+      }
+    }
+
+    const isYawning = this.yawnStartMs !== null && nowMs - this.yawnStartMs >= 900;
+    const isLongClosure = this.eyeClosureStartMs !== null && nowMs - this.eyeClosureStartMs >= 850;
+    const isHeavyBlinking = this.slowBlinkTimestamps.length >= 3;
+    const isScoreDrowsy = drowsinessScore >= this.config.drowsinessScoreThreshold;
+
+    if ((isYawning || isLongClosure || isHeavyBlinking || isScoreDrowsy) && mode !== "presence_only") {
       this.state = "drowsy";
       this.lookAwayStartMs = null;
 
       const cooldownElapsed =
         this.lastReminderMs === null || nowMs - this.lastReminderMs >= this.config.cooldownS * 1000;
-      if (cooldownElapsed) {
+      if (cooldownElapsed && !this.hasEmittedDrowsinessForCurrentRun) {
+        this.hasEmittedDrowsinessForCurrentRun = true;
         this.lastReminderMs = nowMs;
+        if (isHeavyBlinking) {
+          this.slowBlinkTimestamps = [];
+        }
         this.emit({
           type: "possible_drowsiness",
           state: "drowsy",
@@ -193,6 +249,8 @@ export class FocusEvaluator {
         });
       }
       return this.state;
+    } else if (!isYawning && !isLongClosure && !isHeavyBlinking && !isScoreDrowsy) {
+      this.hasEmittedDrowsinessForCurrentRun = false;
     }
 
     // 5. Gaze Alignment Evaluation

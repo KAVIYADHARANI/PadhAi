@@ -7,6 +7,7 @@ import React, { useEffect, useState } from "react";
 import { MASCOT_NAME } from "../../brand";
 import { getBuddyLine } from "../../buddy/lines";
 import { ActiveReminder, reminderManager } from "../../buddy/reminderManager";
+import { restTimer, RestTimerState } from "../../buddy/restTimer";
 import { BreakChoice, QuizEvent } from "../../buddy/types";
 import { useBuddyEngine } from "../../hooks/useBuddyEngine";
 import { speechService } from "../../services/voice";
@@ -73,19 +74,26 @@ export const Buddy: React.FC<BuddyProps> = ({
   const [currentSessionId, setCurrentSessionId] = useState<number | null>(null);
   const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
   const [activeReminder, setActiveReminder] = useState<ActiveReminder | null>(null);
+  const [restState, setRestState] = useState<RestTimerState>(restTimer.getState());
   const [isMuted, setIsMuted] = useState(speechService.getMuted());
   const [isCompanionChatOpen, setIsCompanionChatOpen] = useState(false);
 
-  // Subscribe to proactive reminders
+  // Subscribe to proactive reminders and rest timer
   useEffect(() => {
-    const unsub = reminderManager.subscribe((reminder) => {
+    const unsubReminder = reminderManager.subscribe((reminder) => {
       setActiveReminder(reminder);
       if (reminder) {
         setDialogueLine(reminder.message);
         setIsTalking(true);
       }
     });
-    return () => unsub();
+    const unsubRest = restTimer.subscribe((rs) => {
+      setRestState(rs);
+    });
+    return () => {
+      unsubReminder();
+      unsubRest();
+    };
   }, []);
 
   // Load user settings and start session on mount
@@ -199,7 +207,11 @@ export const Buddy: React.FC<BuddyProps> = ({
           <div className="text-left leading-tight pr-1">
             <p className="font-bold text-heading text-[11px] truncate">{MASCOT_NAME}</p>
             <p className="text-[10px] text-muted truncate">
-              {snapshot.pomodoro_phase === "break" ? "Break" : "Study"}: {formatTime(snapshot.pomodoro_time_remaining_s)}
+              {restState.isActive
+                ? `Rest: ${formatTime(restState.remainingS)}`
+                : snapshot.pomodoro_phase === "break"
+                ? `Break: ${formatTime(snapshot.pomodoro_time_remaining_s)}`
+                : `Study: ${formatTime(snapshot.pomodoro_time_remaining_s)}`}
             </p>
           </div>
           <button
@@ -278,7 +290,7 @@ export const Buddy: React.FC<BuddyProps> = ({
           <div className="mt-2 flex items-center gap-1.5 bg-subtle border border-line px-3.5 py-1.5 rounded-full shadow-sm text-xs">
             <span
               className={`w-2 h-2 rounded-full ${
-                snapshot.pomodoro_phase === "break"
+                restState.isActive || snapshot.pomodoro_phase === "break"
                   ? "bg-amber-500 animate-pulse"
                   : snapshot.state === "celebrate"
                   ? "bg-teal-500"
@@ -286,7 +298,11 @@ export const Buddy: React.FC<BuddyProps> = ({
               }`}
             />
             <span className="font-semibold text-heading">
-              {snapshot.pomodoro_phase === "break" ? "Break" : "Study"}: {formatTime(snapshot.pomodoro_time_remaining_s)}
+              {restState.isActive
+                ? `Rest: ${formatTime(restState.remainingS)}`
+                : snapshot.pomodoro_phase === "break"
+                ? `Break: ${formatTime(snapshot.pomodoro_time_remaining_s)}`
+                : `Study: ${formatTime(snapshot.pomodoro_time_remaining_s)}`}
             </span>
             <button
               type="button"

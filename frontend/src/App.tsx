@@ -8,6 +8,7 @@ import { CoursePage } from "./pages/CoursePage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { Course } from "./types";
 import { Loader2 } from "lucide-react";
+import { ScreenNotificationBanner } from "./components/buddy/ScreenNotificationBanner";
 
 const MainContent: React.FC = () => {
   const { user, loading } = useAuth();
@@ -38,12 +39,9 @@ const MainContent: React.FC = () => {
     return <LoginPage />;
   }
 
-  if (view === "privacy") {
-    return <PrivacyPage onBack={() => setView("dashboard")} />;
-  }
-
   return (
     <div className="min-h-screen bg-app flex flex-col text-body transition-colors duration-150">
+      <ScreenNotificationBanner />
       <Navbar
         onNavigateHome={() => {
           setSelectedCourse(null);
@@ -56,7 +54,9 @@ const MainContent: React.FC = () => {
       />
 
       <main className="flex-1 pb-16">
-        {selectedCourse ? (
+        {view === "privacy" ? (
+          <PrivacyPage onBack={() => setView("dashboard")} />
+        ) : selectedCourse ? (
           <CoursePage
             course={selectedCourse}
             onBack={() => setSelectedCourse(null)}

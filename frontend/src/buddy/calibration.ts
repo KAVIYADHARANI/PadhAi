@@ -32,8 +32,8 @@ export const DEFAULT_BASELINE: CalibrationBaseline = {
   baselinePitch: 0.0,
   baselineYaw: 0.0,
   eyeClosureStdDev: 0.05,
-  closedThreshold: 0.65,
-  yawnThreshold: 0.65,
+  closedThreshold: 0.55,
+  yawnThreshold: 0.45,
   nodPitchThreshold: -25.0,
 };
 
@@ -103,8 +103,11 @@ export class SessionCalibrator {
       this.samples.reduce((acc, s) => acc + Math.pow(s.eyeClosure - meanEyeClosure, 2), 0) / n;
     const stdDev = Math.sqrt(variance);
 
-    // Dynamic closed threshold: at least mean + 3*stdDev or 0.60, capped at 0.85
-    const computedClosedThreshold = Math.max(0.6, Math.min(0.85, meanEyeClosure + 3 * Math.max(0.04, stdDev)));
+    // Dynamic closed threshold: at least mean + max(0.25, 3*stdDev) or 0.55, capped at 0.75
+    const computedClosedThreshold = Math.max(
+      0.55,
+      Math.min(0.75, meanEyeClosure + Math.max(0.25, 3 * stdDev))
+    );
 
     this.baseline = {
       isCalibrated: true,

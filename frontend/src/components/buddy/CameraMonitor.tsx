@@ -22,6 +22,7 @@ import {
   CameraOff,
   ChevronDown,
   ChevronUp,
+  Coffee,
   Eye,
   Play,
   RotateCcw,
@@ -30,9 +31,11 @@ import {
   Volume2,
   VolumeX,
   X,
+  Zap,
 } from "lucide-react";
 import { focusEvaluator, FocusState } from "../../buddy/focusEvaluator";
 import { reminderManager } from "../../buddy/reminderManager";
+import { restTimer } from "../../buddy/restTimer";
 import { signalRecorder } from "../../buddy/recorder";
 import { signalManager } from "../../buddy/signalManager";
 import { CameraState, CameraStudyMode, FaceSignalsPayload } from "../../buddy/types";
@@ -338,6 +341,12 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                       </button>
                     ))}
                   </div>
+
+                  {cameraState.mode === "presence_only" && (
+                    <div className="p-2.5 rounded-xl bg-warning-light border border-warning/30 text-warning text-[11px] leading-relaxed">
+                      <strong>Note:</strong> Drowsiness and gaze alerts are disabled in <em>Presence Only</em> mode. Select standard screen mode above to receive immediate notifications when yawning or blinking slowly.
+                    </div>
+                  )}
                 </div>
 
                 {/* Proactive Voice Reminders Settings */}
@@ -393,7 +402,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-muted">Reminder Cooldown:</span>
                         <div className="flex items-center gap-1">
-                          {[30, 60, 90].map((sec) => (
+                          {[15, 30, 60, 90].map((sec) => (
                             <button
                               key={sec}
                               type="button"
@@ -411,6 +420,56 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                       </div>
                     </div>
                   )}
+                </div>
+
+                {/* Alert Simulator for Instant Verification */}
+                <div className="p-3.5 rounded-2xl bg-subtle border border-line space-y-2.5 min-w-0">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-heading">
+                    <Zap className="w-3.5 h-3.5 text-primary" />
+                    <span>Instant Alert Verification (Test Mode)</span>
+                  </div>
+                  <p className="text-[11px] text-muted leading-relaxed">
+                    Test how immediate alerts and the rest countdown timer look on screen:
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        reminderManager.triggerReminder(
+                          "drowsiness",
+                          "Take a quick break if you're feeling tired."
+                        );
+                      }}
+                      className="py-2 px-2.5 rounded-xl bg-surface border border-error/30 hover:bg-error-light text-error text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
+                    >
+                      <Coffee className="w-3.5 h-3.5" />
+                      <span>Test Drowsy Alert</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        reminderManager.triggerReminder(
+                          "look_away",
+                          "Hey, shall we get back to this topic?"
+                        );
+                      }}
+                      className="py-2 px-2.5 rounded-xl bg-surface border border-warning/30 hover:bg-warning-light text-warning text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Test Focus Alert</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        reminderManager.dismiss();
+                        restTimer.startRest(300, "manual");
+                      }}
+                      className="col-span-2 py-2 px-2.5 rounded-xl bg-surface border border-primary/30 hover:bg-primary-light text-primary text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
+                    >
+                      <Coffee className="w-3.5 h-3.5" />
+                      <span>Test Rest Countdown Timer (5m)</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Real-time Telemetry Viewer */}
@@ -435,51 +494,78 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                       </button>
                     </div>
 
-                    {showTelemetry && signals && (
-                      <div className="p-3 rounded-xl bg-surface border border-line space-y-2 text-[11px] font-mono min-w-0 text-body">
-                        <div className="flex justify-between items-center">
-                          <span>Focus Evaluation:</span>
-                          <span
-                            className={
-                              focusState === "focused"
-                                ? "text-accent font-bold"
-                                : focusState === "looking_away"
-                                ? "text-warning font-bold"
-                                : focusState === "drowsy"
-                                ? "text-error font-bold"
-                                : "text-muted font-bold"
-                            }
-                          >
-                            {focusState.toUpperCase()}
-                          </span>
+                    {showTelemetry && (
+                      !signals ? (
+                        <div className="p-3 rounded-xl bg-surface border border-line text-[11px] text-muted space-y-1">
+                          <p className="font-semibold text-heading">Initializing camera telemetry...</p>
+                          <p>Face signals will update live as soon as your face is visible in frame.</p>
                         </div>
-                        <div className="flex justify-between items-center">
-                          <span>Face Detected:</span>
-                          <span className={signals.facePresent ? "text-accent" : "text-error"}>
-                            {signals.facePresent ? "Yes" : "No"}
-                          </span>
+                      ) : (
+                        <div className="p-3 rounded-xl bg-surface border border-line space-y-2 text-[11px] font-mono min-w-0 text-body">
+                          <div className="flex justify-between items-center">
+                            <span>AI Face Model:</span>
+                            <span
+                              className={
+                                cameraState.modelStatus === "ready"
+                                  ? "text-accent font-bold"
+                                  : "text-warning font-bold"
+                              }
+                            >
+                              {cameraState.modelStatus === "ready"
+                                ? "Active (MediaPipe)"
+                                : cameraState.modelStatus === "fallback"
+                                ? "Presence Only (Offline)"
+                                : "Loading..."}
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span>Focus Evaluation:</span>
+                            <span
+                              className={
+                                focusState === "focused"
+                                  ? "text-accent font-bold"
+                                  : focusState === "looking_away"
+                                  ? "text-warning font-bold"
+                                  : focusState === "drowsy"
+                                  ? "text-error font-bold"
+                                  : "text-muted font-bold"
+                              }
+                            >
+                              {focusState.toUpperCase()}
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span>Face Detected:</span>
+                            <span className={signals.facePresent ? "text-accent" : "text-error"}>
+                              {signals.facePresent ? "Yes" : "No"}
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span>Signal Quality:</span>
+                            <span className={signals.qualityScore >= 40 ? "text-accent" : "text-warning"}>
+                              {signals.qualityScore}%
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span>Eye Closure:</span>
+                            <span className={signals.eyeClosure >= 0.55 ? "text-error font-bold" : "text-primary"}>
+                              {Math.round(signals.eyeClosure * 100)}%
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span>Jaw Drop (Yawn):</span>
+                            <span className={signals.jawOpen >= 0.45 ? "text-error font-bold" : "text-primary"}>
+                              {Math.round(signals.jawOpen * 100)}%
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span>Head Pitch / Yaw:</span>
+                            <span className="text-muted">
+                              {Math.round(signals.pitchDeg)}° / {Math.round(signals.yawDeg)}°
+                            </span>
+                          </div>
                         </div>
-                        <div className="flex justify-between items-center">
-                          <span>Signal Quality:</span>
-                          <span className={signals.qualityScore >= 40 ? "text-accent" : "text-warning"}>
-                            {signals.qualityScore}%
-                          </span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span>Eye Closure:</span>
-                          <span className="text-primary">{Math.round(signals.eyeClosure * 100)}%</span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span>Jaw Drop (Yawn):</span>
-                          <span className="text-primary">{Math.round(signals.jawOpen * 100)}%</span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span>Head Pitch / Yaw:</span>
-                          <span className="text-muted">
-                            {Math.round(signals.pitchDeg)}° / {Math.round(signals.yawDeg)}°
-                          </span>
-                        </div>
-                      </div>
+                      )
                     )}
                   </div>
                 )}

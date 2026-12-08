@@ -114,11 +114,11 @@ export class DrowsinessDetector {
     // Filter blink durations older than window
     const recentBlinks = this.blinkDurations.slice(-30);
 
-    // 3. Track Yawns (jawOpen > threshold sustained for > 1500ms)
+    // 3. Track Yawns (jawOpen > threshold sustained for >= 1000ms)
     if (signal.jawOpen >= baseline.yawnThreshold) {
       if (this.yawnStartTime === null) {
         this.yawnStartTime = now;
-      } else if (now - this.yawnStartTime >= 1500) {
+      } else if (now - this.yawnStartTime >= 1000) {
         this.detectedYawns++;
         this.yawnStartTime = null; // Reset to count next yawn
       }

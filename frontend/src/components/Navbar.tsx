@@ -3,6 +3,7 @@ import { BookOpen, LogOut, Shield, UserCircle } from "lucide-react";
 import { PRODUCT_NAME, TAGLINE } from "../brand";
 import { useAuth } from "../contexts/AuthContext";
 import { ThemeToggle } from "./ThemeToggle";
+import { CameraMonitor } from "./buddy/CameraMonitor";
 
 interface NavbarProps {
   onNavigateHome?: () => void;
@@ -14,7 +15,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigateHome, onNavigatePrivac
   const displayUser = user?.email || user?.displayName || "Learner";
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-surface border-b border-line shadow-sm transition-colors duration-150">
+    <header className="sticky top-0 z-50 w-full bg-surface border-b border-line shadow-sm transition-colors duration-150">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
         {/* Brand identity */}
         <button
@@ -40,6 +41,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigateHome, onNavigatePrivac
 
         {/* Utility & User actions */}
         <div className="flex items-center gap-2 sm:gap-3">
+          <CameraMonitor />
           <ThemeToggle showLabel />
 
           {user ? (

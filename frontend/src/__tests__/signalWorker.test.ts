@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  analyzeFrameFallback,
   calculateEAR,
   calculateQualityScore,
   distance3D,
@@ -97,5 +98,15 @@ describe("face-signals.worker mathematical calculations", () => {
     ];
     const quality = calculateQualityScore(outOfFrameLandmarks, 0.02, 0.02);
     expect(quality).toBeLessThan(30);
+  });
+
+  it("analyzeFrameFallback fails closed without fabricating drowsiness signals", () => {
+    const mockBitmap = {} as ImageBitmap;
+    const payload = analyzeFrameFallback(mockBitmap, 12345);
+    expect(payload.timestamp).toBe(12345);
+    expect(payload.eyeClosure).toBe(0);
+    expect(payload.jawOpen).toBe(0);
+    expect(payload.yawDeg).toBe(0);
+    expect(payload.pitchDeg).toBe(0);
   });
 });
