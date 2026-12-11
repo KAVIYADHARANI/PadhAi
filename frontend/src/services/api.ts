@@ -30,8 +30,13 @@ const API_BASE_URL =
     : "";
 
 export const MAX_UPLOAD_MB = 25;
-export const ALLOWED_EXTENSIONS = [".pdf", ".txt"];
-export const ALLOWED_MIME_TYPES = ["application/pdf", "text/plain"];
+export const ALLOWED_EXTENSIONS = [".pdf", ".png", ".jpg", ".jpeg", ".tiff"];
+export const ALLOWED_MIME_TYPES = [
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "image/tiff",
+];
 
 export class ApiError extends Error {
   status: number;
@@ -282,6 +287,14 @@ export const api = {
     const decoder = new TextDecoder();
     let buffer = "";
 
+    let doneCalled = false;
+    const emitDoneOnce = () => {
+      if (!doneCalled) {
+        doneCalled = true;
+        callbacks.onDone?.();
+      }
+    };
+
     try {
       while (true) {
         const { value, done } = await reader.read();
@@ -299,9 +312,9 @@ export const api = {
             continue;
           }
           if (trimmed.startsWith("event:")) {
-            currentEvent = trimmed.replace("event:", "").trim();
+            currentEvent = trimmed.slice("event:".length).trim();
           } else if (trimmed.startsWith("data:")) {
-            const rawData = trimmed.replace("data:", "").trim();
+            const rawData = trimmed.slice("data:".length).trim();
             try {
               const data = JSON.parse(rawData);
               switch (currentEvent) {
@@ -309,7 +322,7 @@ export const api = {
                   callbacks.onAgent?.(data.agent);
                   break;
                 case "route_source":
-                  callbacks.onRouteSource?.(data.route_source);
+                  callbacks.onRouteSource?.(data.source ?? data.route_source);
                   break;
                 case "chip":
                   callbacks.onChip?.(data);
@@ -318,13 +331,13 @@ export const api = {
                   callbacks.onToken?.(data.token);
                   break;
                 case "replace":
-                  callbacks.onReplace?.(data.text);
+                  callbacks.onReplace?.(data.reply ?? data.text);
                   break;
                 case "citations":
                   callbacks.onCitations?.(data.citations || [], data.sources);
                   break;
                 case "done":
-                  callbacks.onDone?.();
+                  emitDoneOnce();
                   break;
               }
             } catch {
@@ -333,7 +346,7 @@ export const api = {
           }
         }
       }
-      callbacks.onDone?.();
+      emitDoneOnce();
     } catch (err: any) {
       callbacks.onError?.(err);
       throw err;
@@ -381,7 +394,7 @@ export const api = {
     sessionId: number,
     payload: BreakEventCreateRequest
   ): Promise<BreakEventResponse> {
-    return request<BreakEventResponse>(`/api/sessions/${sessionId}/break-events`, {
+    return request<BreakEventResponse>(`/api/sessions/${sessionId}/breaks`, {
       method: "POST",
       body: JSON.stringify(payload),
     });

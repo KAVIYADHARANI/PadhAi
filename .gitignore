@@ -10,13 +10,17 @@
 !firebase.json
 !lines.json
 !lines.*.json
+!tone_rules.json
+!.oxlintrc.json
 !cases.json
 !retrieval_set.json
 !router_set.json
 !attempt_history.json
 !expected_weak.json
 firebase-admin*.json
+*-firebase-adminsdk-*.json
 *service-account*.json
+credentials*.json
 *.pem
 *.key
 
@@ -66,6 +70,7 @@ yarn-error.log*
 .pnpm-debug.log*
 frontend/dist/
 frontend/dist-ssr/
+.vite/
 *.local
 
 # IDE & OS
