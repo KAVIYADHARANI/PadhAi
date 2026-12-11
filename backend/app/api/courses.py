@@ -484,12 +484,14 @@ async def get_course_weekly_recap(
             detail="Course not found",
         )
 
+    from app.ai.harness.gateway import LLMGateway
     from app.ai.recap.recap_gen import generate_weekly_recap
 
+    gateway = LLMGateway()
     recap = await generate_weekly_recap(
         course_id=course.id,
         user_id=current_user.id,
         db=db,
-        gateway=None,
+        gateway=gateway,
     )
     return recap.model_dump()

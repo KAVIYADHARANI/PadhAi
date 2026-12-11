@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
-import { MascotPlaceholder } from "../components/MascotPlaceholder";
+import { MascotPlaceholder } from "../components/buddy/MascotPlaceholder";
 import { Navbar } from "../components/Navbar";
 import { CreateCourseModal } from "../components/CreateCourseModal";
 import { PRODUCT_NAME, MASCOT_NAME } from "../brand";

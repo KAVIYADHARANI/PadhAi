@@ -1,6 +1,7 @@
 import React from "react";
-import { Sparkles, Bot, ShieldCheck } from "lucide-react";
-import { MASCOT_NAME, TAGLINE_TA } from "../brand";
+import { Sparkles, ShieldCheck } from "lucide-react";
+import { MASCOT_NAME, TAGLINE_TA } from "../../brand";
+import { PlaceholderMascot } from "./PlaceholderMascot";
 
 interface MascotPlaceholderProps {
   status?: "standby" | "active" | "offline";
@@ -23,11 +24,12 @@ export const MascotPlaceholder: React.FC<MascotPlaceholderProps> = ({
       <div className="absolute -right-8 -top-8 w-32 h-32 bg-primary/10 rounded-full blur-2xl pointer-events-none" />
 
       <div className="flex items-start gap-4">
-        {/* Reserved Avatar slot for Mascot */}
+        {/* Unified Mascot Avatar */}
         <div className="relative shrink-0">
-          <div className="w-12 h-12 rounded-xl bg-primary-light border border-primary/25 flex items-center justify-center shadow-sm">
-            <Bot className="w-6 h-6 text-primary animate-pulse" />
-          </div>
+          <PlaceholderMascot
+            state={status === "active" ? "studying" : status === "offline" ? "away" : "idle"}
+            className="w-12 h-12"
+          />
           <span className="absolute -bottom-1 -right-1 flex h-3 w-3">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75"></span>
             <span className="relative inline-flex rounded-full h-3 w-3 bg-accent"></span>

@@ -6,21 +6,24 @@ import { CoursePage } from "../pages/CoursePage";
 import { api } from "../services/api";
 import { Course, CourseProgress, QuizResponse, Topic } from "../types";
 
-vi.mock("../services/api", () => ({
-  api: {
-    get: vi.fn(() => Promise.resolve({ data: {} })),
-    patch: vi.fn(() => Promise.resolve({ data: {} })),
-    getCourseTopics: vi.fn(),
-    generateQuiz: vi.fn(),
-    submitAttempt: vi.fn(),
-    getCourseProgress: vi.fn(),
-    getCourseDocuments: vi.fn(() => Promise.resolve([])),
-    getBuddySettings: vi.fn(() => Promise.resolve({ address_term: "boss", tone_mode: "balanced" })),
-    startStudySession: vi.fn(() => Promise.resolve({ id: 1, course_id: 1, pomodoros: 0 })),
-    updateStudySession: vi.fn(() => Promise.resolve({ id: 1 })),
-    recordBreakEvent: vi.fn(() => Promise.resolve({ id: 1 })),
-  },
-}));
+vi.mock("../services/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../services/api")>();
+  return {
+    ...actual,
+    api: {
+      ...actual.api,
+      getCourseTopics: vi.fn(),
+      generateQuiz: vi.fn(),
+      submitAttempt: vi.fn(),
+      getCourseProgress: vi.fn(),
+      getCourseDocuments: vi.fn(() => Promise.resolve([])),
+      getBuddySettings: vi.fn(() => Promise.resolve({ address_term: "boss", tone_mode: "balanced" })),
+      startStudySession: vi.fn(() => Promise.resolve({ id: 1, course_id: 1, pomodoros: 0 })),
+      updateStudySession: vi.fn(() => Promise.resolve({ id: 1 })),
+      recordBreakEvent: vi.fn(() => Promise.resolve({ id: 1 })),
+    },
+  };
+});
 
 // ResizeObserver mock for Recharts
 global.ResizeObserver = class {

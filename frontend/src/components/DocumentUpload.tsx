@@ -8,7 +8,21 @@ import {
   Loader2,
 } from "lucide-react";
 import { Document } from "../types";
-import { api } from "../services/api";
+import {
+  ALLOWED_EXTENSIONS,
+  ALLOWED_MIME_TYPES,
+  MAX_UPLOAD_MB,
+  api,
+} from "../services/api";
+
+const UPLOAD_EXTENSIONS = ALLOWED_EXTENSIONS ?? [".pdf", ".png", ".jpg", ".jpeg", ".tiff"];
+const UPLOAD_MIME_TYPES = ALLOWED_MIME_TYPES ?? [
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "image/tiff",
+];
+const UPLOAD_MAX_MB = MAX_UPLOAD_MB ?? 25;
 
 interface DocumentUploadProps {
   courseId: number;
@@ -97,19 +111,20 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
     if (!files || files.length === 0) return;
     const file = files[0];
 
-    // Validate size (25MB limit)
-    const MAX_SIZE = 25 * 1024 * 1024;
-    if (file.size > MAX_SIZE) {
-      setError("File exceeds maximum allowed size of 25MB");
+    // Validate size against shared MAX_UPLOAD_MB limit
+    const maxSizeBytes = UPLOAD_MAX_MB * 1024 * 1024;
+    if (file.size > maxSizeBytes) {
+      setError(`File exceeds maximum allowed size of ${UPLOAD_MAX_MB}MB`);
       return;
     }
 
-    // Validate type (PDF or plain text)
-    const allowedTypes = ["application/pdf", "text/plain"];
-    const isPdf = file.name.toLowerCase().endsWith(".pdf");
-    const isTxt = file.name.toLowerCase().endsWith(".txt");
-    if (!allowedTypes.includes(file.type) && !isPdf && !isTxt) {
-      setError("Unsupported file format. Please upload a PDF or plain text file.");
+    // Validate type against backend-supported extensions and MIME types
+    const lowerName = file.name.toLowerCase();
+    const hasAllowedExt = UPLOAD_EXTENSIONS.some((ext) => lowerName.endsWith(ext));
+    if (!UPLOAD_MIME_TYPES.includes(file.type) && !hasAllowedExt) {
+      setError(
+        `Unsupported file format. Please upload ${UPLOAD_EXTENSIONS.join(", ")} files.`
+      );
       return;
     }
 
@@ -211,16 +226,15 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
         onDragOver={handleDrag}
         onDrop={handleDrop}
         onClick={() => fileInputRef.current?.click()}
-        className={`bg-surface rounded-2xl p-8 text-center cursor-pointer border-2 border-dashed transition-all shadow-sm ${
-          dragActive
-            ? "border-primary bg-primary-light/60 scale-[1.01]"
-            : "border-line hover:border-primary hover:bg-primary-light/25"
-        }`}
+        className={`bg-surface rounded-2xl p-8 text-center cursor-pointer border-2 border-dashed transition-all shadow-sm ${dragActive
+          ? "border-primary bg-primary-light/60 scale-[1.01]"
+          : "border-line hover:border-primary hover:bg-primary-light/25"
+          }`}
       >
         <input
           ref={fileInputRef}
           type="file"
-          accept=".pdf,.txt"
+          accept={UPLOAD_EXTENSIONS.join(",")}
           onChange={(e) => handleFiles(e.target.files)}
           className="hidden"
         />
@@ -237,7 +251,7 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
           {uploading ? "Uploading & queuing document..." : "Upload course syllabus or study materials"}
         </h4>
         <p className="text-xs text-muted max-w-sm mx-auto">
-          Drag and drop PDF textbooks, lecture slides, or markdown notes (up to 25MB).
+          Drag and drop PDF textbooks, lecture slides, or scanned notes (PDF, PNG, JPG, TIFF up to {UPLOAD_MAX_MB}MB).
         </p>
       </div>
 
