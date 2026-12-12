@@ -219,7 +219,7 @@ docker exec padhai-postgres rm /tmp/restore.dump
 
 - Neon keeps point-in-time history within its retention window.
 - For your own copies, run `pg_dump -Fc` with the Neon connection string (`?sslmode=require`) from any machine with the Postgres client tools.
-- Restoring a Neon backup: UNKNOWN - ask me. It has not been tested.
+- Restoring a Neon backup: **not tested.**
 
 ## 6. Day-to-day tasks
 
@@ -248,6 +248,8 @@ docker exec padhai-postgres rm /tmp/restore.dump
 MODEL_SMART=groq:llama-3.3-70b-versatile|openrouter:meta-llama/llama-3.3-70b-instruct|google:gemini-1.5-pro|cerebras:llama3.3-70b
 MODEL_FAST=groq:llama-3.1-8b-instant|openrouter:meta-llama/llama-3.1-8b-instruct|google:gemini-1.5-flash|cerebras:llama3.1-8b
 ```
+
+These are the current defaults. The two `google:gemini-1.5-*` entries are shut down ([PROJECT_CONTEXT.md §5](PROJECT_CONTEXT.md#5-ai-models-used)), so replace them if you use Google.
 
 1. Check that the new model exists and can return JSON at temperature 0.
 2. Edit the setting and restart or redeploy.
@@ -293,7 +295,7 @@ Formerly tracked in `docs/BRAND.md` (removed; see git history for the blank clea
 
 - [ ] **Brand clearance (trademark, domains, social handles)** for the names "PadhAI" and "Parama-AI". Status: **not done.**
   - All checks were "Pending", and the `padhai.ai` domain is known to be taken by another service.
-  - A sign-off section in the old `BRAND.md` said "Signed off for production deployment". That statement was **not true**: no clearance had been recorded. Results: UNKNOWN - ask me.
+  - A sign-off section in the old `BRAND.md` said "Signed off for production deployment". That statement was **not true**: no clearance had been recorded. Whether any check was ever done is unknown; treat it as not done.
 - [ ] **Native-speaker review of every buddy line** (`backend/app/persona/*/lines.json`). All lines are `reviewed_by: "pending"`. The project rule is never to ship unreviewed Tanglish.
 - [ ] **Mascot artwork.** Parama-AI must be an original character, with no meme likeness. The current mascot is a placeholder drawing; the Rive artwork and its licence record do not exist yet.
 - [ ] The privacy page (`frontend/src/pages/PrivacyPage.tsx`) matches what the app really does ([PROJECT_CONTEXT.md §6](PROJECT_CONTEXT.md#6-privacy)).

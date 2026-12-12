@@ -33,9 +33,9 @@ How the parts connect is in [ARCHITECTURE.md](ARCHITECTURE.md). How well things 
 - Notice tiredness or lost focus with the webcam, but process every video frame inside the browser so that no image leaves the device.
 - Run on free or cheap AI services, switching provider when one fails.
 
-**Who the users are.** The app is written for students. The study buddy speaks "Tanglish" (Tamil words in English letters) by default, with an English option. **Real users, pilots or classes: UNKNOWN - ask me.**
+**Who the users are.** The app is written for students. The study buddy speaks "Tanglish" (Tamil words in English letters) by default, with an English option. **There are no real users yet.** No pilots or classes have been run.
 
-**What is new compared with other tools (novelty).** UNKNOWN - ask me. These docs do not claim any novelty.
+**What is new compared with other tools (novelty).** Not established. The team's working idea is the combination: a tutor that answers only from the student's own notes, together with camera-based focus and tiredness monitoring that runs entirely in the browser. This has not been compared with related work or existing products, so these docs make no novelty claim.
 
 ---
 
@@ -416,7 +416,7 @@ File: `backend/app/core/quota.py`.
 - After **3** failures in a row, a provider is skipped for **30 s** (circuit breaker), and the next one is tried.
 - Each call times out after **30 s**.
 
-The browser run used OpenRouter's Llama 3.3 70B and Llama 3.1 8B. Whether the Google slugs (`gemini-1.5-*`) are still offered: UNKNOWN - ask me. They were not checked.
+The browser run used OpenRouter's Llama 3.3 70B and Llama 3.1 8B. The Google defaults (`gemini-1.5-pro`, `gemini-1.5-flash`) are listed as shut down (September 2025) in Google's Gemini API release notes, so calls to the `google` provider with these defaults are expected to fail. The gateway then moves on to the next provider. Set newer Gemini model names in `.env` (or change the defaults in `config.py`) before relying on Google.
 
 ---
 
@@ -496,7 +496,7 @@ The in-app privacy page is `frontend/src/pages/PrivacyPage.tsx`.
 
 ## 8. Future work
 
-Taken from the limitations above. **Order and priority: UNKNOWN - ask me.**
+Taken from the limitations above. **No plans or order have been decided.** This is a list of options, not a roadmap.
 
 - Calibrate the sufficiency threshold on a real embedder and dataset, then fix it.
 - Check that cited sentences match the cited page, not just the page number.
@@ -513,12 +513,17 @@ Taken from the limitations above. **Order and priority: UNKNOWN - ask me.**
 
 ## 9. Open questions
 
-Each of these is marked "UNKNOWN - ask me" where it appears above.
+Answered by the team on 2026-12-12:
 
-- Who are the real users? Have there been pilots or classes?
-- What is new in PadhAI compared with other tools (the research claim)?
-- What order should the future work be done in?
-- Are the Google model slugs (`gemini-1.5-pro`, `gemini-1.5-flash`) still available?
+- Real users: none yet.
+- Novelty: not established ([§1](#1-the-problem-and-the-users)).
+- Future work: no plans or order decided.
+- Google models: the default `gemini-1.5-*` names are shut down ([§5](#5-ai-models-used)).
+
+Still open:
+
+- Where should evaluation results be kept under version control ([EVALUATION.md §5](EVALUATION.md#5-what-is-still-missing-for-a-paper))?
+- The items the team does not know are listed in [EVALUATION.md](EVALUATION.md) and [OPERATIONS.md](OPERATIONS.md) as "Unknown".
 
 ---
 
