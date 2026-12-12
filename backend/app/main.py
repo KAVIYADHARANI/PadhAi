@@ -25,6 +25,7 @@ from app.api import sessions as api_sessions
 from app.core.config import settings
 from app.core.logging import get_logger, setup_logging
 from app.core.observability import setup_observability
+from app.core.storage import validate_storage_config
 from app.db.session import engine, get_db
 
 # Configure structured logging
@@ -37,6 +38,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Verify startup dependencies cleanly and dispose SQLAlchemy pool on shutdown."""
     # Fail fast: refuse to start without real (semantic) embeddings configured.
     validate_embedding_config()
+    validate_storage_config()
 
     db_status = "disconnected"
     try:

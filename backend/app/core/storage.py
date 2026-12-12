@@ -105,8 +105,32 @@ class S3StorageBackend(StorageBackend):
         raise NotImplementedError("S3 backend requires boto3 and configured S3 credentials.")
 
 
+class StorageConfigError(RuntimeError):
+    """Raised when STORAGE_BACKEND names a backend that cannot be used."""
+
+
+SUPPORTED_STORAGE_BACKENDS = ("local",)
+
+
+def validate_storage_config() -> None:
+    """Fail fast at startup: only the local backend is implemented.
+
+    S3StorageBackend is a stub, so STORAGE_BACKEND=s3 must stop the app instead of silently
+    storing files locally or failing on the first upload.
+    """
+    backend = (settings.STORAGE_BACKEND or "").strip().lower()
+    if backend == "s3":
+        raise StorageConfigError(
+            "STORAGE_BACKEND=s3 is not implemented yet (S3StorageBackend is a stub). "
+            "Use STORAGE_BACKEND=local."
+        )
+    if backend not in SUPPORTED_STORAGE_BACKENDS:
+        raise StorageConfigError(
+            f"Unknown STORAGE_BACKEND '{backend}'. Supported: {', '.join(SUPPORTED_STORAGE_BACKENDS)}."
+        )
+
+
 def get_storage() -> StorageBackend:
     """Factory dependency returning the active StorageBackend."""
-    if settings.STORAGE_BACKEND.lower() == "s3" and settings.S3_BUCKET_NAME:
-        return S3StorageBackend()
+    validate_storage_config()
     return LocalStorageBackend()
