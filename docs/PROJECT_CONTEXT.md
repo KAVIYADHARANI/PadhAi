@@ -483,7 +483,6 @@ The in-app privacy page is `frontend/src/pages/PrivacyPage.tsx`.
 
 6. Chat "streaming" is simulated. The full answer is made first, then sent word by word.
 7. Replying "yes" to the fixed refusal ("…answer from general knowledge?") does not work. Nothing remembers the earlier question. The optional fallback ([4.5](#45-sufficiency-check)) answers directly and does not use this "yes".
-   The academic-integrity instruction is also lost: the input guard detects graded work, but `academic_integrity_directive` is not declared in `TutorState`, so it never reaches the tutor prompt.
 
 **Learning features**
 

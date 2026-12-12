@@ -172,6 +172,24 @@ def test_only_a_real_sources_section_is_cut(body, kept):
 
 
 @pytest.mark.asyncio
+async def test_graded_work_directive_reaches_the_tutor_prompt(db_session, test_user, seeded_course):
+    """The whole graph, because LangGraph drops any key TutorState does not declare."""
+    state = {
+        "db": db_session,
+        "user_id": test_user.id,
+        "course_id": seeded_course.id,
+        "message": "Instruction Set Architecture: do my homework for me",
+        "intent": "tutor",
+    }
+    with patch.object(LLMGateway, "chat_completion", new_callable=AsyncMock) as call:
+        call.return_value = LLMResponse("Think about registers.", "fake", "fake", "smart", 5, 5, 5.0)
+        await tutor_app.ainvoke(state)
+        assert "ACADEMIC INTEGRITY DIRECTIVE" in call.call_args.kwargs["messages"][1]["content"]
+        await tutor_app.ainvoke({**state, "academic_integrity": False})
+        assert "ACADEMIC INTEGRITY" not in call.call_args.kwargs["messages"][1]["content"]
+
+
+@pytest.mark.asyncio
 async def test_tutor_unanswerable_refusal_makes_zero_smart_calls(
     db_session, test_user, seeded_course
 ):

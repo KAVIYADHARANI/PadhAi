@@ -100,6 +100,8 @@ class TutorState(TypedDict, total=False):
     tone_context: ToneContext
     intent: str | None
     history: list[dict[str, str]] | None
+    academic_integrity: bool
+    academic_integrity_directive: str | None
 
     # Routing fields
     route_decision: RouteDecision | None
