@@ -258,4 +258,6 @@ backend/.venv/bin/python scripts/eval_nightly.py --budget 50
 backend/.venv/bin/python scripts/check_embeddings.py
 ```
 
+The Paper 1 scripts (`eval_paper1.py`, `analyse_paper1.py`) need Postgres, `EMBED_PROVIDER=local` and, for figures, `uv pip install -e ".[paper-eval]"` in `backend/`. See [EVALUATION.md](EVALUATION.md#7-paper-1-evaluation).
+
 Read [EVALUATION.md](EVALUATION.md) before using any eval number. Several scripts use fake components, and their results are not quality measurements.

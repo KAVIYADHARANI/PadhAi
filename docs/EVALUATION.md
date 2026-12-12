@@ -15,6 +15,7 @@ How the measured parts work is explained in [PROJECT_CONTEXT.md](PROJECT_CONTEXT
 4. [Not measured](#4-not-measured)
 5. [What is still missing for a paper](#5-what-is-still-missing-for-a-paper)
 6. [Scripts and datasets](#6-scripts-and-datasets)
+7. [Paper 1 evaluation](#7-paper-1-evaluation)
 
 Saved result files live in `eval/results/`. That folder is ignored by git, so the files exist only on the machine that ran them. The numbers below are copied from those files.
 
@@ -200,3 +201,40 @@ This is a single run with one document and five questions. It is a smoke test, n
 | `eval/router_set.json` | 35 messages | Expected agent per message, plus ambiguity and multi-intent flags |
 
 How to run them is in [SETUP.md](SETUP.md#8-running-the-tests-and-evals).
+
+---
+
+## 7. Paper 1 evaluation
+
+Harness for the paper "Should the Tutor Answer?". Question rules: [WRITING_GUIDE.md](../paper1_data/WRITING_GUIDE.md).
+
+**No results yet.** The dataset does not exist, and no run has been made on real questions.
+
+### Run log
+
+Add one line for every run, including dry runs. Dry runs are never results.
+
+| Date | Commit | Purpose | Setup | Run folder |
+|---|---|---|---|---|
+| — | — | — | No runs yet | — |
+
+Before the first run, the scripts were checked on 2026-12-12 with placeholder questions, a **scripted fake AI model**, the real BGE-M3 and a throwaway Postgres database. That shows the code runs. Its numbers mean nothing and were not kept.
+
+### Steps
+
+1. Upload one merged PDF per course through the app, with `EMBED_PROVIDER=local`.
+2. Run the retrieval conditions with `--generation none`. These make no AI calls.
+3. `analyse_paper1.py calibrate` picks each course's thresholds from the **other** courses only.
+4. Run the gate and generation conditions with `--calibration` and one `--provider`.
+5. `analyse_paper1.py report` makes tables T1 to T7 and figures A and B. Anything missing is printed as `[RESULT NEEDED]`.
+
+All options and definitions are in the header of each script. Runs are saved in `paper1_results/<run_id>/` (`run.json`, `results.jsonl`) and are committed. They hold questions and answers, but no note text apart from what an answer quotes.
+
+### What to know when reading the numbers
+
+- **"Hybrid" is not what the app does today.** The app's keyword search is empty on Postgres ([PROJECT_CONTEXT.md §4.4](PROJECT_CONTEXT.md#44-hybrid-search)). The harness computes the keyword index itself, so its hybrid condition is the intended design. The app as it runs now matches the **vector** condition.
+- **Keyword search needs every word to match.** `plainto_tsquery` joins all words with AND, so a full question finds little, above all with the `simple` config or in Tanglish. It is a weaker baseline than BM25.
+- **The scope check only knows the uploaded units.** Topics are made from the uploaded PDF, not from the syllabus. A G question about a withheld unit may look off-topic to it.
+- **The prompt contradicts itself about citations.** The system prompt says to list pages only at the end; the user message says to cite after each claim. This affects the per-sentence citation scores.
+- **Without retrieval** uses a general-knowledge prompt. The tutor prompt tells the model to decline when there are no notes. `--closed-book-prompt production` runs that version.
+- **Rewritten questions** are judged with a threshold tuned on the original questions.

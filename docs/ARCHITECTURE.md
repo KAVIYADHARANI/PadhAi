@@ -152,12 +152,12 @@ Notes:
 
 ## 4. Database
 
-PostgreSQL 16 with the `vector` extension. **21 application tables** plus `alembic_version`, created by Alembic migrations `001` to `010` (`backend/alembic/versions/`). Models: `backend/app/db/models.py`.
+PostgreSQL 16 with the `vector` extension. **21 application tables** plus `alembic_version`, created by Alembic migrations `001` to `011` (`backend/alembic/versions/`). Models: `backend/app/db/models.py`.
 
 | Group | Tables | Notes |
 |---|---|---|
 | Users and courses | `users`, `courses` | `users.firebase_uid` links to Firebase. A course holds `goal_days`, `hours_per_day`, `level`. |
-| Documents and search | `documents`, `chunks`, `topics`, `chunk_topics` | `chunks.embedding` is `halfvec(1024)` with an HNSW cosine index; `chunks.tsv` is a `tsvector` with a GIN index; `chunks.page` is exact (one page per chunk); `topics.grouping_method` is `llm` or `heuristic`. |
+| Documents and search | `documents`, `chunks`, `topics`, `chunk_topics` | `chunks.embedding` is `halfvec(1024)` with an HNSW cosine index; `chunks.tsv` is a `tsvector` with a GIN index, but nothing fills it ([PROJECT_CONTEXT.md §4.4](PROJECT_CONTEXT.md#44-hybrid-search)); `chunks.page` is exact (one page per chunk); `topics.grouping_method` is `llm` or `heuristic`. |
 | Practice | `questions`, `attempts`, `mastery`, `flashcards` | `questions.source_chunk_ids` links each question to its chunks; `flashcards` hold SM-2 state (`reps`, `interval_days`, `ease_factor`, `due_date`). |
 | Plans and lessons | `roadmap_items`, `lessons`, `lesson_progress` | One `roadmap_items` row per day, with its tasks as JSON. |
 | Chat and buddy | `chat_threads`, `chat_messages`, `study_sessions`, `break_events`, `buddy_state` | `chat_messages` store full message text and citations; `study_sessions` store only numbers. |

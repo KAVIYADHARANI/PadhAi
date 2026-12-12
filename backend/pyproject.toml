@@ -27,7 +27,15 @@ local-embeddings = [
     "sentence-transformers>=3.0.0",
     "torch>=2.2.0",
 ]
+# Tables and figures for the Paper 1 evaluation (scripts/analyse_paper1.py).
+paper-eval = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "matplotlib>=3.8",
+]
 dev = [
+    "numpy>=1.26",  # tests/test_paper1_scripts.py
+    "scipy>=1.11",  # tests/test_paper1_scripts.py
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.5",
     "pytest-cov>=4.1.0",

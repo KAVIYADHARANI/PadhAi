@@ -167,6 +167,8 @@ Every search is limited in SQL to the current user **and** course.
 
 On SQLite (used only in tests), the same steps run in Python with a simple word-count score.
 
+**Finding: keyword search returns nothing on Postgres.** It reads the `chunks.tsv` column, but no migration, trigger or ingestion step fills that column. Checked on 2026-12-12: the column was empty for every stored chunk, and a word that is in the notes gave 0 keyword hits. So hybrid search is dense search only in the running app. The SQLite tests do not use the column, so they do not show this. Not fixed yet.
+
 ### 4.5 Sufficiency check
 
 Files: `backend/app/retrieval/sufficiency.py`, `backend/app/ai/tutor/graph.py`.
@@ -190,6 +192,14 @@ sufficient = (best RRF score >= RETRIEVAL_MIN_SCORE) OR (best dense similarity >
 - With BGE-M3, unrelated sentences scored up to 0.52 in the embedding check, far above 0.20.
 - In the browser run, the off-notes cricket question passed this check. It was declined only because the AI model itself said the notes did not cover it.
 - Since commit `12cc0e5`, such a model decline is stored as "insufficient", with no citations ([4.6](#46-citation-checking)). The threshold itself has **not** been recalibrated; that needs an evaluation run first ([EVALUATION.md](EVALUATION.md#5-what-is-still-missing-for-a-paper)).
+
+**Optional labelled fallback** (`backend/app/ai/tutor/fallback.py`, off by default). With `FALLBACK_ENABLED=true`, when the check says "not sufficient":
+
+1. The question vector is compared with each course topic (name, description and learning objective).
+2. If the best similarity reaches `FALLBACK_SCOPE_THRESHOLD`, the smart model answers from general knowledge, without web search. Code adds the label "Not from your notes:" and removes every citation. The reply is stored with `grounding_status` `fallback`.
+3. Otherwise the app sends the fixed refusal as before.
+
+There is no default threshold: the app refuses to start if the fallback is on without one. Because the check above never blocks, turning the fallback on changes almost nothing until the check itself is recalibrated.
 
 ### 4.6 Citation checking
 
@@ -460,7 +470,7 @@ The in-app privacy page is `frontend/src/pages/PrivacyPage.tsx`.
 
 **Retrieval and answers**
 
-1. The sufficiency check never blocks in practice ([4.5](#45-sufficiency-check)).
+1. The sufficiency check never blocks in practice ([4.5](#45-sufficiency-check)), and keyword search finds nothing on Postgres ([4.4](#44-hybrid-search)).
 2. The citation check compares page numbers only. An answer with no citations is still marked grounded ([4.6](#46-citation-checking)).
 3. Documents uploaded before commit `ff5c861` keep their old chunks, which can carry the wrong page number. Re-upload them.
 
@@ -472,7 +482,8 @@ The in-app privacy page is `frontend/src/pages/PrivacyPage.tsx`.
 **Chat**
 
 6. Chat "streaming" is simulated. The full answer is made first, then sent word by word.
-7. Replying "yes" to the fixed refusal ("…answer from general knowledge?") does not work. Nothing remembers the earlier question.
+7. Replying "yes" to the fixed refusal ("…answer from general knowledge?") does not work. Nothing remembers the earlier question. The optional fallback ([4.5](#45-sufficiency-check)) answers directly and does not use this "yes".
+   The academic-integrity instruction is also lost: the input guard detects graded work, but `academic_integrity_directive` is not declared in `TutorState`, so it never reaches the tutor prompt.
 
 **Learning features**
 

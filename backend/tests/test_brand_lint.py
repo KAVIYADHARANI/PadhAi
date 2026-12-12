@@ -29,6 +29,7 @@ ALLOWED_EXACT_FILES = {
     "docs/setup.md",
     "docs/operations.md",
     "docs/evaluation.md",
+    "docs/paper 1 plan should the tutor answer.md",
     "readme.md",
     "claude.md",
     ".env.example",
@@ -57,6 +58,7 @@ IGNORED_DIR_PARTS = {
     "storage",
     "test_storage",
     "results",
+    "paper1_results",  # verbatim model replies, which may contain the mascot name
 }
 
 
