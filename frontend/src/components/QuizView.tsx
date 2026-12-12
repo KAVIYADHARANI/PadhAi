@@ -313,6 +313,21 @@ export const QuizView: React.FC<QuizViewProps> = ({
           </button>
         </div>
 
+        {topics.some((t) => t.grouping_method === "heuristic") && (
+          <div
+            role="status"
+            data-testid="heuristic-topics-notice"
+            className="flex items-start gap-2.5 p-3.5 rounded-xl bg-warning-light border border-warning/25 text-xs text-body"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 text-warning mt-0.5" />
+            <span>
+              Some topics were grouped by a simple keyword rule because the AI was unavailable
+              when your document was processed, so names and grouping may be rough. Use{" "}
+              <strong>Re-extract Topics</strong> once an AI key is working to regroup them.
+            </span>
+          </div>
+        )}
+
         {error && (
           <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-error-light border border-error/25 text-error text-xs">
             <AlertCircle className="w-4 h-4 shrink-0" />

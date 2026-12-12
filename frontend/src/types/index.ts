@@ -50,6 +50,8 @@ export interface Topic {
   module_name?: string | null;
   description?: string | null;
   learning_objective?: string | null;
+  /** "llm" = grouped by the AI; "heuristic" = keyword fallback when the AI was unavailable. */
+  grouping_method?: "llm" | "heuristic" | null;
   chunks_count?: number;
   pages?: number[];
 }

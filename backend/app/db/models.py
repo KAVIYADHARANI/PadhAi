@@ -332,6 +332,9 @@ class Topic(Base):
     module_name = Column(String(255), nullable=True, index=True)
     description = Column(Text, nullable=True)
     learning_objective = Column(Text, nullable=True)
+    # How the topic was produced: "llm" (structured LLM grouping) or "heuristic"
+    # (deterministic fallback when the LLM was unavailable). NULL for rows created before 010.
+    grouping_method = Column(String(16), nullable=True)
 
     # Relationships
     course = relationship("Course", back_populates="topics")

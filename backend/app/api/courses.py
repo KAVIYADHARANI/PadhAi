@@ -277,6 +277,7 @@ def list_course_topics(
                 module_name=t.module_name or "General Concepts",
                 description=t.description,
                 learning_objective=t.learning_objective,
+                grouping_method=t.grouping_method,
                 chunks_count=len(t.chunks),
                 pages=chunk_pages,
             )
@@ -381,6 +382,7 @@ async def reprocess_course_topics(
                 module_name=t.module_name or "General Concepts",
                 description=t.description,
                 learning_objective=t.learning_objective,
+                grouping_method=t.grouping_method,
                 chunks_count=len(t.chunks),
                 pages=chunk_pages,
             )

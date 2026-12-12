@@ -182,6 +182,23 @@ describe("Quiz and Progress Views", () => {
       expect(screen.getByText("Next Question")).toBeInTheDocument();
     });
 
+    it("shows a notice when topics came from the heuristic fallback, and none otherwise", async () => {
+      vi.mocked(api.getCourseTopics).mockResolvedValueOnce([
+        { ...mockTopics[0], grouping_method: "heuristic" },
+        { ...mockTopics[1], grouping_method: "llm" },
+      ]);
+      const { unmount } = render(<QuizView courseId={1} />);
+      expect(await screen.findByTestId("heuristic-topics-notice")).toHaveTextContent(/AI was unavailable/);
+      unmount();
+
+      vi.mocked(api.getCourseTopics).mockResolvedValueOnce(
+        mockTopics.map((t) => ({ ...t, grouping_method: "llm" as const }))
+      );
+      render(<QuizView courseId={1} />);
+      await waitFor(() => expect(screen.getByText("Select Topic for Practice Quiz")).toBeInTheDocument());
+      expect(screen.queryByTestId("heuristic-topics-notice")).not.toBeInTheDocument();
+    });
+
     it("reports question_started, answer_submitted and miss events to the companion (I4)", async () => {
       vi.mocked(api.getCourseTopics).mockResolvedValueOnce(mockTopics);
       vi.mocked(api.generateQuiz).mockResolvedValueOnce(mockQuiz);

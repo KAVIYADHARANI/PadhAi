@@ -61,6 +61,7 @@ class TopicResponse(BaseModel):
     module_name: str | None = None
     description: str | None = None
     learning_objective: str | None = None
+    grouping_method: str | None = None  # "llm" | "heuristic" | None (unknown, pre-010)
     chunks_count: int = 0
     pages: list[int] = Field(default_factory=list)
 

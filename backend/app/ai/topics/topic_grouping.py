@@ -239,6 +239,7 @@ async def group_chunks_into_topics(
     ]
 
     structured_call = StructuredCall(gateway=gateway)
+    grouping_method = "llm"
     try:
         result = await structured_call.execute(
             schema=TopicGroupingResponse,
@@ -252,6 +253,7 @@ async def group_chunks_into_topics(
             "Structured topic extraction failed: %s. Using heuristic topic fallback.", exc
         )
         result = _build_fallback_topic_grouping(chunks)
+        grouping_method = "heuristic"
 
     # 2. Strict validation and sanitization
     all_indices = set(range(len(chunks)))
@@ -336,6 +338,7 @@ async def group_chunks_into_topics(
                     existing.description = spec.description
                 if spec.learning_objective:
                     existing.learning_objective = spec.learning_objective
+            existing.grouping_method = grouping_method
             topic_map[spec.name] = existing
             created_topics.append(existing)
 
@@ -369,6 +372,7 @@ async def group_chunks_into_topics(
                     existing.description = spec.description
                 if spec.learning_objective:
                     existing.learning_objective = spec.learning_objective
+            existing.grouping_method = grouping_method
             topic_map[spec.name] = existing
             created_topics.append(existing)
 
