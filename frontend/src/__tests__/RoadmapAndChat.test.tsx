@@ -14,7 +14,6 @@ vi.mock("../services/api", () => ({
     updateRoadmapItem: vi.fn(),
     getCourseDocuments: vi.fn(),
     getChatHistory: vi.fn(),
-    sendChatMessage: vi.fn(),
     streamChatMessage: vi.fn(),
     clearChatHistory: vi.fn(),
   },

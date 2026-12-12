@@ -338,4 +338,22 @@ describe("API Service Client", () => {
     );
     expect(onDone).toHaveBeenCalledTimes(1);
   });
+
+  it("keeps an SSE event that arrives in two network chunks", async () => {
+    vi.mocked(firebaseService.getAuthToken).mockResolvedValueOnce("token");
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode('event: citations\ndata: {"citations":["[doc'));
+        controller.enqueue(encoder.encode(' p.3]"],"sources":[]}\n\n'));
+        controller.close();
+      },
+    });
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, body: stream });
+    const onCitations = vi.fn();
+
+    await api.streamChatMessage(1, { message: "Explain caches" }, { onCitations });
+
+    expect(onCitations).toHaveBeenCalledWith(["[doc p.3]"], []);
+  });
 });

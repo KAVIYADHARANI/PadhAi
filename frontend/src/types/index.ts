@@ -198,24 +198,6 @@ export interface ChatHistoryResponse {
   messages: ChatMessage[];
 }
 
-export interface ChatReplyResponse {
-  reply: string;
-  clean_answer?: string;
-  sources?: SourceReference[];
-  citations: string[];
-  tone: string;
-  is_sufficient: boolean;
-  grounding_status?: string;
-  agent?: string;
-  route_source?: string;
-  route_confidence?: number;
-  confirmation_chip?: string | null;
-  follow_up_chip?: string | null;
-  follow_up_agent?: string | null;
-  pending_action?: ChatAction | null;
-  action_result?: ChatActionResult | null;
-}
-
 export interface ChatStreamRequest {
   message: string;
   user_tone_setting?: "full" | "balanced" | "serious" | "english_only";

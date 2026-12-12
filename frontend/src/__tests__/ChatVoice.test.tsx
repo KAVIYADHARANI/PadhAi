@@ -8,7 +8,6 @@ import { Course } from "../types";
 vi.mock("../services/api", () => ({
   api: {
     getChatHistory: vi.fn(),
-    sendChatMessage: vi.fn(),
     streamChatMessage: vi.fn(),
     clearChatHistory: vi.fn(),
   },

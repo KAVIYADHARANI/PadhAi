@@ -8,7 +8,6 @@ import { Course } from "../types";
 vi.mock("../services/api", () => ({
   api: {
     getChatHistory: vi.fn(),
-    sendChatMessage: vi.fn(),
     streamChatMessage: vi.fn(),
     clearChatHistory: vi.fn(),
   },
@@ -92,6 +91,14 @@ describe("ChatView write actions (I7)", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /Review flashcards for this\?/ }));
     expect(onNavigate).toHaveBeenCalledWith("flashcards");
+    expect(api.streamChatMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the error and does not resend a message that failed", async () => {
+    vi.mocked(api.streamChatMessage).mockRejectedValueOnce(new Error("connection lost"));
+    render(<ChatView course={course} />);
+    await ask("explain osmosis");
+    expect(await screen.findByText(/Could not reach tutor service/)).toBeInTheDocument();
     expect(api.streamChatMessage).toHaveBeenCalledTimes(1);
   });
 });

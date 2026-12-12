@@ -2,8 +2,6 @@ import {
   AttemptResult,
   AttemptSubmission,
   ChatHistoryResponse,
-  ChatReplyResponse,
-  ChatAction,
   ChatStreamCallbacks,
   ChatStreamRequest,
   Course,
@@ -226,24 +224,6 @@ export const api = {
     return request<ChatHistoryResponse>(`/api/courses/${courseId}/chat/history`);
   },
 
-  async sendChatMessage(
-    courseId: number,
-    message: string,
-    userToneSetting: "full" | "balanced" | "serious" | "english_only" = "balanced",
-    intent?: string,
-    action?: ChatAction | null
-  ): Promise<ChatReplyResponse> {
-    return request<ChatReplyResponse>(`/api/courses/${courseId}/chat`, {
-      method: "POST",
-      body: JSON.stringify({
-        message,
-        user_tone_setting: userToneSetting,
-        intent,
-        action: action ?? undefined,
-      }),
-    });
-  },
-
   async streamChatMessage(
     courseId: number,
     payload: ChatStreamRequest,
@@ -274,7 +254,12 @@ export const api = {
       } catch {
         errorData = errText;
       }
-      const err = new ApiError(response.status, `HTTP error ${response.status}`, errorData);
+      const detail = typeof errorData?.detail === "string" ? errorData.detail : null;
+      const err = new ApiError(
+        response.status,
+        detail ?? `HTTP error ${response.status}`,
+        errorData
+      );
       callbacks.onError?.(err);
       throw err;
     }
@@ -287,6 +272,8 @@ export const api = {
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
+    // Outside the loop: a network chunk can end between an "event:" line and its "data:" line.
+    let currentEvent = "message";
 
     let doneCalled = false;
     const emitDoneOnce = () => {
@@ -305,7 +292,6 @@ export const api = {
         const lines = buffer.split("\n");
         buffer = lines.pop() || "";
 
-        let currentEvent = "message";
         for (const line of lines) {
           const trimmed = line.trim();
           if (!trimmed) {

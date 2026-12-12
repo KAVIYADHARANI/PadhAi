@@ -219,166 +219,99 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
     setMessages((prev) => [...prev, userMsg]);
     setSending(true);
 
-    if (typeof api.streamChatMessage === "function") {
-      let accumulatedReply = "";
-      let currentAgent: string | undefined = undefined;
-      let currentRouteSource: string | undefined = undefined;
-      let currentChip = null as ChatChipPayload | null;
-      let actionResult = null as ChatActionResult | null;
-      let citations: string[] = [];
-      let sources: SourceReference[] | undefined = undefined;
+    let accumulatedReply = "";
+    let currentAgent: string | undefined = undefined;
+    let currentRouteSource: string | undefined = undefined;
+    let currentChip = null as ChatChipPayload | null;
+    let actionResult = null as ChatActionResult | null;
+    let citations: string[] = [];
+    let sources: SourceReference[] | undefined = undefined;
 
+    setStreamingContent("");
+    setStreamingMeta({});
+
+    try {
+      await api.streamChatMessage(
+        course.id,
+        {
+          message: textToSend,
+          user_tone_setting: toneSetting,
+          intent: explicitIntent,
+          academic_integrity: academicIntegrity,
+          action,
+        },
+        {
+          onActionResult: (result) => {
+            actionResult = result;
+          },
+          onAgent: (agent) => {
+            currentAgent = agent;
+            setStreamingMeta((prev) => ({ ...prev, agent }));
+          },
+          onRouteSource: (source) => {
+            currentRouteSource = source;
+            setStreamingMeta((prev) => ({ ...prev, route_source: source }));
+          },
+          onChip: (chipData) => {
+            currentChip = chipData;
+            setStreamingMeta((prev) => ({ ...prev, chip: chipData }));
+          },
+          onToken: (tok) => {
+            accumulatedReply += tok;
+            setStreamingContent(accumulatedReply);
+          },
+          onReplace: (replacementText) => {
+            accumulatedReply = replacementText;
+            setStreamingContent(accumulatedReply);
+          },
+          onCitations: (cites, srcs) => {
+            citations = cites;
+            sources = srcs;
+          },
+          onDone: () => {},
+          onError: (err) => {
+            throw err;
+          },
+        }
+      );
+
+      const assistantMsg: ChatMessage = {
+        role: "assistant",
+        content: accumulatedReply,
+        clean_answer: accumulatedReply,
+        sources: sources,
+        citations: citations,
+        tone: toneSetting,
+        is_sufficient:
+          !accumulatedReply.includes("do not contain sufficient evidence") &&
+          !accumulatedReply.includes("could not verify"),
+        agent: currentAgent,
+        route_source: currentRouteSource,
+        confirmation_chip: currentChip?.confirmation_chip ?? undefined,
+        follow_up_chip: currentChip?.follow_up_chip ?? undefined,
+        follow_up_agent: currentChip?.follow_up_agent ?? undefined,
+        pending_action: currentChip?.pending_action ?? undefined,
+        action_result: actionResult,
+        created_at: new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, assistantMsg]);
       setStreamingContent("");
       setStreamingMeta({});
 
-      try {
-        await api.streamChatMessage(
-          course.id,
-          {
-            message: textToSend,
-            user_tone_setting: toneSetting,
-            intent: explicitIntent,
-            academic_integrity: academicIntegrity,
-            action,
-          },
-          {
-            onActionResult: (result) => {
-              actionResult = result;
-            },
-            onAgent: (agent) => {
-              currentAgent = agent;
-              setStreamingMeta((prev) => ({ ...prev, agent }));
-            },
-            onRouteSource: (source) => {
-              currentRouteSource = source;
-              setStreamingMeta((prev) => ({ ...prev, route_source: source }));
-            },
-            onChip: (chipData) => {
-              currentChip = chipData;
-              setStreamingMeta((prev) => ({ ...prev, chip: chipData }));
-            },
-            onToken: (tok) => {
-              accumulatedReply += tok;
-              setStreamingContent(accumulatedReply);
-            },
-            onReplace: (replacementText) => {
-              accumulatedReply = replacementText;
-              setStreamingContent(accumulatedReply);
-            },
-            onCitations: (cites, srcs) => {
-              citations = cites;
-              sources = srcs;
-            },
-            onDone: () => {},
-            onError: (err) => {
-              throw err;
-            },
-          }
-        );
-
-        const assistantMsg: ChatMessage = {
-          role: "assistant",
-          content: accumulatedReply,
-          clean_answer: accumulatedReply,
-          sources: sources,
-          citations: citations,
-          tone: toneSetting,
-          is_sufficient:
-            !accumulatedReply.includes("do not contain sufficient evidence") &&
-            !accumulatedReply.includes("could not verify"),
-          agent: currentAgent,
-          route_source: currentRouteSource,
-          confirmation_chip: currentChip?.confirmation_chip ?? undefined,
-          follow_up_chip: currentChip?.follow_up_chip ?? undefined,
-          follow_up_agent: currentChip?.follow_up_agent ?? undefined,
-          pending_action: currentChip?.pending_action ?? undefined,
-          action_result: actionResult,
-          created_at: new Date().toISOString(),
-        };
-        setMessages((prev) => [...prev, assistantMsg]);
-        setStreamingContent("");
-        setStreamingMeta({});
-
-        if (autoReadReplies) {
-          speechService.speak(assistantMsg.clean_answer || assistantMsg.content);
-        }
-      } catch (err) {
-        // Fallback to sendChatMessage if streamChatMessage fails or is mocked to fail
-        if (typeof api.sendChatMessage === "function") {
-          try {
-            const reply = await api.sendChatMessage(course.id, textToSend, toneSetting, explicitIntent, action);
-            const assistantMsg: ChatMessage = {
-              role: "assistant",
-              content: reply.reply,
-              clean_answer: reply.clean_answer || reply.reply,
-              sources: reply.sources,
-              citations: reply.citations,
-              tone: reply.tone,
-              is_sufficient: reply.is_sufficient,
-              grounding_status: reply.grounding_status,
-              agent: reply.agent,
-              route_source: reply.route_source,
-              confirmation_chip: reply.confirmation_chip,
-              follow_up_chip: reply.follow_up_chip,
-              follow_up_agent: reply.follow_up_agent,
-              pending_action: reply.pending_action,
-              action_result: reply.action_result,
-              created_at: new Date().toISOString(),
-            };
-            setMessages((prev) => [...prev, assistantMsg]);
-            setStreamingContent("");
-
-            if (autoReadReplies) {
-              speechService.speak(assistantMsg.clean_answer || assistantMsg.content);
-            }
-            return;
-          } catch {
-            // let outer catch handle it
-          }
-        }
-        if (err instanceof ApiError) {
-          setError(err.message);
-        } else {
-          setError("Could not reach tutor service. Please check your connection or provider settings.");
-        }
-      } finally {
-        setSending(false);
+      if (autoReadReplies) {
+        speechService.speak(assistantMsg.clean_answer || assistantMsg.content);
       }
-    } else {
-      // Fallback path when streamChatMessage is not present
-      try {
-        const reply = await api.sendChatMessage(course.id, textToSend, toneSetting, explicitIntent, action);
-        const assistantMsg: ChatMessage = {
-          role: "assistant",
-          content: reply.reply,
-          clean_answer: reply.clean_answer || reply.reply,
-          sources: reply.sources,
-          citations: reply.citations,
-          tone: reply.tone,
-          is_sufficient: reply.is_sufficient,
-          grounding_status: reply.grounding_status,
-          agent: reply.agent,
-          route_source: reply.route_source,
-          confirmation_chip: reply.confirmation_chip,
-          follow_up_chip: reply.follow_up_chip,
-          follow_up_agent: reply.follow_up_agent,
-          pending_action: reply.pending_action,
-          action_result: reply.action_result,
-          created_at: new Date().toISOString(),
-        };
-        setMessages((prev) => [...prev, assistantMsg]);
-        if (autoReadReplies) {
-          speechService.speak(assistantMsg.clean_answer || assistantMsg.content);
-        }
-      } catch (err) {
-        if (err instanceof ApiError) {
-          setError(err.message);
-        } else {
-          setError("Could not reach tutor service. Please check your connection or provider settings.");
-        }
-      } finally {
-        setSending(false);
+    } catch (err) {
+      // Never resend by itself: the server may already have answered, saved and charged it.
+      setStreamingContent("");
+      setStreamingMeta({});
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError("Could not reach tutor service. Please check your connection or provider settings.");
       }
+    } finally {
+      setSending(false);
     }
   };
 
