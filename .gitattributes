@@ -1,0 +1,2 @@
+# run.json and the calibration store the sha256 of the dataset, so its bytes must not change on checkout
+paper1_data/*.jsonl text eol=lf
