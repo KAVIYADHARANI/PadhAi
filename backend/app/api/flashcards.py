@@ -55,7 +55,7 @@ async def generate_flashcards(
     gateway: Annotated[LLMGateway, Depends(get_llm_gateway)],
 ) -> list[FlashcardResponse]:
     """Generate grounded flashcards for a course topic using MODEL_SMART."""
-    check_rate_limit(current_user.id, "generate")
+    check_rate_limit(db, current_user.id, "generate")
     check_daily_llm_quota(db, current_user.id)
     # 1. Authorize course ownership
     course = (

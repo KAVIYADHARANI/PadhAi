@@ -149,7 +149,7 @@ async def chat_with_tutor(
     Persists user questions and grounded assistant replies to the chat history.
     """
     # 0. Enforce per-user rate limits and daily LLM quota
-    check_rate_limit(current_user.id, "chat")
+    check_rate_limit(db, current_user.id, "chat")
     check_daily_llm_quota(db, current_user.id)
 
     # 1. Enforce course ownership at the SQL level

@@ -401,7 +401,7 @@ async def upload_document(
 ) -> DocumentResponse:
     """Validates and uploads a document to a user's course, creating a queued document row."""
     # Enforce upload rate limit
-    check_rate_limit(current_user.id, "upload")
+    check_rate_limit(db, current_user.id, "upload")
 
     # Strict ownership check on course
     course = (

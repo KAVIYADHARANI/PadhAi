@@ -104,7 +104,7 @@ async def generate_lesson_endpoint(
                     return LessonResponse.model_validate(existing)
 
     # Only a real generation is charged against the rate limit and daily LLM quota.
-    check_rate_limit(current_user.id, "generate")
+    check_rate_limit(db, current_user.id, "generate")
     check_daily_llm_quota(db, current_user.id)
 
     try:
@@ -336,7 +336,7 @@ async def lesson_chat_tutor(
     db: Session = Depends(get_db),
 ) -> LessonChatResponse:
     """Companion tutor with targeted, grounded context from this lesson and course materials."""
-    check_rate_limit(current_user.id, "chat")
+    check_rate_limit(db, current_user.id, "chat")
     check_daily_llm_quota(db, current_user.id)
     lesson = (
         db.query(Lesson)

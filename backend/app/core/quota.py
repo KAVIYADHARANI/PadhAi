@@ -1,86 +1,109 @@
 """Rate limiting and user quota management.
 
 Implements BUILD_PLAYBOOK.md Phase 8 Task 8B and README Section 10 & 14:
-- Per-user sliding-window rate limits for chat, upload, and Buddy-line endpoints.
+- Per-user sliding-window rate limits (chat, upload, generate, buddy), stored in PostgreSQL
+  (rate_limit_events) so limits hold across multiple workers. No Redis.
 - User daily LLM call quota check against USER_DAILY_LLM_CALLS.
 - Returns clean, user-friendly 429 Too Many Requests errors with Retry-After headers.
 """
 
+import hashlib
 import math
-import threading
-import time
-from collections import defaultdict
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
-from sqlalchemy import func
+from sqlalchemy import Connection, delete, func, insert, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.db.models import LLMUsage
+from app.db.models import LLMUsage, RateLimitEvent
 
-# In-memory sliding window history: dict[(user_id, endpoint_type), list[float]]
-_rate_limit_lock = threading.Lock()
-_request_history: dict[tuple[int, str], list[float]] = defaultdict(list)
+RATE_LIMIT_WINDOW_S = 60.0
 
 
-def reset_rate_limits() -> None:
-    """Clears in-memory rate limit request history. Useful for unit tests."""
-    with _rate_limit_lock:
-        _request_history.clear()
+def _bucket_config(endpoint_type: str) -> tuple[int, str]:
+    if endpoint_type == "chat":
+        return settings.RATE_LIMIT_CHAT_RPM, "AI chat and tutoring"
+    if endpoint_type == "upload":
+        return settings.RATE_LIMIT_UPLOAD_RPM, "document uploads"
+    if endpoint_type == "generate":
+        return settings.RATE_LIMIT_GENERATE_RPM, "AI study material generation"
+    if endpoint_type == "buddy":
+        return settings.RATE_LIMIT_BUDDY_RPM, "companion updates"
+    return 60, endpoint_type
 
 
-def check_rate_limit(user_id: int, endpoint_type: str) -> None:
-    """Enforces sliding-window per-minute rate limits for a user and endpoint.
+def _advisory_key(user_id: int, bucket: str) -> int:
+    digest = hashlib.sha256(f"rl:{user_id}:{bucket}".encode()).digest()
+    return int.from_bytes(digest[:8], "big", signed=True)
 
-    Args:
-        user_id: The authenticated user's ID.
-        endpoint_type: One of 'chat', 'upload', 'buddy'.
+
+def reset_rate_limits(db: Session, user_id: int | None = None) -> None:
+    """Delete stored rate-limit events (all, or for one user). Used by tests and admin tools."""
+    stmt = delete(RateLimitEvent)
+    if user_id is not None:
+        stmt = stmt.where(RateLimitEvent.user_id == user_id)
+    db.execute(stmt)
+    db.commit()
+
+
+@contextmanager
+def _own_transaction(db: Session) -> Iterator[Connection]:
+    """A short transaction on the same database as ``db`` that never commits ``db``'s work.
+
+    In production ``db`` is bound to the Engine, so this opens its own connection. When ``db``
+    is bound to a Connection that is already in a transaction (tests), use a SAVEPOINT on it.
+    """
+    bind = db.get_bind()
+    if isinstance(bind, Connection):
+        with bind.begin_nested():
+            yield bind
+    else:
+        with bind.begin() as conn:
+            yield conn
+
+
+def check_rate_limit(db: Session, user_id: int, endpoint_type: str) -> None:
+    """Enforce a per-user sliding 60 s window, shared across all workers via the database.
+
+    Runs in its own short transaction so it never commits endpoint work. On PostgreSQL a
+    transaction-scoped advisory lock per (user, bucket) serialises concurrent requests, so
+    two workers cannot both slip past the limit.
 
     Raises:
-        HTTPException 429 if the request rate exceeds configured thresholds.
+        HTTPException 429 with Retry-After when the limit is reached.
     """
-    now = time.time()
-    window_s = 60.0
+    limit, friendly_name = _bucket_config(endpoint_type)
+    now = datetime.now(UTC).replace(tzinfo=None)
+    cutoff = now - timedelta(seconds=RATE_LIMIT_WINDOW_S)
+    table = RateLimitEvent.__table__
+    key_filter = (table.c.user_id == user_id, table.c.bucket == endpoint_type)
 
-    if endpoint_type == "chat":
-        limit = settings.RATE_LIMIT_CHAT_RPM
-        friendly_name = "AI chat and tutoring"
-    elif endpoint_type == "upload":
-        limit = settings.RATE_LIMIT_UPLOAD_RPM
-        friendly_name = "document uploads"
-    elif endpoint_type == "generate":
-        limit = settings.RATE_LIMIT_GENERATE_RPM
-        friendly_name = "AI study material generation"
-    elif endpoint_type == "buddy":
-        limit = settings.RATE_LIMIT_BUDDY_RPM
-        friendly_name = "companion updates"
-    else:
-        limit = 60
-        friendly_name = endpoint_type
-
-    key = (user_id, endpoint_type)
-
-    with _rate_limit_lock:
-        timestamps = _request_history[key]
-        # Prune entries older than 60 seconds
-        cutoff = now - window_s
-        pruned = [ts for ts in timestamps if ts > cutoff]
-
-        if len(pruned) >= limit:
-            # Exceeded limit. Calculate wait time until the oldest request in the window expires.
-            oldest = pruned[0]
-            retry_after = max(1, math.ceil(oldest + window_s - now))
-            _request_history[key] = pruned
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail=f"Rate limit exceeded for {friendly_name}. You have reached the maximum of {limit} requests per minute. Please try again in {retry_after} second{'s' if retry_after != 1 else ''}.",
-                headers={"Retry-After": str(retry_after)},
+    with _own_transaction(db) as conn:
+        if conn.dialect.name == "postgresql":
+            conn.execute(
+                text("SELECT pg_advisory_xact_lock(:k)"),
+                {"k": _advisory_key(user_id, endpoint_type)},
             )
+        conn.execute(delete(table).where(*key_filter, table.c.created_at <= cutoff))
+        count, oldest = conn.execute(
+            select(func.count(table.c.id), func.min(table.c.created_at)).where(*key_filter)
+        ).one()
+        allowed = count < limit
+        if allowed:
+            conn.execute(insert(table).values(user_id=user_id, bucket=endpoint_type, created_at=now))
 
-        # Record this request
-        pruned.append(now)
-        _request_history[key] = pruned
+    if not allowed:
+        retry_after = 1
+        if oldest is not None:
+            retry_after = max(1, math.ceil(RATE_LIMIT_WINDOW_S - (now - oldest).total_seconds()))
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Rate limit exceeded for {friendly_name}. You have reached the maximum of {limit} requests per minute. Please try again in {retry_after} second{'s' if retry_after != 1 else ''}.",
+            headers={"Retry-After": str(retry_after)},
+        )
 
 
 def check_daily_llm_quota(db: Session, user_id: int) -> None:

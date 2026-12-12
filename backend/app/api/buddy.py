@@ -26,7 +26,7 @@ def get_buddy_settings(
     db: Session = Depends(get_db),
 ) -> BuddySettingsResponse:
     """Fetch user's study companion preferences, creating default record if missing."""
-    check_rate_limit(current_user.id, "buddy")
+    check_rate_limit(db, current_user.id, "buddy")
     state = db.query(BuddyState).filter(BuddyState.user_id == current_user.id).first()
     if not state:
         state = BuddyState(
@@ -52,7 +52,7 @@ def update_buddy_settings(
     db: Session = Depends(get_db),
 ) -> BuddySettingsResponse:
     """Update user's study companion preferences."""
-    check_rate_limit(current_user.id, "buddy")
+    check_rate_limit(db, current_user.id, "buddy")
     state = db.query(BuddyState).filter(BuddyState.user_id == current_user.id).first()
     if not state:
         state = BuddyState(
@@ -94,7 +94,7 @@ def get_buddy_line(
 
     Enforces per-user buddy endpoint rate limits.
     """
-    check_rate_limit(current_user.id, "buddy")
+    check_rate_limit(db, current_user.id, "buddy")
 
     state = db.query(BuddyState).filter(BuddyState.user_id == current_user.id).first()
     pack_name = state.persona_pack if state else "tanglish"

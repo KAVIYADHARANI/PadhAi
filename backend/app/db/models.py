@@ -220,6 +220,25 @@ class LLMUsage(Base):
     __table_args__ = (Index("ix_llm_usage_user_day", "user_id", "day"),)
 
 
+class RateLimitEvent(Base):
+    """One row per rate-limited request; shared by all workers (sliding 60 s window).
+
+    Rows older than the window are pruned on each check, so the table stays small.
+    Timestamps are naive UTC for identical behaviour on PostgreSQL and SQLite.
+    """
+
+    __tablename__ = "rate_limit_events"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    bucket = Column(String(32), nullable=False)
+    created_at = Column(DateTime(timezone=False), nullable=False)
+
+    __table_args__ = (
+        Index("ix_rate_limit_events_user_bucket_time", "user_id", "bucket", "created_at"),
+    )
+
+
 class GuardrailEvent(Base):
     """Audit log of guardrail actions.
 

@@ -92,7 +92,7 @@ async def generate_roadmap_endpoint(
 
     Validates that materials are processed and ready. Uses StructuredCall with SMART model.
     """
-    check_rate_limit(current_user.id, "generate")
+    check_rate_limit(db, current_user.id, "generate")
     check_daily_llm_quota(db, current_user.id)
     items = await generate_course_roadmap(
         course_id=course_id,
@@ -177,7 +177,7 @@ async def replan_roadmap_endpoint(
     db: Session = Depends(get_db),
 ) -> RoadmapProgressResponse:
     """Re-plans course roadmap based on updated topic mastery while preserving completed items."""
-    check_rate_limit(current_user.id, "generate")
+    check_rate_limit(db, current_user.id, "generate")
     check_daily_llm_quota(db, current_user.id)
     items = await replan_course_roadmap(
         course_id=course_id,

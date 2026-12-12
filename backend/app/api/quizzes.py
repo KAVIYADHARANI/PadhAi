@@ -76,7 +76,7 @@ async def get_or_generate_quiz(
         )
 
     # 3. Rate limit + daily LLM quota before any generation
-    check_rate_limit(current_user.id, "generate")
+    check_rate_limit(db, current_user.id, "generate")
     check_daily_llm_quota(db, current_user.id)
 
     # 4. Generate or retrieve questions
