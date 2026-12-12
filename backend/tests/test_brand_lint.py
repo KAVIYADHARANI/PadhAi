@@ -34,6 +34,7 @@ ALLOWED_EXACT_FILES = {
     "docs/research_overview.md",
     "docs/repository_audit.md",
     "docs/refactoring_report.md",
+    "docs/end_to_end_validation_report.md",
     "docs/archive/build_playbook.md",
     "readme.md",
     ".env.example",
