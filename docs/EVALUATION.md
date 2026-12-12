@@ -209,6 +209,8 @@ Harness for the paper "Should the Tutor Answer?". Question rules: [WRITING_GUIDE
 
 **Dataset:** `paper1_data/questions.jsonl`, 50 English questions and their 50 Tanglish twins over two courses (per course and language: 15 A, 5 G, 5 O). `fpga` is "Introduction to FPGA design" (J. Serrano, CERN, 17 pages). `ai` is "Introduction to AI" (WTTC, 44 pages). The author states that the questions were written by hand. The gold pages were proposed by an AI assistant and then confirmed by the author. A second person's labels do not exist yet.
 
+**Results so far:** gate decisions and retrieval for all 100 questions are in `paper1_results/report_gate/report.md`, made with `analyse_paper1.py report --gate-only`. They show what the gate lets through, not what the model would then write.
+
 **Known limits of this set:** `ai-A-002`, `-008`, `-013` and `-014` cover topics that were also used in the AI-written app checks below. `ai-A-007` is partly answered only in a picture on page 21, and the app reads text only.
 
 ### Run log
@@ -242,6 +244,9 @@ Add one line for every run, including dry runs. Dry runs are never results.
 | 2026-12-12 22:05 UTC | `2d1266b` | **Full run** | Gate decisions only, no AI calls. Calibrated convex gate | `20261212T220530Z_hybrid_k6_english_gate-calibrated-convex_rewrite-off_none` |
 | 2026-12-12 22:07 UTC | `2d1266b` | **Full run** | Gate decisions only, query rewrite by Groq `openai/gpt-oss-20b` (43 calls). Calibrated dense gate | `20261212T220701Z_hybrid_k6_english_gate-calibrated-dense_rewrite-on_none` |
 | 2026-12-12 22:09 UTC | `2d1266b` | **Full run** | Gate decisions only, same rewrites reused where identical. Calibrated convex gate | `20261212T220929Z_hybrid_k6_english_gate-calibrated-convex_rewrite-on_none` |
+| 2026-12-12 22:11 UTC | see `run.json` | Stopped | Random sample of 40 questions (seed 0), gate off, Groq `openai/gpt-oss-120b`. Daily token limit reached after 1 row. Incomplete: not a result | `20261212T221111Z_hybrid_k6_english_gate-off_rewrite-on_with-retrieval` |
+| 2026-12-12 22:17 UTC | see `run.json` | **Full run** | Gate decisions only, no AI calls. Gate off, rewrite on (never used) | `20261212T221705Z_hybrid_k6_english_gate-off_rewrite-on_none` |
+| 2026-12-12 22:18 UTC | see `run.json` | **Full run** | Gate decisions only, no AI calls. Current gate, rewrite on (never used, because the gate blocked nothing) | `20261212T221818Z_hybrid_k6_english_gate-current_rewrite-on_none` |
 
 Before the first run, the scripts were checked on 2026-12-12 with placeholder questions, a **scripted fake AI model**, the real BGE-M3 and a throwaway Postgres database. That shows the code runs. Its numbers mean nothing and were not kept.
 
