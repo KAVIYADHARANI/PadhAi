@@ -412,19 +412,20 @@ File: `backend/app/core/quota.py`.
 
 | Job | Model role | Default models (provider: model) |
 |---|---|---|
-| Tutor answers, quiz questions, flashcards, lessons | **smart** (`MODEL_SMART`) | groq: `llama-3.3-70b-versatile`; openrouter: `meta-llama/llama-3.3-70b-instruct`; google: `gemini-1.5-pro`; cerebras: `llama3.3-70b` |
-| Chat routing, query rewrite, topic grouping, plan wording, insights, weekly recap | **fast** (`MODEL_FAST`) | groq: `llama-3.1-8b-instant`; openrouter: `meta-llama/llama-3.1-8b-instruct`; google: `gemini-1.5-flash`; cerebras: `llama3.1-8b` |
+| Tutor answers, quiz questions, flashcards, lessons | **smart** (`MODEL_SMART`) | groq: `openai/gpt-oss-120b`; openrouter: `meta-llama/llama-3.3-70b-instruct`; google: `gemini-1.5-pro`; cerebras: `llama3.3-70b` |
+| Chat routing, query rewrite, topic grouping, plan wording, insights, weekly recap | **fast** (`MODEL_FAST`) | groq: `openai/gpt-oss-20b`; openrouter: `meta-llama/llama-3.1-8b-instruct`; google: `gemini-1.5-flash`; cerebras: `llama3.1-8b` |
 | Embeddings | — | `BAAI/bge-m3`, revision `5617a9f6…` ([4.2](#42-embeddings-bge-m3)) |
 | Face landmarks (browser) | — | MediaPipe FaceLandmarker (`@mediapipe/tasks-vision`) |
 
 **How providers are chosen.**
 
-- Providers are tried in the order of `LLM_CHAIN`. The default order is `openrouter, groq, cerebras, google`; only providers with a key are used.
+- Providers are tried in the order of `LLM_CHAIN`. The default order is `groq, openrouter, cerebras, google`; only providers with a key are used.
 - Failed calls are retried (`LLM_MAX_RETRIES=2`, with a short random back-off).
 - After **3** failures in a row, a provider is skipped for **30 s** (circuit breaker), and the next one is tried.
 - Each call times out after **30 s**.
+- **Groq's free limit is small.** On 2026-12-13 the project's key allowed 8,000 tokens a minute and 1,000 requests a day per model. One tutor answer uses about 5,000 tokens and a quiz can use more, so two in the same minute can reach the limit. The next provider is then tried.
 
-The browser run used OpenRouter's Llama 3.3 70B and Llama 3.1 8B. The Google models in the code defaults (`gemini-1.5-pro`, `gemini-1.5-flash`, in `config.py` and `gateway.py`) are listed as shut down (September 2025) in Google's Gemini API release notes. `.env.example` therefore sets Google's "latest" aliases instead: `gemini-pro-latest` (smart) and `gemini-flash-latest` (fast). These follow Google's newest release, so the exact model can change without notice. A `.env` without `MODEL_SMART` / `MODEL_FAST` falls back to the shut-down names, and Google calls then fail over to the next provider. The aliases have not been tried in a live run.
+The browser run used OpenRouter's Llama 3.3 70B and Llama 3.1 8B. Groq moved to the `gpt-oss` models on 2026-12-13, because its API no longer offered the Llama models named before. The Google models in the code defaults (`gemini-1.5-pro`, `gemini-1.5-flash`, in `config.py` and `gateway.py`) are listed as shut down (September 2025) in Google's Gemini API release notes. `.env.example` therefore sets Google's "latest" aliases instead: `gemini-pro-latest` (smart) and `gemini-flash-latest` (fast). These follow Google's newest release, so the exact model can change without notice. A `.env` without `MODEL_SMART` / `MODEL_FAST` falls back to the shut-down names, and Google calls then fail over to the next provider. The aliases have not been tried in a live run.
 
 ---
 

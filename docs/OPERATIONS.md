@@ -245,8 +245,8 @@ docker exec padhai-postgres rm /tmp/restore.dump
 `MODEL_SMART` and `MODEL_FAST` hold `provider:model` pairs separated by `|`, for example:
 
 ```env
-MODEL_SMART=groq:llama-3.3-70b-versatile|openrouter:meta-llama/llama-3.3-70b-instruct|google:gemini-pro-latest|cerebras:llama3.3-70b
-MODEL_FAST=groq:llama-3.1-8b-instant|openrouter:meta-llama/llama-3.1-8b-instruct|google:gemini-flash-latest|cerebras:llama3.1-8b
+MODEL_SMART=groq:openai/gpt-oss-120b|openrouter:meta-llama/llama-3.3-70b-instruct|google:gemini-pro-latest|cerebras:llama3.3-70b
+MODEL_FAST=groq:openai/gpt-oss-20b|openrouter:meta-llama/llama-3.1-8b-instruct|google:gemini-flash-latest|cerebras:llama3.1-8b
 ```
 
 These are the values in `.env.example`. The code defaults still name the shut-down `gemini-1.5-*` models ([PROJECT_CONTEXT.md §5](PROJECT_CONTEXT.md#5-ai-models-used)), so keep these two lines in `.env`.

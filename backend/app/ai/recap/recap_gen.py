@@ -224,7 +224,6 @@ Never include diagnoses or guilt-tripping. Output raw JSON only."""
                 ChatMessage(role="user", content=prompt),
             ],
             temperature=0.2,
-            max_tokens=300,
         )
         db.commit()  # give the connection back while the AI answers
         call_result = await gateway.complete(request)

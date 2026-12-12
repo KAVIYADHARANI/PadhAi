@@ -165,13 +165,13 @@ class LLMGateway:
         slug: str | None = None
 
         default_smart = {
-            "groq": "llama-3.3-70b-versatile",
+            "groq": "openai/gpt-oss-120b",
             "openrouter": "meta-llama/llama-3.3-70b-instruct",
             "google": "gemini-1.5-pro",
             "cerebras": "llama3.3-70b",
         }
         default_fast = {
-            "groq": "llama-3.1-8b-instant",
+            "groq": "openai/gpt-oss-20b",
             "openrouter": "meta-llama/llama-3.1-8b-instruct",
             "google": "gemini-1.5-flash",
             "cerebras": "llama3.1-8b",

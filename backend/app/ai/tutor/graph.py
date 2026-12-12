@@ -327,7 +327,6 @@ async def rewrite_query(gateway: LLMGateway, message: str) -> str:
         messages=[{"role": "user", "content": rewrite_prompt}],
         role="fast",
         temperature=0.0,
-        max_tokens=20,
     )
     keywords = rewrite_res.text.strip()
     # "Here are 2-4 keywords: 1. ..." would be searched as it is, so drop it.

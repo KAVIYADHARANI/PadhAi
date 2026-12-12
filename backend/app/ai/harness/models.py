@@ -32,6 +32,7 @@ class LLMRequest:
     messages: list[ChatMessage]
     role: ModelRole | str = ModelRole.FAST
     temperature: float = 0.0
+    # gpt-oss models also spend this on thinking: a small cap gives empty text.
     max_tokens: int | None = None
     response_format: dict[str, Any] | None = None
     user_id: int | None = None

@@ -91,7 +91,7 @@ class Settings(BaseSettings):
 
     # LLM Gateway
     LLM_CHAIN: str = Field(
-        default="openrouter,groq,cerebras,google",
+        default="groq,openrouter,cerebras,google",
         description="Ordered failover provider chain",
     )
     OPENROUTER_API_KEY: str = Field(default="", description="OpenRouter API Key")
@@ -107,11 +107,11 @@ class Settings(BaseSettings):
     TAVILY_API_KEY: str = Field(default="", description="Tavily Search API Key")
 
     MODEL_SMART: str = Field(
-        default="groq:llama-3.3-70b-versatile|openrouter:meta-llama/llama-3.3-70b-instruct|google:gemini-1.5-pro|cerebras:llama3.3-70b",
+        default="groq:openai/gpt-oss-120b|openrouter:meta-llama/llama-3.3-70b-instruct|google:gemini-1.5-pro|cerebras:llama3.3-70b",
         description="Smart model slug mappings per provider",
     )
     MODEL_FAST: str = Field(
-        default="groq:llama-3.1-8b-instant|openrouter:meta-llama/llama-3.1-8b-instruct|google:gemini-1.5-flash|cerebras:llama3.1-8b",
+        default="groq:openai/gpt-oss-20b|openrouter:meta-llama/llama-3.1-8b-instruct|google:gemini-1.5-flash|cerebras:llama3.1-8b",
         description="Fast model slug mappings per provider",
     )
     MODEL_VISION: str | None = Field(
