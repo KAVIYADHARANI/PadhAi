@@ -21,6 +21,7 @@ os.environ["GOOGLE_API_KEY"] = ""
 os.environ["CEREBRAS_API_KEY"] = ""
 os.environ["EMBED_PROVIDER"] = "fake"
 os.environ["EMBEDDING_PROVIDER"] = "fake"
+os.environ["ALLOW_FAKE_EMBEDDER"] = "true"
 
 from app.core.config import settings
 
@@ -30,6 +31,7 @@ settings.GOOGLE_API_KEY = ""
 settings.CEREBRAS_API_KEY = ""
 settings.EMBED_PROVIDER = "fake"
 settings.EMBEDDING_PROVIDER = "fake"
+settings.ALLOW_FAKE_EMBEDDER = True
 settings.RATE_LIMIT_CHAT_RPM = 100
 settings.RATE_LIMIT_UPLOAD_RPM = 100
 settings.RATE_LIMIT_BUDDY_RPM = 100

@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.ai.embedding.embedder import validate_embedding_config
 from app.ai.harness.usage import llm_usage_scope
 from app.api import buddy as api_buddy
 from app.api import chat as api_chat
@@ -34,6 +35,9 @@ logger = get_logger(__name__)
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Verify startup dependencies cleanly and dispose SQLAlchemy pool on shutdown."""
+    # Fail fast: refuse to start without real (semantic) embeddings configured.
+    validate_embedding_config()
+
     db_status = "disconnected"
     try:
         with engine.connect() as conn:

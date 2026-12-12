@@ -139,6 +139,17 @@ class Settings(BaseSettings):
     )
     EMBEDDING_DIMENSION: int | None = Field(default=None, description="Embedding vector dimension")
     USE_HALFVEC: bool = Field(default=True, description="Use halfvec(1024) instead of vector(1024)")
+    HF_TOKEN: str = Field(
+        default="", description="Hugging Face access token for hosted BGE-M3 (EMBED_PROVIDER=huggingface)"
+    )
+    HF_INFERENCE_URL: str = Field(
+        default="https://router.huggingface.co/hf-inference/models/{model}/pipeline/feature-extraction",
+        description="Hosted feature-extraction endpoint; {model} is replaced by EMBED_MODEL",
+    )
+    ALLOW_FAKE_EMBEDDER: bool = Field(
+        default=False,
+        description="Permit EMBED_PROVIDER=fake (hash vectors, not semantic). Tests/offline evals only.",
+    )
 
     @property
     def effective_embed_provider(self) -> str:

@@ -64,9 +64,11 @@ async def process_document(
     db.refresh(document)
 
     storage_backend = storage or get_storage()
-    embedder_engine = embedder or get_embedder()
 
     try:
+        # Inside try: a misconfigured embedder marks the document failed with a clear
+        # error instead of leaving it stuck in "processing".
+        embedder_engine = embedder or get_embedder()
         with db.begin_nested():
             # 2. Resolve file path
             file_path: Path | str

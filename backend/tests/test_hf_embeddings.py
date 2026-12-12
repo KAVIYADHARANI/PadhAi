@@ -66,12 +66,15 @@ async def test_hf_embedder_rejects_dimension_mismatch():
 
 
 def test_get_embedder_huggingface_factory():
-    """Verify get_embedder() instantiates HuggingFaceBGEEmbedder when configured."""
+    """Verify get_embedder() instantiates the local HuggingFaceBGEEmbedder for EMBED_PROVIDER=local.
+
+    (C1: 'huggingface' now means the hosted HF Inference API; see test_embedding_config.py.)
+    """
     import sys
 
     original_provider = settings.EMBEDDING_PROVIDER
     try:
-        settings.EMBEDDING_PROVIDER = "huggingface"
+        settings.EMBEDDING_PROVIDER = "local"
         with patch.dict(sys.modules, {"sentence_transformers": MagicMock()}):
             embedder = get_embedder()
             assert isinstance(embedder, HuggingFaceBGEEmbedder)
