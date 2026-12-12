@@ -961,8 +961,9 @@ def figure_scores(runs: list[Run], out: Path, dry_run: bool) -> list[str]:
                 if key == "top_rrf":
                     axis.axvline(0.010, color=INK, linewidth=1, linestyle="--")
                     if line == 0:
-                        axis.set_title("dashed: current threshold 0.010", loc="right",
-                                       fontsize=7, color=MUTED)
+                        axis.text(0.0102, 0.6, "current\nthreshold\n0.010",
+                                  fontsize=7, color=MUTED,
+                                  transform=axis.get_xaxis_transform())
             axes[2][column].set_xlabel(label, fontsize=9, color=INK)
         figure.suptitle(f"Top retrieval score by question class, {LANG_NAMES[lang]}",
                         fontsize=10, color=INK, x=0.02, ha="left")
