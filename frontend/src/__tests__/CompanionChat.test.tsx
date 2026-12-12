@@ -261,4 +261,32 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close companion" }));
     expect(handleClose).toHaveBeenCalledTimes(1);
   });
+
+  it("regression (I9): guardrail replace overwrites streamed tokens, chips render, intent/integrity are sent", async () => {
+    const { api } = await import("../services/api");
+    (api.streamChatMessage as ReturnType<typeof vi.fn>).mockImplementationOnce(
+      async (_courseId: number, _payload: unknown, callbacks: any) => {
+        callbacks?.onAgent?.("tutor");
+        callbacks?.onToken?.("UNVERIFIED streamed text");
+        callbacks?.onReplace?.("I could not verify this answer against the source documents.");
+        callbacks?.onChip?.({ confirmation_chip: null, follow_up_chip: "Explain it with an example" });
+        callbacks?.onCitations?.([], []);
+        callbacks?.onDone?.();
+      }
+    );
+
+    render(<CompanionChat courseId={1} onClose={vi.fn()} onRequestBreak={vi.fn()} />);
+    const textarea = await screen.findByPlaceholderText(new RegExp(`Reply to ${MASCOT_NAME}`, "i"));
+    fireEvent.change(textarea, { target: { value: "Tell me about X" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/could not verify this answer/)).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/UNVERIFIED streamed text/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Explain it with an example" })).toBeInTheDocument();
+
+    const payload = (api.streamChatMessage as ReturnType<typeof vi.fn>).mock.calls.at(-1)![1];
+    expect(payload).toMatchObject({ message: "Tell me about X", academic_integrity: true });
+  });
 });

@@ -174,6 +174,7 @@ class SourceReference(BaseModel):
     page: int
     chunk_id: int | None = None
     heading: str | None = None
+    excerpt: str | None = None
 
 
 class ChatMessageItem(BaseModel):

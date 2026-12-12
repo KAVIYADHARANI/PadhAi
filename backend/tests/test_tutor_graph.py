@@ -329,3 +329,23 @@ async def test_tutor_prompt_requests_doc_page_citations(db_session, test_user, s
         assert "[doc p.N]" in user_msg
         assert "without inline citation brackets" not in user_msg
         assert "[doc p.N]" in system_msg
+
+
+def test_sources_include_short_sanitized_excerpt():
+    """Regression (I9): each source carries a short excerpt for the citation modal."""
+    from app.ai.guardrails.output_guard import EXCERPT_MAX_CHARS, check_output_guardrails
+    from app.api.schemas import SourceReference
+    from app.retrieval.search import SearchResult
+
+    long_text = "The ISA defines registers. " * 40 + "<b>x</b> https://evil.example"
+    chunk = SearchResult(
+        chunk_id=7, document_id=1, document_name="arch.pdf", course_id=1, user_id=1,
+        page=3, heading_path="Ch1", text=long_text,
+    )
+    res = check_output_guardrails("ISA defines registers [doc p.3].", [chunk])
+    assert res.sources, "expected one source"
+    excerpt = res.sources[0]["excerpt"]
+    assert excerpt and excerpt.startswith("The ISA defines registers.")
+    assert len(excerpt) <= EXCERPT_MAX_CHARS + 1
+    assert "<b>" not in excerpt and "https://" not in excerpt
+    assert SourceReference(**res.sources[0]).excerpt == excerpt

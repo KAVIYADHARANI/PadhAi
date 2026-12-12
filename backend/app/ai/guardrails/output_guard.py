@@ -29,6 +29,19 @@ RAW_URL_PATTERN = re.compile(r"https?://[^\s<>\"'()]+")
 HTML_TAG_PATTERN = re.compile(r"<[^>]+>")
 
 SAFE_VERIFY_FALLBACK = "I could not verify this answer against the source documents."
+EXCERPT_MAX_CHARS = 280
+
+
+def make_excerpt(text: str | None, max_chars: int = EXCERPT_MAX_CHARS) -> str | None:
+    """Short, sanitized preview of a source chunk for the citation modal (no HTML/URLs)."""
+    if not text:
+        return None
+    cleaned = HTML_TAG_PATTERN.sub("", RAW_URL_PATTERN.sub("", MD_IMAGE_PATTERN.sub("", text)))
+    cleaned = " ".join(cleaned.split())
+    if len(cleaned) <= max_chars:
+        return cleaned or None
+    cut = cleaned[:max_chars].rsplit(" ", 1)[0]
+    return f"{cut}…"
 
 
 @dataclass
@@ -153,6 +166,7 @@ def check_output_guardrails(
                         "page": p,
                         "chunk_id": c.chunk_id,
                         "heading": c.heading_path,
+                        "excerpt": make_excerpt(c.text),
                     }
                 )
 

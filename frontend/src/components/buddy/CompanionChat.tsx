@@ -360,8 +360,9 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
     }
   };
 
-  // Send message to Tutor API
-  const handleSendMessage = async (textToSend?: string) => {
+  // Send message to Tutor API. Wires every SSE callback the backend emits so the
+  // companion matches ChatView: guardrail `replace`, sources/citations, chips, agent.
+  const handleSendMessage = async (textToSend?: string, explicitIntent?: string) => {
     const text = (textToSend ?? inputMessage).trim();
     if (!text || sending) return;
 
@@ -376,57 +377,59 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
       created_at: new Date().toISOString(),
     };
 
-    setMessages((prev) => [...prev, userMessage]);
+    // Immutable update of the trailing assistant placeholder.
+    const patchLastAssistant = (patch: Partial<ChatMessage>) => {
+      setMessages((prev) => {
+        const lastIdx = prev.length - 1;
+        if (lastIdx < 0 || prev[lastIdx].role !== "assistant") return prev;
+        const next = prev.slice();
+        next[lastIdx] = { ...prev[lastIdx], ...patch };
+        return next;
+      });
+    };
+
+    setMessages((prev) => [
+      ...prev,
+      userMessage,
+      {
+        role: "assistant",
+        content: "",
+        clean_answer: "",
+        citations: [],
+        created_at: new Date().toISOString(),
+      },
+    ]);
     setSending(true);
 
     try {
       let accumulatedReply = "";
-      let accumulatedClean = "";
-      let accumulatedCitations: string[] = [];
-
-      // Add placeholder assistant message
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: "",
-          clean_answer: "",
-          citations: [],
-          created_at: new Date().toISOString(),
-        },
-      ]);
 
       await api.streamChatMessage(
         courseId,
         {
           message: text,
           user_tone_setting: "balanced",
+          intent: explicitIntent,
+          academic_integrity: true,
         },
         {
+          onAgent: (agent) => patchLastAssistant({ agent }),
+          onRouteSource: (source) => patchLastAssistant({ route_source: source }),
+          onChip: (chip) =>
+            patchLastAssistant({
+              confirmation_chip: chip.confirmation_chip ?? null,
+              follow_up_chip: chip.follow_up_chip ?? null,
+            }),
           onToken: (token) => {
             accumulatedReply += token;
-            accumulatedClean += token;
-            setMessages((prev) => {
-              const next = [...prev];
-              const last = next[next.length - 1];
-              if (last && last.role === "assistant") {
-                last.content = accumulatedReply;
-                last.clean_answer = accumulatedClean;
-              }
-              return next;
-            });
+            patchLastAssistant({ content: accumulatedReply, clean_answer: accumulatedReply });
           },
-          onCitations: (citations) => {
-            accumulatedCitations = citations;
-            setMessages((prev) => {
-              const next = [...prev];
-              const last = next[next.length - 1];
-              if (last && last.role === "assistant") {
-                last.citations = accumulatedCitations;
-              }
-              return next;
-            });
+          // Guardrail rewrite: the verified/sanitized reply REPLACES the streamed tokens.
+          onReplace: (replacement) => {
+            accumulatedReply = replacement;
+            patchLastAssistant({ content: replacement, clean_answer: replacement });
           },
+          onCitations: (citations, sources) => patchLastAssistant({ citations, sources }),
           onError: (err) => {
             setError(err.message || "Failed to stream message");
           },
@@ -605,6 +608,32 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                         {cite}
                       </span>
                     ))}
+                  </div>
+                )}
+
+                {/* Confirmation / follow-up chips */}
+                {!isUser && msg.confirmation_chip && (
+                  <div className="pt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleSendMessage(msg.confirmation_chip!, "confirm")}
+                      disabled={sending}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary hover:bg-primary-hover text-white font-semibold text-[11px] shadow-sm transition cursor-pointer disabled:opacity-50"
+                    >
+                      {msg.confirmation_chip}
+                    </button>
+                  </div>
+                )}
+                {!isUser && msg.follow_up_chip && !msg.confirmation_chip && (
+                  <div className="pt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleSendMessage(msg.follow_up_chip!)}
+                      disabled={sending}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-subtle hover:bg-codeblock border border-line text-body text-[11px] font-medium transition cursor-pointer disabled:opacity-50"
+                    >
+                      {msg.follow_up_chip}
+                    </button>
                   </div>
                 )}
 
