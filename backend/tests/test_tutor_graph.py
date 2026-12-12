@@ -442,6 +442,9 @@ def test_sources_include_short_sanitized_excerpt():
 
 
 def test_citation_list_leaves_no_commas_behind():
+    from app.ai.guardrails.output_guard import check_output_guardrails
+    from app.retrieval.search import SearchResult
+
     chunk = SearchResult(chunk_id=1, document_id=1, course_id=1, user_id=1, page=1, text="Pigments")
     res = check_output_guardrails("Leaves look green [doc p.1], [doc p.1], [p. 1]. Yes, all.", [chunk])
     assert res.clean_answer == "Leaves look green. Yes, all."
