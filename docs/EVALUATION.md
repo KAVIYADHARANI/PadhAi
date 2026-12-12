@@ -207,7 +207,9 @@ How to run them is in [SETUP.md](SETUP.md#8-running-the-tests-and-evals).
 
 Harness for the paper "Should the Tutor Answer?". Question rules: [WRITING_GUIDE.md](../paper1_data/WRITING_GUIDE.md).
 
-**No results yet.** The full dataset does not exist. Only a dry run with 6 questions has been made.
+**Dataset:** `paper1_data/questions.jsonl`, 50 English questions and their 50 Tanglish twins over two courses (per course and language: 15 A, 5 G, 5 O). `fpga` is "Introduction to FPGA design" (J. Serrano, CERN, 17 pages). `ai` is "Introduction to AI" (WTTC, 44 pages). The author states that the questions were written by hand. The gold pages were proposed by an AI assistant and then confirmed by the author. A second person's labels do not exist yet.
+
+**Known limits of this set:** `ai-A-002`, `-008`, `-013` and `-014` cover topics that were also used in the AI-written app checks below. `ai-A-007` is partly answered only in a picture on page 21, and the app reads text only.
 
 ### Run log
 
