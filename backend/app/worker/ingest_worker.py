@@ -28,9 +28,23 @@ from app.db.models import Chunk, Course, Document
 from app.db.session import SessionLocal
 from app.ingestion.chunker import chunk_document
 from app.ingestion.injection_scan import scan_prompt_injection
-from app.ingestion.loader import OCREngine, PageLimitExceededError, load_document_pages
+from app.ingestion.loader import (
+    LoadedPage,
+    OCREngine,
+    PageLimitExceededError,
+    load_document_pages,
+)
 
 logger = logging.getLogger(__name__)
+
+
+def _unreadable_pages_note(pages: list[LoadedPage]) -> str | None:
+    """Tell the student which pages gave no text, so a gap in the notes is not a surprise."""
+    empty = [str(p.page_number) for p in pages if not p.text.strip()]
+    if not empty:
+        return None
+    listed = ", ".join(empty[:10]) + (", …" if len(empty) > 10 else "")
+    return f"{len(empty)} of {len(pages)} pages had no readable text (blank or scanned): {listed}"
 
 
 async def process_document(
@@ -172,7 +186,7 @@ async def process_document(
             document.pages_ocr = total_ocr_pages
             document.ocr_avg_conf = round(avg_conf, 4)
             document.status = "ready"
-            document.error = None
+            document.error = _unreadable_pages_note(pages)
 
         db.commit()
         db.refresh(document)

@@ -23,6 +23,10 @@ class DocumentLoadError(RuntimeError):
     """Raised when a document cannot be read or processed."""
 
 
+class OCRUnavailableError(DocumentLoadError):
+    """Raised when the optional OCR package is not installed."""
+
+
 @dataclass
 class PageLine:
     """A single line of text extracted from a document page."""
@@ -61,6 +65,7 @@ class DefaultIndraOCREngine:
         self.model_dir = model_dir or settings.INDRA_OCR_MODEL_DIR
         self.threads = threads
         self._converter: Any = None
+        self._converted: tuple[str, list[Any]] | None = None  # last file and its pages
 
     def _get_converter(self) -> Any:
         if self._converter is None:
@@ -73,15 +78,17 @@ class DefaultIndraOCREngine:
                     model_dir=self.model_dir,
                 )
             except ImportError as err:
-                raise DocumentLoadError(
+                raise OCRUnavailableError(
                     "indra-ocr is not installed. Install it with `pip install indra-ocr` or use mock engine in tests."
                 ) from err
         return self._converter
 
     def convert_page(self, file_path: str, page_number: int) -> tuple[str, list[PageLine]]:
-        conv = self._get_converter()
-        # Convert pages and find the requested 1-indexed page
-        for idx, page in enumerate(conv.convert(file_path), start=1):
+        # The library converts a whole file, so do that once and not once per page.
+        if self._converted is None or self._converted[0] != file_path:
+            self._converted = (file_path, list(self._get_converter().convert(file_path)))
+        # Find the requested 1-indexed page
+        for idx, page in enumerate(self._converted[1], start=1):
             if idx == page_number:
                 extracted_lines: list[PageLine] = []
                 for ln in getattr(page, "lines", []):
@@ -110,7 +117,8 @@ def load_document_pages(
 
     Args:
         file_path: Path to the PDF file.
-        ocr_mode: "auto" (use text layer if present, else OCR), "ocr" (force OCR), "text" (only text layer).
+        ocr_mode: "auto" (use text layer if present, else OCR; without the OCR package the page
+            keeps whatever text it has), "ocr" (force OCR), "text" (only text layer).
         min_line_conf: Threshold below which lines are marked as low_conf.
         max_pages: Maximum allowed pages before raising PageLimitExceededError.
         ocr_engine: Optional OCR engine implementation (useful for tests and dependency injection).
@@ -141,6 +149,7 @@ def load_document_pages(
         )
 
     results: list[LoadedPage] = []
+    engine = ocr_engine or DefaultIndraOCREngine()
 
     for page_idx, page in enumerate(reader.pages, start=1):
         native_text = ""
@@ -151,10 +160,17 @@ def load_document_pages(
 
         # Determine whether to use native text layer or trigger OCR
         has_text_layer = len(native_text) >= 20
-        use_ocr = (ocr_mode == "ocr") or (ocr_mode == "auto" and not has_text_layer)
+        ocr_text: str | None = None
+        ocr_lines: list[PageLine] = []
+        if ocr_mode == "ocr" or (ocr_mode == "auto" and not has_text_layer):
+            try:
+                ocr_text, ocr_lines = engine.convert_page(str(path_obj), page_idx)
+            except OCRUnavailableError:
+                if ocr_mode == "ocr":
+                    raise
 
-        if not use_ocr and has_text_layer:
-            # Native text layer present
+        if ocr_text is None:
+            # Native text layer, or a (nearly) blank page that could not be read with OCR
             raw_lines = [line.strip() for line in native_text.splitlines() if line.strip()]
             page_lines = [
                 PageLine(text=line, confidence=1.0, is_low_conf=False) for line in raw_lines
@@ -172,24 +188,6 @@ def load_document_pages(
             )
         else:
             # Scanned page: OCR pathway
-            if ocr_mode == "text" and not has_text_layer:
-                # Text-only mode requested on scanned page: empty text
-                results.append(
-                    LoadedPage(
-                        page_number=page_idx,
-                        text="",
-                        lines=[],
-                        source="text",
-                        is_ocr=False,
-                        avg_confidence=1.0,
-                        has_low_conf=False,
-                    )
-                )
-                continue
-
-            engine = ocr_engine or DefaultIndraOCREngine()
-            ocr_text, ocr_lines = engine.convert_page(str(path_obj), page_idx)
-
             # Evaluate per-line confidence
             for ln in ocr_lines:
                 if ln.confidence < min_line_conf:

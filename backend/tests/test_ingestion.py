@@ -11,7 +11,13 @@ from app.core.config import settings
 from app.db.models import Chunk, Course, Document, User
 from app.ingestion.chunker import chunk_document
 from app.ingestion.injection_scan import scan_prompt_injection
-from app.ingestion.loader import LoadedPage, PageLine, load_document_pages
+from app.ingestion.loader import (
+    DefaultIndraOCREngine,
+    LoadedPage,
+    OCRUnavailableError,
+    PageLine,
+    load_document_pages,
+)
 from app.worker.ingest_worker import process_document
 
 
@@ -121,6 +127,47 @@ def test_scanned_pdf_routes_to_ocr(tmp_path: Path):
     assert mock_ocr.called is True
     assert pages[0].has_low_conf is True
     assert any(line.is_low_conf for line in pages[0].lines)
+
+
+async def test_blank_page_without_ocr_does_not_fail_the_document(
+    db_session: Session, tmp_path: Path, monkeypatch
+):
+    """One blank page used to fail the whole PDF because the OCR package is not installed."""
+
+    def not_installed(self):
+        raise OCRUnavailableError("indra-ocr is not installed")
+
+    monkeypatch.setattr(DefaultIndraOCREngine, "_get_converter", not_installed)
+    writer = PdfWriter()
+    writer.append(io.BytesIO(create_minimal_text_pdf("Paging maps pages to physical frames.")))
+    writer.add_blank_page(width=612, height=792)
+    mixed, blank = tmp_path / "mixed.pdf", tmp_path / "blank.pdf"
+    writer.write(str(mixed))
+    blank.write_bytes(create_blank_pdf())
+
+    user = User(firebase_uid="blank_page_uid")
+    db_session.add(user)
+    db_session.flush()
+    course = Course(user_id=user.id, name="OS")
+    db_session.add(course)
+    db_session.flush()
+    docs = [
+        Document(course_id=course.id, user_id=user.id, file_uri=str(p), status="queued")
+        for p in (mixed, blank)
+    ]
+    db_session.add_all(docs)
+    db_session.commit()
+
+    ready = await process_document(docs[0].id, db_session)
+    assert (ready.status, ready.pages) == ("ready", 2)
+    assert "1 of 2 pages" in ready.error and ready.error.endswith(": 2")
+
+    failed = await process_document(docs[1].id, db_session)
+    assert failed.status == "failed"
+    assert "0 readable text chunks" in failed.error
+
+    with pytest.raises(OCRUnavailableError):
+        load_document_pages(blank, ocr_mode="ocr")
 
 
 # ---------------------------------------------------------------------------

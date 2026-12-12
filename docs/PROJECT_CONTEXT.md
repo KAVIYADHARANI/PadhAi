@@ -101,7 +101,7 @@ Files: `backend/app/ingestion/loader.py`, `backend/app/ingestion/chunker.py`, `b
 
 - Each PDF page is read with `pypdf`.
 - A page with at least **20 characters** of text counts as a text page.
-- A page with less text is treated as scanned. It needs the optional `indra-ocr` package (`OCR_MODE=auto`). OCR lines with confidence below **0.80** (`OCR_MIN_LINE_CONF`) are marked "low confidence".
+- A page with less text is treated as scanned. It needs the optional `indra-ocr` package (`OCR_MODE=auto`). Without that package the page is skipped, the document stays usable, and the document list says which pages had no text. OCR lines with confidence below **0.80** (`OCR_MIN_LINE_CONF`) are marked "low confidence".
 - Limits: **25 MB** per upload (`MAX_UPLOAD_MB`) and **300 pages** per document (`MAX_PAGES_PER_DOC`).
 
 **Chunking rules.**

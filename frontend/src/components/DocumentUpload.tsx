@@ -302,7 +302,10 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
                       {new Date(doc.created_at).toLocaleDateString()}
                     </p>
                     {doc.error && (
-                      <p className="text-[11px] text-error mt-0.5 truncate max-w-xs sm:max-w-md">
+                      <p
+                        className={`text-[11px] mt-0.5 truncate max-w-xs sm:max-w-md ${doc.status === "ready" ? "text-muted" : "text-error"}`}
+                        title={doc.error}
+                      >
                         {doc.error}
                       </p>
                     )}
