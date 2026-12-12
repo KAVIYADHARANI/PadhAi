@@ -58,11 +58,11 @@ def compute_weekly_aggregates(
         if s.ended_at and s.started_at:
             total_minutes += max(0.0, (s.ended_at - s.started_at).total_seconds() / 60.0)
         else:
-            total_minutes += (s.pomodoros or 1) * 25.0
+            total_minutes += (s.pomodoros or 0) * 25.0  # unclosed session: only completed pomodoros count
     total_minutes = round(total_minutes, 1)
 
     focus_scores = [s.focus_avg for s in sessions if s.focus_avg is not None]
-    avg_focus = round(sum(focus_scores) / len(focus_scores), 2) if focus_scores else 0.85
+    avg_focus = round(sum(focus_scores) / len(focus_scores), 2) if focus_scores else None
 
     drowsy_minutes_list = [s.drowsy_minutes for s in sessions if s.drowsy_minutes is not None]
     total_drowsy_minutes = round(sum(drowsy_minutes_list), 1)
@@ -122,7 +122,7 @@ def deterministic_recap_fallback(aggregates: dict[str, Any]) -> WeeklyRecapData:
     """Deterministic fallback copy for weekly recap when LLM is unavailable or offline."""
     total_min = aggregates.get("total_minutes", 0)
     quizzes = aggregates.get("quizzes_taken", 0)
-    focus = aggregates.get("avg_focus", 0.85)
+    focus = aggregates.get("avg_focus")
 
     if total_min == 0 and quizzes == 0:
         return WeeklyRecapData(
@@ -133,12 +133,16 @@ def deterministic_recap_fallback(aggregates: dict[str, Any]) -> WeeklyRecapData:
             is_fallback=True,
         )
 
-    focus_pct = int(focus * 100) if focus <= 1.0 else int(focus)
+    if focus is None:
+        focus_line = "Focus data was not recorded this week; turn on the focus monitor to see it next time."
+    else:
+        focus_pct = int(focus * 100) if focus <= 1.0 else int(focus)
+        focus_line = f"Maintained an average focus rating of {focus_pct}%, staying sharp during study intervals."
 
     return WeeklyRecapData(
         headline=f"Solid progress: {total_min} minutes logged this week!",
         summary=f"You completed {aggregates.get('session_count', 1)} study sessions and {quizzes} quiz questions with good dedication.",
-        focus_highlight=f"Maintained an average focus rating of {focus_pct}%, staying sharp during study intervals.",
+        focus_highlight=focus_line,
         next_week_goal="Aim to review your due flashcards daily and tackle one tricky topic quiz.",
         is_fallback=True,
     )
@@ -159,7 +163,7 @@ async def generate_weekly_recap(
     prompt = f"""You are a warm, supportive study recap generator for students.
 Create an inspiring, concise weekly study recap using ONLY the following numeric aggregates:
 - Total Study Time: {aggregates['total_minutes']} minutes across {aggregates['session_count']} sessions
-- Average Focus Score: {aggregates['avg_focus']}
+- Average Focus Score: {aggregates['avg_focus'] if aggregates['avg_focus'] is not None else 'not recorded'}
 - Fatigue / Drowsy Minutes: {aggregates['drowsy_minutes']} minutes
 - Quiz Questions Practiced: {aggregates['quizzes_taken']} (Accuracy: {aggregates['accuracy_pct']}%)
 - Flashcards Reviewed: {aggregates['flashcards_reviewed']}

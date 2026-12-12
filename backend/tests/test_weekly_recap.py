@@ -170,3 +170,35 @@ def test_recap_api_cross_user_isolation(client: TestClient, db_session, auth_hea
     )
     assert resp_ok.status_code == 200
     assert "headline" in resp_ok.json()
+
+
+def test_open_session_without_data_does_not_invent_minutes_or_focus(db_session):
+    """Regression (I5): unclosed 0-pomodoro session counts 0 min; missing focus is None, not 0.85."""
+    from datetime import UTC, datetime
+
+    user = User(email="recap_open@example.com", firebase_uid="uid_recap_open")
+    db_session.add(user)
+    db_session.commit()
+    course = Course(user_id=user.id, name="Recap Open")
+    db_session.add(course)
+    db_session.commit()
+    db_session.add(
+        StudySession(
+            user_id=user.id, course_id=course.id, started_at=datetime.now(UTC), pomodoros=0
+        )
+    )
+    db_session.commit()
+
+    aggs = compute_weekly_aggregates(course.id, user.id, db_session)
+    assert aggs["session_count"] == 1
+    assert aggs["total_minutes"] == 0.0
+    assert aggs["avg_focus"] is None
+
+    recap = deterministic_recap_fallback(aggs)
+    assert "85%" not in recap.focus_highlight
+    assert recap.headline == "Ready to kickstart your study week!"
+
+    # Minutes logged but no focus data: the copy must say so instead of inventing a %.
+    recap2 = deterministic_recap_fallback({**aggs, "total_minutes": 50.0, "session_count": 1})
+    assert "not recorded" in recap2.focus_highlight
+    assert "%" not in recap2.focus_highlight
