@@ -236,6 +236,12 @@ Add one line for every run, including dry runs. Dry runs are never results.
 | 2026-12-12 21:52 UTC | `793de30` | **Full run** | Search only, no AI calls, 100 questions. Keyword (`english`), top 6 | `20261212T215205Z_keyword_k6_english_gate-off_rewrite-off_none` |
 | 2026-12-12 21:53 UTC | `793de30` | **Full run** | Search only, no AI calls, 100 questions. Hybrid with `simple` keyword config, top 6 | `20261212T215316Z_hybrid_k6_simple_gate-off_rewrite-off_none` |
 | 2026-12-12 21:54 UTC | `793de30` | **Full run** | Search only, no AI calls, 100 questions. Keyword (`simple`), top 6 | `20261212T215427Z_keyword_k6_simple_gate-off_rewrite-off_none` |
+| 2026-12-12 21:55 UTC | `2d1266b` or earlier, see `run.json` | **Full run** | Gate off, answers by Groq `openai/gpt-oss-120b`. **Stopped on purpose** after about 11 of 100 rows, because the deadline moved closer than the 4 days it needed. Incomplete: not a result | `20261212T215558Z_hybrid_k6_english_gate-off_rewrite-on_with-retrieval` |
+| 2026-12-12 22:03 UTC | `2d1266b` | **Full run** | Gate decisions only, no AI calls. Current gate | `20261212T220304Z_hybrid_k6_english_gate-current_rewrite-off_none` |
+| 2026-12-12 22:04 UTC | `2d1266b` | **Full run** | Gate decisions only, no AI calls. Calibrated dense gate | `20261212T220417Z_hybrid_k6_english_gate-calibrated-dense_rewrite-off_none` |
+| 2026-12-12 22:05 UTC | `2d1266b` | **Full run** | Gate decisions only, no AI calls. Calibrated convex gate | `20261212T220530Z_hybrid_k6_english_gate-calibrated-convex_rewrite-off_none` |
+| 2026-12-12 22:07 UTC | `2d1266b` | **Full run** | Gate decisions only, query rewrite by Groq `openai/gpt-oss-20b` (43 calls). Calibrated dense gate | `20261212T220701Z_hybrid_k6_english_gate-calibrated-dense_rewrite-on_none` |
+| 2026-12-12 22:09 UTC | `2d1266b` | **Full run** | Gate decisions only, same rewrites reused where identical. Calibrated convex gate | `20261212T220929Z_hybrid_k6_english_gate-calibrated-convex_rewrite-on_none` |
 
 Before the first run, the scripts were checked on 2026-12-12 with placeholder questions, a **scripted fake AI model**, the real BGE-M3 and a throwaway Postgres database. That shows the code runs. Its numbers mean nothing and were not kept.
 
