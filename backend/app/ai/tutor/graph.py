@@ -26,6 +26,7 @@ Security & Grounding Guarantees:
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import replace
 from typing import Any, TypedDict
 
@@ -56,6 +57,20 @@ INSUFFICIENT_REFUSAL = (
     "The uploaded materials do not cover this topic. "
     "Would you like me to search other documents or answer from general knowledge?"
 )
+
+
+_MODEL_DECLINE_RE = re.compile(
+    r"^\W*the uploaded (study )?materials do not (cover|contain)", re.IGNORECASE
+)
+
+
+def is_model_decline(answer: str) -> bool:
+    """True when the answer opens with the decline sentence the tutor prompt mandates.
+
+    Only the opening is checked, so an answer that covers part of a question and
+    mentions a gap later is not treated as a decline.
+    """
+    return bool(_MODEL_DECLINE_RE.match(answer or ""))
 
 
 class TutorState(TypedDict, total=False):
@@ -422,6 +437,7 @@ def guard_out_node(state: TutorState) -> dict[str, Any]:
     records: list[GuardrailAuditRecord] = list(state.get("audit_records", []))
     db: Session = state["db"]
     user_id = state["user_id"]
+    sufficient_override: bool | None = None
 
     # If already set (refusal or blocked or specialist agent), keep final_reply
     if "final_reply" in state:
@@ -440,6 +456,17 @@ def guard_out_node(state: TutorState) -> dict[str, Any]:
         sources = guard_res.sources
         grounding_status = "grounded" if guard_res.is_grounded else "unverified"
         records.extend(guard_res.audit_records)
+        if is_model_decline(clean_answer):
+            # The model said the notes don't cover the question: a decline must not
+            # carry citations or a Sources list, and is recorded as insufficient.
+            final_reply = clean_answer
+            citations = []
+            sources = []
+            grounding_status = "insufficient"
+            sufficient_override = False
+            records.append(
+                GuardrailAuditRecord(layer="output", rule="model_decline", action="refusal")
+            )
 
     # Persist all audit events without text
     for r in records:
@@ -456,7 +483,11 @@ def guard_out_node(state: TutorState) -> dict[str, Any]:
         logger.warning("Failed to record guardrail event: %s", e)
         db.rollback()
 
+    out: dict[str, Any] = {}
+    if sufficient_override is not None:
+        out["is_sufficient"] = sufficient_override
     return {
+        **out,
         "final_reply": final_reply,
         "clean_answer": clean_answer,
         "citations": citations,

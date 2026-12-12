@@ -100,6 +100,56 @@ async def test_tutor_answerable_query(db_session, test_user, seeded_course):
 
 
 @pytest.mark.asyncio
+async def test_model_decline_has_no_citations_and_is_insufficient(
+    db_session, test_user, seeded_course
+):
+    """Regression (E2E 2026-12-12): with one chunk the retrieval gate passes, the model
+    declines ("materials do not cover…") yet cites [doc p.3] and is saved as sufficient.
+    A decline must carry no citations or Sources and be recorded as insufficient."""
+    decline = LLMResponse(
+        content=(
+            "The uploaded materials do not cover the topic of the 2011 cricket world cup "
+            "[doc p.3]. The notes discuss processors only."
+        ),
+        provider="fake",
+        model="fake-smart",
+        role="smart",
+        tokens_in=10,
+        tokens_out=15,
+        latency_ms=10.0,
+    )
+    with patch.object(LLMGateway, "chat_completion", new_callable=AsyncMock) as mock_call:
+        mock_call.return_value = decline
+        result = await tutor_app.ainvoke(
+            {
+                "db": db_session,
+                "user_id": test_user.id,
+                "course_id": seeded_course.id,
+                "message": "What does the ISA say about the cricket world cup?",
+                "tone_context": ToneContext(),
+            }
+        )
+
+    assert result["is_sufficient"] is False
+    assert result["grounding_status"] == "insufficient"
+    assert result["citations"] == []
+    assert result["sources"] == []
+    assert "Sources" not in result["final_reply"]
+    assert "do not cover" in result["final_reply"]
+
+
+def test_is_model_decline_only_matches_opening_sentence():
+    from app.ai.tutor.graph import is_model_decline
+
+    assert is_model_decline("The uploaded materials do not cover this topic.")
+    assert is_model_decline("**The uploaded study materials do not contain** that.")
+    assert not is_model_decline(
+        "Photosynthesis makes glucose [doc p.1]. The uploaded materials do not cover C4 plants."
+    )
+    assert not is_model_decline("")
+
+
+@pytest.mark.asyncio
 async def test_tutor_unanswerable_refusal_makes_zero_smart_calls(
     db_session, test_user, seeded_course
 ):
