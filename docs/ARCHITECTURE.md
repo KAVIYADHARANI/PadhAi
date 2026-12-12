@@ -152,7 +152,7 @@ Notes:
 
 ## 4. Database
 
-PostgreSQL 16 with the `vector` extension. **21 application tables** plus `alembic_version`, created by Alembic migrations `001` to `012` (`backend/alembic/versions/`). Models: `backend/app/db/models.py`.
+PostgreSQL 16 with the `vector` extension. **21 application tables** plus `alembic_version`, created by Alembic migrations `001` to `013` (`backend/alembic/versions/`). Models: `backend/app/db/models.py`.
 
 | Group | Tables | Notes |
 |---|---|---|

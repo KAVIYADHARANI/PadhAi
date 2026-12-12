@@ -92,7 +92,7 @@ class QuizResponse(BaseModel):
 
 class AttemptSubmitRequest(BaseModel):
     question_id: int
-    selected_answer: str
+    selected_answer: str = Field(..., max_length=2000)
     time_ms: int = Field(default=0, ge=0)
 
 

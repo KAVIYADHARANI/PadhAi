@@ -366,7 +366,7 @@ class Question(Base):
     stem = Column(Text, nullable=False)
     question_type = Column(String(50), default="mcq", nullable=False)
     options = Column(JSON, nullable=False)
-    answer = Column(String(255), nullable=False)
+    answer = Column(Text, nullable=False)
     explanation = Column(Text, nullable=False)
     source_chunk_ids = Column(JSON, nullable=False)
     difficulty = Column(Float, default=1.0, nullable=False)
@@ -402,7 +402,7 @@ class Attempt(Base):
     topic_id = Column(
         Integer, ForeignKey("topics.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    selected_answer = Column(String(255), nullable=False)
+    selected_answer = Column(Text, nullable=False)
     correct = Column(Boolean, nullable=False)
     time_ms = Column(Integer, default=0, nullable=False)
     created_at = Column(

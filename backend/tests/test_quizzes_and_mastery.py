@@ -571,3 +571,9 @@ def test_scripted_history_replay_matches_expected_weak(
     ranked_weak_names = [id_to_name[tid] for tid in res_data["weak_topics"]]
 
     assert ranked_weak_names == expected_weak_names
+
+
+def test_answer_columns_have_no_length_limit():
+    """SQLite ignores String(255), but Postgres refused a sentence-long answer."""
+    assert Question.__table__.c.answer.type.length is None
+    assert Attempt.__table__.c.selected_answer.type.length is None
