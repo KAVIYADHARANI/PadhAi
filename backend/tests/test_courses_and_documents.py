@@ -212,6 +212,29 @@ def test_list_course_documents_and_isolation(
     assert res_cross_list.json()["detail"] == "Course not found"
 
 
+def test_restart_marks_interrupted_documents_as_failed(client, auth_headers_user1, db_session):
+    """They stayed "queued" for ever, which also blocked Reprocess and the roadmap."""
+    from app.db.models import Course, Document
+    from app.main import fail_interrupted_documents
+
+    course_id = client.post(
+        "/api/courses", headers=auth_headers_user1, json={"name": "Restart"}
+    ).json()["id"]
+    user_id = db_session.get(Course, course_id).user_id
+    states = ("queued", "processing", "ready")
+    docs = [
+        Document(course_id=course_id, user_id=user_id, file_uri="a.pdf", status=s) for s in states
+    ]
+    db_session.add_all(docs)
+    db_session.commit()
+
+    fail_interrupted_documents(db_session.connection())
+    db_session.expire_all()
+
+    assert [d.status for d in docs] == ["failed", "failed", "ready"]
+    assert "Reprocess" in docs[0].error and docs[2].error is None
+
+
 def test_upload_failure_cleans_up_file(
     client: TestClient,
     auth_headers_user1: dict,

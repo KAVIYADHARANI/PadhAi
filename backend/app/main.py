@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
+from sqlalchemy import Connection, text, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -28,11 +28,25 @@ from app.core.config import settings
 from app.core.logging import get_logger, setup_logging
 from app.core.observability import setup_observability
 from app.core.storage import validate_storage_config
+from app.db.models import Document
 from app.db.session import engine, get_db
 
 # Configure structured logging
 setup_logging()
 logger = get_logger(__name__)
+
+
+def fail_interrupted_documents(conn: Connection) -> None:
+    """Uploads are processed inside this process, so a restart stops them for good."""
+    # shortcut: assumes one backend process, use a job queue before running several
+    conn.execute(
+        update(Document)
+        .where(Document.status.in_(("queued", "processing")))
+        .values(
+            status="failed",
+            error="The server restarted while this file was being processed. Press Reprocess.",
+        )
+    )
 
 
 @asynccontextmanager
@@ -44,11 +58,12 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
     db_status = "disconnected"
     try:
-        with engine.connect() as conn:
+        with engine.begin() as conn:
             conn.execute(text("SELECT 1"))
-        db_status = "connected"
+            db_status = "connected"
+            fail_interrupted_documents(conn)
     except SQLAlchemyError as exc:
-        logger.warning("Startup database connectivity check failed: %s", type(exc).__name__)
+        logger.warning("Startup database check failed: %s", type(exc).__name__)
 
     logger.info("Backend application started (database=%s)", db_status)
     try:
