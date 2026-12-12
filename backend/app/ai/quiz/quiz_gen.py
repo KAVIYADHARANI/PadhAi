@@ -8,7 +8,7 @@ Follows BUILD_PLAYBOOK.md Phase 3 Task 3B:
   - no duplicate stems.
   - neutral language (zero persona banter).
 - Retries with validation error on failure (max 2), then fails closed.
-- Caches generated sets by (topic, chunk_hash) and saves to questions table.
+- Saves questions to the questions table and reuses the ones the student has not answered.
 """
 
 from __future__ import annotations
@@ -17,13 +17,14 @@ import hashlib
 import logging
 
 from pydantic import BaseModel, Field
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.ai.harness.exceptions import StructuredOutputError
+from app.ai.harness.exceptions import HarnessError, StructuredOutputError
 from app.ai.harness.gateway import LLMGateway
 from app.ai.harness.models import ChatMessage, ModelRole
 from app.ai.harness.structured import StructuredCall
-from app.db.models import Chunk, ChunkTopic, Course, Question, Topic
+from app.db.models import Attempt, Chunk, ChunkTopic, Course, Question, Topic
 
 logger = logging.getLogger(__name__)
 
@@ -153,9 +154,11 @@ async def generate_quiz(
     topic_id: int,
     user_id: int,
     count: int = 5,
-    force_fresh: bool = False,
 ) -> list[Question]:
-    """Generate or retrieve cached grounded quiz questions for a topic."""
+    """Return questions this student has not answered yet, generating the missing ones.
+
+    If generation fails, questions answered longest ago are repeated, when there are enough.
+    """
     # Verify course ownership
     course = db.query(Course).filter(Course.id == course_id, Course.user_id == user_id).first()
     if not course:
@@ -166,23 +169,64 @@ async def generate_quiz(
     if not topic:
         raise ValueError(f"Topic {topic_id} not found in course {course_id}.")
 
-    # Return existing cached questions if enough exist
-    existing = (
+    stored = (
         db.query(Question)
         .filter(Question.course_id == course_id, Question.topic_id == topic_id)
+        .order_by(Question.id)
         .all()
     )
-    if not force_fresh and len(existing) >= count:
-        return existing[:count]
+    # Leave out questions whose source text was deleted or replaced by a reprocess.
+    source_ids = {cid for q in stored for cid in q.source_chunk_ids or []}
+    live_ids = {
+        cid
+        for (cid,) in db.query(Chunk.id).filter(
+            Chunk.id.in_(source_ids), Chunk.course_id == course_id, Chunk.user_id == user_id
+        )
+    }
+    existing = [q for q in stored if live_ids.intersection(q.source_chunk_ids or [])]
+    last_answered = {
+        question_id: answered_at
+        for question_id, answered_at in db.query(
+            Attempt.question_id, func.max(Attempt.created_at)
+        )
+        .filter(Attempt.user_id == user_id, Attempt.topic_id == topic_id)
+        .group_by(Attempt.question_id)
+    }
+    unanswered = [q for q in existing if q.id not in last_answered]
+    if len(unanswered) >= count:
+        return unanswered[:count]
 
+    try:
+        new = await _generate_questions(
+            db, gateway, course_id, topic, user_id, count - len(unanswered), existing
+        )
+    except HarnessError as exc:
+        if len(existing) < count:
+            raise
+        logger.warning("No new quiz questions, repeating old ones: %s", type(exc).__name__)
+        new = sorted(
+            (q for q in existing if q.id in last_answered), key=lambda q: last_answered[q.id]
+        )
+    return (unanswered + new)[:count]
+
+
+async def _generate_questions(
+    db: Session,
+    gateway: LLMGateway,
+    course_id: int,
+    topic: Topic,
+    user_id: int,
+    needed_count: int,
+    existing: list[Question],
+) -> list[Question]:
+    """Generate, validate and save new questions that do not repeat the existing ones."""
     # Retrieve source chunks
-    chunks = get_topic_chunks(db, course_id, topic_id, user_id)
+    chunks = get_topic_chunks(db, course_id, topic.id, user_id)
     if not chunks:
         raise ValueError("No study materials available to generate questions for this topic.")
 
     valid_chunk_ids = {c.id for c in chunks}
     existing_stems = {q.stem.strip().lower() for q in existing}
-    needed_count = count - len(existing) if not force_fresh else count
 
     # Build context XML
     chunk_xmls: list[str] = []
@@ -206,10 +250,18 @@ async def generate_quiz(
         "6. UNIQUENESS: Do not repeat questions or question stems."
     )
 
+    avoid_text = (
+        "ALREADY ASKED (write different questions):\n"
+        + "\n".join(f"- {q.stem}" for q in existing)
+        + "\n\n"
+        if existing
+        else ""
+    )
     user_prompt = (
         f"Topic: {topic.name}\n"
         f"Required questions: {needed_count}\n\n"
         f"STUDY CHUNKS:\n{context_text}\n\n"
+        f"{avoid_text}"
         f"Generate {needed_count} grounded questions matching the schema."
     )
 
@@ -221,7 +273,7 @@ async def generate_quiz(
 
     # Loop with up to 2 domain-validation retries
     max_retries = 2
-    saved_questions: list[Question] = list(existing) if not force_fresh else []
+    saved_questions: list[Question] = []
 
     db.commit()  # give the connection back while the AI answers
     for attempt in range(max_retries + 1):
@@ -248,7 +300,7 @@ async def generate_quiz(
             for gq in result.questions:
                 q_model = Question(
                     course_id=course_id,
-                    topic_id=topic_id,
+                    topic_id=topic.id,
                     stem=gq.stem.strip(),
                     question_type="mcq",
                     options=gq.options,
@@ -263,7 +315,7 @@ async def generate_quiz(
             db.commit()
             for q_model in saved_questions:
                 db.refresh(q_model)
-            return saved_questions[:count]
+            return saved_questions
 
         # Validation failed on domain rules. The errors quote questions and answers: never log them.
         logger.warning(
@@ -286,4 +338,4 @@ async def generate_quiz(
                 f"Quiz validation failed after {max_retries} retries ({len(errors)} errors)"
             )
 
-    return saved_questions[:count]
+    return saved_questions
