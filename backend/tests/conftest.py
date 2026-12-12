@@ -22,6 +22,7 @@ os.environ["CEREBRAS_API_KEY"] = ""
 os.environ["EMBED_PROVIDER"] = "fake"
 os.environ["EMBEDDING_PROVIDER"] = "fake"
 os.environ["ALLOW_FAKE_EMBEDDER"] = "true"
+os.environ["WEB_SEARCH_PROVIDER"] = "mock"
 
 from app.core.config import settings
 

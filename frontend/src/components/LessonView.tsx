@@ -379,7 +379,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
 
             <p className="text-xs sm:text-sm text-body max-w-3xl leading-relaxed">
               {lesson?.content.introduction ||
-                "Deep-dive interactive study lesson with structured notes, verified resources, and practical exercises."}
+                "Deep-dive interactive study lesson with structured notes, web resources, and practical exercises."}
             </p>
           </div>
 
@@ -746,7 +746,9 @@ export const LessonView: React.FC<LessonViewProps> = ({
       {!loading && !generating && lesson && activeTab === "resources" && (
         <div className="space-y-4">
           <p className="text-xs text-muted">
-            Authoritative documentation, official references, and technical articles curated for this lesson.
+            {lesson.web_resources.length > 0
+              ? "Web search results for this lesson. Check that a page is right for you before you rely on it."
+              : "The web search found nothing for this lesson. Your notes and exercises are complete without it."}
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -799,7 +801,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
         <div className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <p className="text-xs text-muted">
-              Verified video tutorials and visual walkthroughs covering this lesson.
+              YouTube search results for this lesson.
             </p>
             <a
               href={`https://www.youtube.com/results?search_query=${encodeURIComponent(
@@ -819,7 +821,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
               <Video className="w-8 h-8 text-muted mx-auto" />
               <p className="text-sm font-bold text-heading">No Direct API Videos Configured</p>
               <p className="text-xs text-muted max-w-md mx-auto">
-                To enable automatic in-app video embeds, add your YouTube Data API v3 key in <code className="text-primary">.env</code>. You can still search verified tutorials directly:
+                To enable automatic in-app video embeds, add your YouTube Data API v3 key in <code className="text-primary">.env</code>. You can still search YouTube directly:
               </p>
               <a
                 href={`https://www.youtube.com/results?search_query=${encodeURIComponent(

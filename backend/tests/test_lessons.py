@@ -717,3 +717,13 @@ def test_exact_duplicate_key_scenario_from_logs(client: TestClient, db_session: 
     assert count == 1
 
 
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reply", [httpx.Response(200, json={}), httpx.ConnectError("offline")])
+async def test_web_search_without_results_returns_no_links(reply):
+    """It used to return made-up MDN and Wikipedia links marked as verified."""
+    from app.ai.research.web_search import DuckDuckGoSearchProvider
+
+    with patch("httpx.AsyncClient.get", new=AsyncMock(side_effect=[reply])):
+        assert await DuckDuckGoSearchProvider().search("paging", "Paging", []) == []

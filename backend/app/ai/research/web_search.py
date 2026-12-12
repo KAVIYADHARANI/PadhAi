@@ -313,15 +313,11 @@ class DuckDuckGoSearchProvider(WebSearchProvider):
                             if len(resources) >= limit:
                                 break
 
-                if resources:
-                    return resources[:limit]
+                return resources[:limit]
 
         except Exception as e:
-            logger.debug("DuckDuckGo Instant Answer search skipped: %s", e)
-
-        # Fallback to Mock provider if live network is unreachable (e.g. offline dev or blocked)
-        mock = MockSearchProvider()
-        return await mock.search(query, topic, objectives, limit)
+            logger.warning("DuckDuckGo search failed: %s", type(e).__name__)
+            return []
 
 
 def get_web_search_provider() -> WebSearchProvider:
