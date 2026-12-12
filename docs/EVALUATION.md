@@ -1,0 +1,202 @@
+# PadhAI: evaluation evidence
+
+This file lists every evaluation script and dataset, and every result that was actually measured, with date, setup and commit.
+Results that used fake components, or that the 2026-12-12 citation fix changes, are marked **INVALID** and must not be cited in a paper.
+
+How the measured parts work is explained in [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md#4-methods-in-detail).
+
+---
+
+## Contents
+
+1. [Tests passed](#1-tests-passed) (does the code do what it says?)
+2. [Quality measured](#2-quality-measured) (how well does it work?)
+3. [Browser run, 2026-12-12](#3-browser-run-2026-12-12)
+4. [Not measured](#4-not-measured)
+5. [What is still missing for a paper](#5-what-is-still-missing-for-a-paper)
+6. [Scripts and datasets](#6-scripts-and-datasets)
+
+Saved result files live in `eval/results/`. That folder is ignored by git, so the files exist only on the machine that ran them. The numbers below are copied from those files.
+
+---
+
+## 1. Tests passed
+
+These show the code works as written. **They are not quality measurements.** They use `FakeLLM`, `FakeEmbedder`, SQLite and mocked sign-in, with no network.
+
+| Date | Commit | Suite | Result |
+|---|---|---|---|
+| 2026-12-12 | `12cc0e5` | Backend `pytest` | 295 passed |
+| 2026-12-12 | `12cc0e5` | Backend `ruff check` (backend and `scripts/`) | clean |
+| 2026-12-12 | `12cc0e5` | Frontend `vitest` | 164 passed (27 files) |
+| 2026-12-12 | `12cc0e5` | Frontend `tsc --noEmit`, `vite build` | clean, builds |
+| 2026-12-12 | `daff99b` branch state | Clean clone on an empty Postgres (pgvector), emulator sign-in | All 9 migrations applied (`010` added later), backend started, sign-up and signed-in calls worked, a 3-page PDF reached `ready` in 12 s |
+| 2026-12-12 | `d435cd7` | Backup and restore into a scratch database | Alembic revision and row counts matched |
+
+Notable test groups:
+
+- **Red-team suite.** Injection, link stripping and distress routing (`backend/tests/redteam/test_redteam.py`, `backend/tests/test_tutor_graph.py`).
+- **Brand lint.** `backend/tests/test_brand_lint.py`.
+- **Regression tests for the two citation fixes.**
+  - `test_chunker_never_merges_pages_so_citations_stay_exact` (`ff5c861`)
+  - `test_model_decline_has_no_citations_and_is_insufficient` (`12cc0e5`)
+
+---
+
+## 2. Quality measured
+
+### 2.1 Retrieval evaluation: INVALID
+
+Script: `scripts/eval_retrieval.py`. Dataset: `eval/retrieval_set.json`.
+
+| Date (UTC) | Commit | Threshold | Hit@3 | Hit@5 | Hit@8 | Top-1 page | Refusal on unanswerable | Gate P / R |
+|---|---|---|---|---|---|---|---|---|
+| 2026-10-24 15:35 | working tree just before `fa4aef4` | 0.015 | 95% | 100% | 100% | 50% | 0% (0/10) | 66.7% / 100% |
+| 2026-10-24 15:37 | same | 0.015 | 100% | 100% | 100% | 80% | 60% (6/10) | 83.3% / 100% |
+| 2026-10-24 15:38 | same | 0.020 | 100% | 100% | 100% | 80% | 90% (9/10) | 66.7% / 10% |
+
+**Why INVALID:**
+
+1. The script always uses `FakeEmbedder` ([eval_retrieval.py:174](../scripts/eval_retrieval.py#L174)). Its vectors are hash values with no meaning, so only the keyword half of the search was really tested.
+2. The "documents" are 5 short paragraphs written inside the script, one per page. This is not a real course.
+3. It runs on SQLite, not Postgres and pgvector.
+4. The sufficiency gate code and search code have changed since (for example, the 0.28 dense-similarity rule and the default threshold).
+
+The page numbers in this eval come from the seeded paragraphs, not from the chunker. So the chunker citation fix does not change these numbers; reason 1 alone makes them invalid.
+
+### 2.2 Embedding check: valid
+
+Script: `scripts/check_embeddings.py`.
+
+| Date | Commit | Setup | Result |
+|---|---|---|---|
+| 2026-12-12 | `3ed2d57` | Local BGE-M3, revision `5617a9f6…`, CPU only (AMD Ryzen AI 7 350, 24 GB RAM, Windows 11), torch 2.15.0+cpu, sentence-transformers 6.3.0 | 1024 dimensions, L2-normalised. Related English/Tanglish pairs: cosine 0.741–0.851. Unrelated pairs: at most 0.518. About 72 ms per sentence once loaded. Peak RAM about 2.9 GB (2,857 MB). First run 446 s, including the model download. |
+
+This is a **sanity check**, not a benchmark. It uses a handful of sentence pairs written in the script. It shows that the embedder works and separates related from unrelated text. It does **not** measure retrieval quality.
+
+### 2.3 Router evaluation: partly valid
+
+Script: `scripts/eval_router.py`. Dataset: `eval/router_set.json`.
+
+| Date (UTC) | Commit | Mode | Accuracy | Rule hits | LLM calls |
+|---|---|---|---|---|---|
+| 2026-10-26 20:44 | working tree just before `4edb09d` | UNKNOWN - ask me (no mode is saved in the file) | 91.4% (32/35) | 30/35 | 5/35 |
+| 2026-10-26 20:45 | same | UNKNOWN - ask me | 97.1% (34/35) | 30/35 | 5/35 |
+| 2026-10-26 20:45 | same | UNKNOWN - ask me | 100% (35/35) | 30/35 | 5/35 |
+| 2026-10-26 22:26 | same | UNKNOWN - ask me | 100% (35/35) | 30/35 | 5/35 |
+| 2026-12-12 12:59 (3 runs) | `279c25f`, before and after the `e87f0d4` lint change | Fake gateway (default) | 100% (35/35) | 30/35 | 5/35 |
+
+**What is valid:** the **rule-based** routing. 30 of the 35 messages were routed by fixed rules, and all 30 were correct in every run.
+
+**What is INVALID:** the 5 "LLM" decisions in fake mode. The fake gateway is scripted to return each message's **expected** answer ([eval_router.py:42–83](../scripts/eval_router.py#L42-L83)), so those cases are correct by construction. A `--live` run would test the real model. Whether any run above was live: UNKNOWN - ask me.
+
+The dataset is 35 hand-written messages (8 tutor, 7 quiz, 7 flashcards, 7 insights, 6 roadmap). Who wrote it, and how: UNKNOWN - ask me.
+
+### 2.4 Nightly evaluation: INVALID
+
+Script: `scripts/eval_nightly.py`.
+
+| Date (UTC) | Commit | Router | Retrieval Hit@5 | "Groundedness" | Status |
+|---|---|---|---|---|---|
+| 2026-12-11 08:38 | working tree on `7856920` (before `37f95ba`) | 100% (35/35) | 100% (20/20) | 1.0 | PASSED |
+
+**Why INVALID:**
+
+1. Retrieval uses `FakeEmbedder` ([eval_nightly.py:104](../scripts/eval_nightly.py#L104)).
+2. The router part always uses the scripted fake gateway, even though the workflow passes real keys. So it makes **no** real AI calls, despite the `--budget` option.
+3. The "groundedness" test calls the sufficiency function on two hand-made scores (0.88 and 0.15 against a 0.45 threshold). It does not run the tutor, and it does not measure groundedness.
+
+### 2.5 Load test: not measured
+
+Scripts: `scripts/load_test.py`, `scripts/load_test_k6.js`. These hit only `GET /health`. **No saved results**, so: not measured.
+
+---
+
+## 3. Browser run, 2026-12-12
+
+**Setup:**
+
+- Code at commit `d435cd7`.
+- Real Firebase sign-in in the browser, local Postgres with pgvector, local BGE-M3 on CPU, OpenRouter (Llama 3.3 70B smart, Llama 3.1 8B fast).
+- One 3-page PDF of study notes (photosynthesis and processor pipelines).
+- One person clicked; times come from the backend logs.
+
+| Step | Result | Time |
+|---|---|---|
+| Upload and process (3 pages) | Ready, 1 chunk, topics grouped by the LLM | 11.5 s total (embedding 9.8 s = 3.27 s/page, including the first model load) |
+| Question 1: "What is photosynthesis?" | Correct answer | 1.98 s |
+| Question 2: "Explain the main stages of photosynthesis" | Correct answer | 2.32 s |
+| Question 3: "What does the PDF say about pipelines?" | Correct answer | 2.25 s |
+| Question 4 (Tanglish): "Photosynthesis na enna? Simple ah sollu" | Correct answer | 38.9 s (router 0.58 s; the rest was the answer call; cause UNKNOWN - ask me) |
+| Question 5 (off-notes): "Who won the 2011 cricket world cup?" | Declined: "the uploaded materials do not cover…" | 5.06 s |
+| Quiz | 5 questions generated, 5 attempts saved | 13.7 s to generate |
+| AI usage tracking | 11 calls logged in `llm_usage` (smart: 6 calls, 8,354 tokens in, 2,116 out; fast: 5 calls, 3,061 in, 382 out) | — |
+| Backend peak RAM | 2,042 MB | — |
+
+**INVALID parts:**
+
+- **Citation page accuracy.** The PDF became a single chunk labelled page 3, so every citation said "p.3", even for page-1 text. Fixed in `ff5c861`. Not re-run since.
+- **Refusal handling.** The cricket decline still showed a `[doc p.3]` source and was stored as "sufficient". Fixed in `12cc0e5`. Not re-run since.
+
+**Finding: the sufficiency check never blocks.**
+
+- The cricket question passed the retrieval sufficiency check.
+- With one chunk in the course, the top RRF score is `1/61 ≈ 0.0164`, above the 0.010 threshold. The check passes whenever search returns any chunk.
+- The decline came from the AI model, not from the check.
+- Full explanation: [PROJECT_CONTEXT.md §4.5](PROJECT_CONTEXT.md#45-sufficiency-check).
+
+**Not tested in this run:** flashcards, study plan, lessons, the dashboard after activity, the camera, voice and rate limits (the last covered by automated tests only, to save AI quota).
+
+This is a single run with one document and five questions. It is a smoke test, not a quality measurement.
+
+---
+
+## 4. Not measured
+
+- Retrieval quality with the real embedder (BGE-M3) on Postgres and pgvector.
+- Answer correctness and faithfulness: whether answers say only what the notes say.
+- Citation accuracy after the `ff5c861` fix.
+- The refusal rate on unanswerable questions with real retrieval. Given the finding above, it is expected to depend entirely on the AI model.
+- Router accuracy with a real model (`--live`).
+- Quiz and flashcard quality: correctness, difficulty, duplicates.
+- Learning outcomes: whether students learn more or remember longer.
+- Accuracy of focus and drowsiness signals against real people.
+- OCR accuracy on scanned or handwritten notes.
+- Tanglish quality: whether a native speaker would accept the buddy lines and replies.
+- Latency and cost under load, beyond the single browser run.
+- Any user study. Real users or pilots: UNKNOWN - ask me.
+
+---
+
+## 5. What is still missing for a paper
+
+1. **A real retrieval dataset.** Real course PDFs (with permission), questions written by people who did not write the code, expected pages, and unanswerable questions. Size and source: UNKNOWN - ask me.
+2. **A valid retrieval run.** BGE-M3, Postgres with pgvector, the current chunker. Report Hit@k, MRR and top-1 page accuracy, with the commit and a saved result file.
+3. **Sufficiency threshold calibration.** Measure the score distributions for answerable and unanswerable questions. Choose a threshold that really blocks. Report precision and recall of refusals.
+4. **Answer faithfulness.** Human ratings, or a documented automatic method, of whether answers are supported by the cited page.
+5. **A live router evaluation** (`eval_router.py --live`) on a dataset that was not used to write the rules.
+6. **Baselines** to compare against, for example a plain chatbot without retrieval, or dense-only search. Which baselines: UNKNOWN - ask me.
+7. **Focus and drowsiness validation** with consenting participants and labelled sessions, if the paper claims anything about them.
+8. **A user study**, if the paper claims learning benefits. Ethics approval, participants and measures: UNKNOWN - ask me.
+9. **A research claim (novelty) statement.** UNKNOWN - ask me.
+10. **Saved, versioned results.** `eval/results/` is ignored by git. Decide where result files are kept and tie each one to a commit.
+
+---
+
+## 6. Scripts and datasets
+
+| Script | What it does | Embedder | AI calls | Output |
+|---|---|---|---|---|
+| `scripts/eval_retrieval.py` | Hybrid search and sufficiency gate on `eval/retrieval_set.json`. Seeds 5 sample paragraphs into a SQLite DB (`eval/eval_benchmark.db`) unless `--db-url` is given. | **FakeEmbedder (hard-coded)** | none | `eval/results/retrieval_<time>.json` |
+| `scripts/eval_router.py` | Routes each message in `eval/router_set.json` | — | Fake scripted gateway by default; real with `--live` | `eval/results/router_<time>.json` |
+| `scripts/eval_nightly.py` | Router, retrieval Hit@5 and a sufficiency smoke check, with thresholds (router ≥ 0.85, Hit@5 ≥ 0.80, "groundedness" ≥ 0.85). Run nightly by `.github/workflows/nightly-eval.yml` (02:00 UTC, or by hand); never on pull requests. | **FakeEmbedder (hard-coded)** | none (fake gateway) | `eval/results/nightly_eval.json` |
+| `scripts/check_embeddings.py` | Embedder sanity check: dimensions, normalisation, related vs unrelated pairs, speed, RAM | The configured one (`EMBED_PROVIDER`) | none | printed only |
+| `scripts/reembed_chunks.py` | Finds chunks stored with fake vectors and re-embeds them. Dry run unless `--apply --yes`. | The configured one | none | printed only |
+| `scripts/load_test.py`, `scripts/load_test_k6.js` | Concurrent requests to `/health` | — | none | printed only |
+
+| Dataset | Size | Content |
+|---|---|---|
+| `eval/retrieval_set.json` | 30 questions: 20 answerable (each with an expected page and keywords), 10 unanswerable | All about the 5 sample "Computer Systems" paragraphs inside `eval_retrieval.py` |
+| `eval/router_set.json` | 35 messages | Expected agent per message, plus ambiguity and multi-intent flags |
+
+How to run them is in [SETUP.md](SETUP.md#8-running-the-tests-and-evals).

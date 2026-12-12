@@ -6,9 +6,7 @@ outside the allowed files specified in .agent/rules/20-brand-persona.md:
 - frontend/src/brand.ts
 - backend/app/core/config.py
 - backend/app/persona/**
-- docs/BRAND.md
-- README.md / Readme.md
-- BUILD_PLAYBOOK.md
+- the docs: README.md, CLAUDE.md and the seven files in docs/
 - .agent/rules/**
 - .env.example
 - docker-compose.yml
@@ -26,19 +24,15 @@ BRAND_PATTERNS = [
 ALLOWED_EXACT_FILES = {
     "frontend/src/brand.ts",
     "backend/app/core/config.py",
-    "docs/brand.md",
+    "docs/project_context.md",
     "docs/architecture.md",
-    "docs/api_documentation.md",
-    "docs/development_setup.md",
-    "docs/setup_for_friends.md",
-    "docs/deployment.md",
-    "docs/runbook.md",
-    "docs/research_overview.md",
-    "docs/repository_audit.md",
-    "docs/refactoring_report.md",
+    "docs/api.md",
+    "docs/setup.md",
+    "docs/operations.md",
+    "docs/evaluation.md",
     "docs/end_to_end_validation_report.md",
-    "docs/archive/build_playbook.md",
     "readme.md",
+    "claude.md",
     ".env.example",
     "docker-compose.yml",
     "start_dev.ps1",
