@@ -18,7 +18,7 @@ from app.core.quota import (
     check_rate_limit,
     reset_rate_limits,
 )
-from app.db.models import Course, LLMUsage, User
+from app.db.models import Course, LLMUsage, Topic, User
 
 
 @pytest.fixture(autouse=True)
@@ -153,3 +153,62 @@ def test_chat_daily_quota_endpoint(client: TestClient, db_session):
     )
     assert res.status_code == 429
     assert "Daily AI study assistant quota reached" in res.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    "method,path_tpl,body",
+    [
+        ("post", "/api/quizzes", {"course_id": "{cid}", "topic_id": 1, "count": 3}),
+        ("post", "/api/flashcards/generate", {"course_id": "{cid}", "topic_id": 1}),
+        ("post", "/api/courses/{cid}/roadmap", None),
+        ("post", "/api/courses/{cid}/roadmap/replan", None),
+        ("post", "/api/courses/{cid}/roadmap/1/tasks/t1/lesson", None),
+        ("post", "/api/courses/{cid}/roadmap/1/tasks/t1/lesson/chat", {"message": "hi"}),
+    ],
+)
+def test_generation_endpoints_enforce_daily_quota(
+    client: TestClient, db_session, method, path_tpl, body
+):
+    """Regression (I8): every AI generation endpoint returns 429 once the daily quota is used."""
+    user = User(email="gen_quota@example.com", firebase_uid="firebase_uid_1")
+    db_session.add(user)
+    db_session.commit()
+    course = Course(user_id=user.id, name="Gen Quota Course", goal_days=5)
+    db_session.add(course)
+    db_session.commit()
+    topic = Topic(course_id=course.id, name="Quota Topic")
+    db_session.add(topic)
+    db_session.commit()
+    db_session.add(
+        LLMUsage(
+            user_id=user.id,
+            day=datetime.now(UTC).date(),
+            provider="groq",
+            model="llama",
+            calls=settings.USER_DAILY_LLM_CALLS,
+        )
+    )
+    db_session.commit()
+
+    path = path_tpl.format(cid=course.id)
+    json_body = None
+    if body is not None:
+        json_body = {k: (course.id if v == "{cid}" else v) for k, v in body.items()}
+        if "topic_id" in json_body:
+            json_body["topic_id"] = topic.id
+    res = getattr(client, method)(
+        path, json=json_body, headers={"Authorization": "Bearer token_user_1"}
+    )
+    assert res.status_code == 429, (path, res.status_code, res.text[:200])
+    assert "Daily AI study assistant quota reached" in res.json()["detail"]
+
+
+def test_generate_rate_limit_blocks_exceeded():
+    """Regression (I8): the 'generate' bucket uses RATE_LIMIT_GENERATE_RPM."""
+    user_id = 4242
+    for _ in range(settings.RATE_LIMIT_GENERATE_RPM):
+        check_rate_limit(user_id, "generate")
+    with pytest.raises(HTTPException) as exc_info:
+        check_rate_limit(user_id, "generate")
+    assert exc_info.value.status_code == 429
+    assert "AI study material generation" in exc_info.value.detail

@@ -204,6 +204,9 @@ class Settings(BaseSettings):
     RATE_LIMIT_CHAT_RPM: int = Field(default=20, description="Chat requests per minute per user")
     RATE_LIMIT_UPLOAD_RPM: int = Field(default=5, description="Document uploads per minute per user")
     RATE_LIMIT_BUDDY_RPM: int = Field(default=60, description="Buddy requests per minute per user")
+    RATE_LIMIT_GENERATE_RPM: int = Field(
+        default=10, description="AI generation requests (quiz, flashcards, roadmap, lessons) per minute per user"
+    )
 
 
 settings = Settings()

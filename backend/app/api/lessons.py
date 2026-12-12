@@ -29,6 +29,7 @@ from app.api.schemas import (
 )
 from app.buddy.tone import ToneContext
 from app.core.auth import get_current_user
+from app.core.quota import check_daily_llm_quota, check_rate_limit
 from app.db.models import Lesson, LessonProgress, Mastery, RoadmapItem, User
 from app.db.session import get_db
 
@@ -101,6 +102,10 @@ async def generate_lesson_endpoint(
                 age = (now - updated_at).total_seconds() if updated_at else 999.0
                 if age < 60.0:
                     return LessonResponse.model_validate(existing)
+
+    # Only a real generation is charged against the rate limit and daily LLM quota.
+    check_rate_limit(current_user.id, "generate")
+    check_daily_llm_quota(db, current_user.id)
 
     try:
         lesson = await generate_lesson_for_task(
@@ -331,6 +336,8 @@ async def lesson_chat_tutor(
     db: Session = Depends(get_db),
 ) -> LessonChatResponse:
     """Companion tutor with targeted, grounded context from this lesson and course materials."""
+    check_rate_limit(current_user.id, "chat")
+    check_daily_llm_quota(db, current_user.id)
     lesson = (
         db.query(Lesson)
         .filter(

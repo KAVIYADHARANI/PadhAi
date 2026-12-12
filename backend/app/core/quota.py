@@ -49,6 +49,9 @@ def check_rate_limit(user_id: int, endpoint_type: str) -> None:
     elif endpoint_type == "upload":
         limit = settings.RATE_LIMIT_UPLOAD_RPM
         friendly_name = "document uploads"
+    elif endpoint_type == "generate":
+        limit = settings.RATE_LIMIT_GENERATE_RPM
+        friendly_name = "AI study material generation"
     elif endpoint_type == "buddy":
         limit = settings.RATE_LIMIT_BUDDY_RPM
         friendly_name = "companion updates"
