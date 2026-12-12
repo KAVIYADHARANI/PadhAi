@@ -229,6 +229,13 @@ Add one line for every run, including dry runs. Dry runs are never results.
 | 2026-12-12 20:57 UTC | `bae488b` | Dry run | Same model, hand-set dense gate 0.6, fallback on with scope 0.4. Showed two faults: `【doc p.1】` tags were not read, and the fallback answered an English question in Tanglish | `20261212T205710Z_hybrid_k6_english_gate-calibrated-dense_rewrite-on_with-retrieval_fallback` |
 | 2026-12-12 21:03 UTC | `0bb8104` | Dry run | Current gate, same model, after both fixes | `20261212T210353Z_hybrid_k6_english_gate-current_rewrite-on_with-retrieval` |
 | 2026-12-12 21:05 UTC | `0bb8104` | Dry run | Hand-set dense gate 0.6, fallback on with scope 0.4, same model, after both fixes | `20261212T210558Z_hybrid_k6_english_gate-calibrated-dense_rewrite-on_with-retrieval_fallback` |
+| 2026-12-12 21:47 UTC | `793de30` | **Full run** | Search only, no AI calls, 100 questions. Hybrid, top 6. Also the input for `calibration.json` | `20261212T214711Z_hybrid_k6_english_gate-off_rewrite-off_none` |
+| 2026-12-12 21:48 UTC | `793de30` | **Full run** | Search only, no AI calls, 100 questions. Hybrid, top 3 | `20261212T214827Z_hybrid_k3_english_gate-off_rewrite-off_none` |
+| 2026-12-12 21:49 UTC | `793de30` | **Full run** | Search only, no AI calls, 100 questions. Hybrid, top 10 | `20261212T214940Z_hybrid_k10_english_gate-off_rewrite-off_none` |
+| 2026-12-12 21:50 UTC | `793de30` | **Full run** | Search only, no AI calls, 100 questions. Vector, top 6 | `20261212T215053Z_vector_k6_english_gate-off_rewrite-off_none` |
+| 2026-12-12 21:52 UTC | `793de30` | **Full run** | Search only, no AI calls, 100 questions. Keyword (`english`), top 6 | `20261212T215205Z_keyword_k6_english_gate-off_rewrite-off_none` |
+| 2026-12-12 21:53 UTC | `793de30` | **Full run** | Search only, no AI calls, 100 questions. Hybrid with `simple` keyword config, top 6 | `20261212T215316Z_hybrid_k6_simple_gate-off_rewrite-off_none` |
+| 2026-12-12 21:54 UTC | `793de30` | **Full run** | Search only, no AI calls, 100 questions. Keyword (`simple`), top 6 | `20261212T215427Z_keyword_k6_simple_gate-off_rewrite-off_none` |
 
 Before the first run, the scripts were checked on 2026-12-12 with placeholder questions, a **scripted fake AI model**, the real BGE-M3 and a throwaway Postgres database. That shows the code runs. Its numbers mean nothing and were not kept.
 
