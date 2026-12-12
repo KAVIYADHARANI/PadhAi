@@ -469,3 +469,22 @@ def test_page_ranges_and_lists_are_read_checked_and_removed():
     assert res.citations == ["[doc p.1]", "[doc p.2]"]
     # Pages that were never retrieved are now caught in these forms too.
     assert not check_output_guardrails("Wrong [doc p.8-9].", chunks).is_grounded
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [
+        (" pipeline hazards\n", "pipeline hazards"),
+        ("Here are 2-4 keywords for a textbook index search:\n\n1. Pipelines\n2.", ""),
+        ("Here are the keywords: pipelines", ""),
+    ],
+)
+async def test_rewrite_query_keeps_only_plain_keywords(reply, expected):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from app.ai.tutor.graph import rewrite_query
+
+    gateway = SimpleNamespace(chat_completion=AsyncMock(return_value=SimpleNamespace(text=reply)))
+    assert await rewrite_query(gateway, "What does the PDF say about pipelines?") == expected

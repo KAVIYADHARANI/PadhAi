@@ -315,9 +315,11 @@ def confirm_chip_node(state: TutorState) -> dict[str, Any]:
 
 
 async def rewrite_query(gateway: LLMGateway, message: str) -> str:
-    """Rewrite a question into 2-4 search keywords with the fast model."""
+    """Rewrite a question into 2-4 search keywords; empty if the model returns anything else."""
     rewrite_prompt = (
-        f"Rewrite this student question into 2-4 keywords for textbook index search. "
+        "Rewrite the student question into 2-4 keywords for textbook index search. Reply with "
+        "the keywords only, on one line, separated by spaces: no introduction and no list.\n"
+        "Question: Can you explain why a mutex is needed?\nKeywords: mutex mutual exclusion\n"
         f"Question: {message}\nKeywords:"
     )
     rewrite_res = await gateway.chat_completion(
@@ -326,7 +328,9 @@ async def rewrite_query(gateway: LLMGateway, message: str) -> str:
         temperature=0.0,
         max_tokens=20,
     )
-    return rewrite_res.text.strip()
+    keywords = rewrite_res.text.strip()
+    # "Here are 2-4 keywords: 1. ..." would be searched as it is, so drop it.
+    return "" if "\n" in keywords or ":" in keywords else keywords
 
 
 def build_answer_messages(
