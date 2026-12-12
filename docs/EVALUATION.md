@@ -218,6 +218,8 @@ Add one line for every run, including dry runs. Dry runs are never results.
 | 2026-12-12 19:31 UTC | `8619fa8` | Dry run | Hybrid search only, gate off, no AI calls. `dry_run.jsonl`, 6 questions, one 3-page PDF | `20261212T193119Z_hybrid_k6_english_gate-off_rewrite-off_none` |
 | 2026-12-12 19:32 UTC | `901f175` | Dry run | Hybrid, current gate, answers by OpenRouter. `dry_run.jsonl`, 6 questions, one 3-page PDF | `20261212T193243Z_hybrid_k6_english_gate-current_rewrite-on_with-retrieval` |
 | 2026-12-12 19:33 UTC | `901f175` | Dry run | Hybrid, dense gate at 0.6, fallback on with scope 0.4, OpenRouter. Both thresholds were set by hand to force the fallback. `dry_run.jsonl`, 6 questions, one 3-page PDF | `20261212T193325Z_hybrid_k6_english_gate-calibrated-dense_rewrite-on_with-retrieval_fallback` |
+| 2026-12-12 19:41 UTC | `8c48ee1` | Dry run | Same as above (current gate), after the citation and query-rewrite fixes and with "xenophytes" corrected to "xerophytes" | `20261212T194120Z_hybrid_k6_english_gate-current_rewrite-on_with-retrieval` |
+| 2026-12-12 19:42 UTC | `8c48ee1` | Dry run | Same as above (hand-set dense gate 0.6, fallback on with scope 0.4), after the citation and query-rewrite fixes and with "xenophytes" corrected to "xerophytes" | `20261212T194215Z_hybrid_k6_english_gate-calibrated-dense_rewrite-on_with-retrieval_fallback` |
 
 Before the first run, the scripts were checked on 2026-12-12 with placeholder questions, a **scripted fake AI model**, the real BGE-M3 and a throwaway Postgres database. That shows the code runs. Its numbers mean nothing and were not kept.
 
