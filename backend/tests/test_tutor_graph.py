@@ -296,3 +296,36 @@ def test_rag_tutor_sources_section_formatting():
     assert "**Sources:**" in guard_res.clean_reply
     assert "- [doc p.2]" in guard_res.clean_reply
     assert "- [doc p.4]" in guard_res.clean_reply
+
+
+@pytest.mark.asyncio
+async def test_tutor_prompt_requests_doc_page_citations(db_session, test_user, seeded_course):
+    """Regression (I6): tutor prompt must ask for [doc p.N] citations, matching the persona
+    style block and output_guard, and must not forbid citation brackets."""
+    mock_llm_res = LLMResponse(
+        content="The ISA defines operations [doc p.3].",
+        provider="fake",
+        model="fake-smart",
+        role="smart",
+        tokens_in=1,
+        tokens_out=1,
+        latency_ms=1.0,
+    )
+    with patch.object(LLMGateway, "chat_completion", new_callable=AsyncMock) as mock_call:
+        mock_call.return_value = mock_llm_res
+        await tutor_app.ainvoke(
+            {
+                "db": db_session,
+                "user_id": test_user.id,
+                "course_id": seeded_course.id,
+                "message": "What does ISA define?",
+                "tone_context": ToneContext(),
+            }
+        )
+        smart = [c for c in mock_call.call_args_list if c.kwargs.get("role") == "smart"]
+        assert smart, "expected one smart call"
+        user_msg = smart[0].kwargs["messages"][-1]["content"]
+        system_msg = smart[0].kwargs["messages"][0]["content"]
+        assert "[doc p.N]" in user_msg
+        assert "without inline citation brackets" not in user_msg
+        assert "[doc p.N]" in system_msg

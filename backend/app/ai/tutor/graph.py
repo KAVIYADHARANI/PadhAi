@@ -378,7 +378,9 @@ async def tutor_node(state: TutorState) -> dict[str, Any]:
         f"Student question: {message}\n\n"
         f"Answer the question thoroughly, clearly, and concisely using the study materials above. "
         f"Do not invent facts or extrapolate beyond what is supported. "
-        f"Write in clean, natural paragraphs without inline citation brackets."
+        f"Write in clean, natural paragraphs. After each claim, cite the page it came from "
+        f"using the exact token [doc p.N], where N is the page attribute of the supporting "
+        f"document_chunk. Only cite pages that appear in the study materials above."
     )
 
     # 6. Call smart model
