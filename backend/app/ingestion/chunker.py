@@ -60,7 +60,9 @@ def chunk_document(
     """Chunks loaded document pages using heading awareness.
 
     Preserves page numbers and hierarchical heading paths (e.g. 'Intro > Chapter 1').
-    Ensures chunks fall roughly within [target_min_tokens, target_max_tokens].
+    Chunks never span pages, so each chunk's page number is exact for citations.
+    Within a page, chunks aim for [target_min_tokens, target_max_tokens]; short
+    pages produce chunks below the minimum.
     """
     chunks: list[ChunkData] = []
     heading_stack: list[str] = []
@@ -151,9 +153,9 @@ def chunk_document(
                 current_buffer.append(trimmed)
                 current_tokens += line_tokens
 
-        # Check if buffer has reached minimum tokens at end of page
-        if current_tokens >= target_min_tokens:
-            flush_buffer()
+        # Always flush at the end of a page: a chunk never spans pages, so its
+        # page number (used for citations) is exact. Headings carry over.
+        flush_buffer()
 
     # Final flush
     flush_buffer()

@@ -192,6 +192,25 @@ def test_chunker_preserves_headings_and_page_numbers():
         assert "Unit 1: Foundations" in chunk.heading_path
 
 
+def test_chunker_never_merges_pages_so_citations_stay_exact():
+    """Regression (E2E 2026-12-12): a 3-page PDF of short pages became ONE chunk
+    labelled page 3, so page-1 facts were cited as "p.3". Each chunk must hold text
+    from a single page and carry that page's number."""
+    pages = [
+        LoadedPage(page_number=1, text="Photosynthesis converts light energy.", source="text"),
+        LoadedPage(page_number=2, text="The Calvin cycle fixes carbon dioxide.", source="text"),
+        LoadedPage(page_number=3, text="Pipeline hazards: data and control.", source="text"),
+    ]
+
+    chunks = chunk_document(pages)  # default min tokens far above these short pages
+
+    by_page = {c.page: c.text for c in chunks}
+    assert sorted(by_page) == [1, 2, 3]
+    assert "Photosynthesis" in by_page[1] and "Calvin" not in by_page[1]
+    assert "Calvin" in by_page[2]
+    assert "Pipeline" in by_page[3] and "Photosynthesis" not in by_page[3]
+
+
 # ---------------------------------------------------------------------------
 # 4. Worker Integration Tests
 # ---------------------------------------------------------------------------
