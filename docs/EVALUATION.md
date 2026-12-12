@@ -207,7 +207,7 @@ How to run them is in [SETUP.md](SETUP.md#8-running-the-tests-and-evals).
 
 Harness for the paper "Should the Tutor Answer?". Question rules: [WRITING_GUIDE.md](../paper1_data/WRITING_GUIDE.md).
 
-**No results yet.** The dataset does not exist, and no run has been made on real questions.
+**No results yet.** The full dataset does not exist. Only a dry run with 6 questions has been made.
 
 ### Run log
 
@@ -215,9 +215,13 @@ Add one line for every run, including dry runs. Dry runs are never results.
 
 | Date | Commit | Purpose | Setup | Run folder |
 |---|---|---|---|---|
-| — | — | — | No runs yet | — |
+| 2026-12-12 19:31 UTC | `8619fa8` | Dry run | Hybrid search only, gate off, no AI calls. `dry_run.jsonl`, 6 questions, one 3-page PDF | `20261212T193119Z_hybrid_k6_english_gate-off_rewrite-off_none` |
+| 2026-12-12 19:32 UTC | `901f175` | Dry run | Hybrid, current gate, answers by OpenRouter. `dry_run.jsonl`, 6 questions, one 3-page PDF | `20261212T193243Z_hybrid_k6_english_gate-current_rewrite-on_with-retrieval` |
+| 2026-12-12 19:33 UTC | `901f175` | Dry run | Hybrid, dense gate at 0.6, fallback on with scope 0.4, OpenRouter. Both thresholds were set by hand to force the fallback. `dry_run.jsonl`, 6 questions, one 3-page PDF | `20261212T193325Z_hybrid_k6_english_gate-calibrated-dense_rewrite-on_with-retrieval_fallback` |
 
 Before the first run, the scripts were checked on 2026-12-12 with placeholder questions, a **scripted fake AI model**, the real BGE-M3 and a throwaway Postgres database. That shows the code runs. Its numbers mean nothing and were not kept.
+
+The classes and pages in `paper1_data/dry_run.jsonl` are proposed, not yet confirmed by the person who wrote the questions. These questions were tried in the app first, so they must not go into the full dataset.
 
 ### Steps
 
