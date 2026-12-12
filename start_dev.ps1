@@ -35,7 +35,7 @@ Write-Host "============================================================" -Foreg
 # 1. Pre-flight Checks
 if (-not (Test-Path $backendVenvPy)) {
     Write-Warning "Backend virtual environment not found at: $backendVenvPy"
-    Write-Warning "Please create it using (see README step 9):"
+    Write-Warning "Please create it using (see docs/SETUP.md step 3):"
     Write-Warning "  cd backend; uv venv --python 3.11"
     Write-Warning "  uv pip install --index-url https://download.pytorch.org/whl/cpu torch"
     Write-Warning "  uv pip install -e '.[dev,local-embeddings]'"
