@@ -75,6 +75,7 @@ from app.ai.harness.gateway import LLMGateway  # noqa: E402
 from app.ai.tutor.fallback import (  # noqa: E402
     ANY_CITATION_PATTERN,
     answer_from_general_knowledge,
+    course_info,
     format_fallback_answer,
     scope_similarity,
 )
@@ -649,7 +650,10 @@ async def run_question(
                 outcome = abstain("gate_out_of_scope")
             else:
                 response, _ = await answer_from_general_knowledge(
-                    recorder, question, temperature=args.temperature
+                    recorder,
+                    question,
+                    course=course_info(db, course.id, course.user_id),
+                    temperature=args.temperature,
                 )
                 raw = response.text
                 answer = format_fallback_answer(raw)

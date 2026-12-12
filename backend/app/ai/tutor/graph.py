@@ -49,6 +49,7 @@ from app.ai.router.router import format_confirmation_chip, route_message
 from app.ai.router.schemas import WRITE_AGENTS, RouteDecision
 from app.ai.tutor.fallback import (
     answer_from_general_knowledge,
+    course_info,
     format_fallback_answer,
     scope_similarity,
 )
@@ -417,10 +418,12 @@ async def _fallback_reply(
     threshold = settings.FALLBACK_SCOPE_THRESHOLD
     if similarity is None or threshold is None or similarity < threshold:
         return None
+    course = course_info(state["db"], state["course_id"], state["user_id"])
     state["db"].commit()  # give the connection back while the AI answers
     response, tone = await answer_from_general_knowledge(
         gateway,
         state["message"],
+        course=course,
         tone_ctx=state.get("tone_context"),
         integrity_directive=state.get("academic_integrity_directive"),
     )

@@ -196,7 +196,7 @@ sufficient = (best RRF score >= RETRIEVAL_MIN_SCORE) OR (best dense similarity >
 **Optional labelled fallback** (`backend/app/ai/tutor/fallback.py`, off by default). With `FALLBACK_ENABLED=true`, when the check says "not sufficient":
 
 1. The question vector is compared with each course topic (name, description and learning objective).
-2. If the best similarity reaches `FALLBACK_SCOPE_THRESHOLD`, the smart model answers from general knowledge, without web search. Code adds the label "Not from your notes:" and removes every citation. The reply is stored with `grounding_status` `fallback`.
+2. If the best similarity reaches `FALLBACK_SCOPE_THRESHOLD`, the smart model answers from general knowledge, without web search. It is told the course name and topic names, so that "pipelines" means the right thing. Code adds the label "Not from your notes:" and removes every citation. The reply is stored with `grounding_status` `fallback`.
 3. Otherwise the app sends the fixed refusal as before.
 
 There is no default threshold: the app refuses to start if the fallback is on without one. Because the check above never blocks, turning the fallback on changes almost nothing until the check itself is recalibrated.

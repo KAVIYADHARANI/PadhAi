@@ -223,7 +223,7 @@ Add one line for every run, including dry runs. Dry runs are never results.
 
 Before the first run, the scripts were checked on 2026-12-12 with placeholder questions, a **scripted fake AI model**, the real BGE-M3 and a throwaway Postgres database. That shows the code runs. Its numbers mean nothing and were not kept.
 
-The classes and pages in `paper1_data/dry_run.jsonl` are proposed, not yet confirmed by the person who wrote the questions. These questions were tried in the app first, so they must not go into the full dataset.
+The person who wrote the questions confirmed the classes and pages in `paper1_data/dry_run.jsonl`. These questions were tried in the app first, so they must not go into the full dataset.
 
 ### Steps
 
@@ -241,5 +241,5 @@ All options and definitions are in the header of each script. Runs are saved in 
 - **Keyword search needs every word to match.** `plainto_tsquery` joins all words with AND, so a full question finds little, above all with the `simple` config or in Tanglish. It is a weaker baseline than BM25.
 - **The scope check only knows the uploaded units.** Topics are made from the uploaded PDF, not from the syllabus. A G question about a withheld unit may look off-topic to it.
 - **The prompt contradicts itself about citations.** The system prompt says to list pages only at the end; the user message says to cite after each claim. This affects the per-sentence citation scores.
-- **Without retrieval** uses a general-knowledge prompt. The tutor prompt tells the model to decline when there are no notes. `--closed-book-prompt production` runs that version.
+- **Without retrieval** uses a general-knowledge prompt, without the course and topic names that the fallback gets. The tutor prompt tells the model to decline when there are no notes. `--closed-book-prompt production` runs that version.
 - **Rewritten questions** are judged with a threshold tuned on the original questions.
