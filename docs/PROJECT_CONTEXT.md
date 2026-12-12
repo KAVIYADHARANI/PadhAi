@@ -416,7 +416,7 @@ File: `backend/app/core/quota.py`.
 - After **3** failures in a row, a provider is skipped for **30 s** (circuit breaker), and the next one is tried.
 - Each call times out after **30 s**.
 
-The browser run used OpenRouter's Llama 3.3 70B and Llama 3.1 8B. The Google defaults (`gemini-1.5-pro`, `gemini-1.5-flash`) are listed as shut down (September 2025) in Google's Gemini API release notes, so calls to the `google` provider with these defaults are expected to fail. The gateway then moves on to the next provider. Set newer Gemini model names in `.env` (or change the defaults in `config.py`) before relying on Google.
+The browser run used OpenRouter's Llama 3.3 70B and Llama 3.1 8B. The Google models in the code defaults (`gemini-1.5-pro`, `gemini-1.5-flash`, in `config.py` and `gateway.py`) are listed as shut down (September 2025) in Google's Gemini API release notes. `.env.example` therefore sets Google's "latest" aliases instead: `gemini-pro-latest` (smart) and `gemini-flash-latest` (fast). These follow Google's newest release, so the exact model can change without notice. A `.env` without `MODEL_SMART` / `MODEL_FAST` falls back to the shut-down names, and Google calls then fail over to the next provider. The aliases have not been tried in a live run.
 
 ---
 
@@ -518,7 +518,7 @@ Answered by the team on 2026-12-12:
 - Real users: none yet.
 - Novelty: not established ([§1](#1-the-problem-and-the-users)).
 - Future work: no plans or order decided.
-- Google models: the default `gemini-1.5-*` names are shut down ([§5](#5-ai-models-used)).
+- Google models: the code-default `gemini-1.5-*` names are shut down; `.env.example` uses the `-latest` aliases ([§5](#5-ai-models-used)).
 
 Still open:
 
