@@ -13,7 +13,6 @@ Follows BUILD_PLAYBOOK.md Phase 3 Task 3B:
 
 from __future__ import annotations
 
-import hashlib
 import logging
 
 from pydantic import BaseModel, Field
@@ -103,12 +102,6 @@ def get_topic_chunks(
                 chunks = matched[:limit]
 
     return chunks
-
-
-def compute_chunk_hash(chunks: list[Chunk]) -> str:
-    """Compute a deterministic hash of the chunk texts and IDs."""
-    content = "|".join(f"{c.id}:{c.text}" for c in sorted(chunks, key=lambda c: c.id))
-    return hashlib.sha256(content.encode("utf-8")).hexdigest()[:16]
 
 
 def validate_generated_quiz(

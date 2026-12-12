@@ -95,7 +95,7 @@ The dataset is 35 messages (8 tutor, 7 quiz, 7 flashcards, 7 insights, 6 roadmap
 
 ### 2.4 Nightly evaluation: INVALID
 
-Script: `scripts/eval_nightly.py`.
+Script: `scripts/eval_nightly.py`. **Removed**, with its GitHub workflow, because its result was never valid. It is in git history up to commit `0e0b5ac`.
 
 | Date (UTC) | Commit | Router | Retrieval Hit@5 | "Groundedness" | Status |
 |---|---|---|---|---|---|
@@ -103,9 +103,9 @@ Script: `scripts/eval_nightly.py`.
 
 **Why INVALID:**
 
-1. Retrieval uses `FakeEmbedder` ([eval_nightly.py:104](../scripts/eval_nightly.py#L104)).
-2. The router part always uses the scripted fake gateway, even though the workflow passes real keys. So it makes **no** real AI calls, despite the `--budget` option.
-3. The "groundedness" test calls the sufficiency function on two hand-made scores (0.88 and 0.15 against a 0.45 threshold). It does not run the tutor, and it does not measure groundedness.
+1. Retrieval used `FakeEmbedder`.
+2. The router part always used the scripted fake gateway, even though the workflow passed real keys. So it made **no** real AI calls, despite the `--budget` option.
+3. The "groundedness" test called the sufficiency function on two hand-made scores (0.88 and 0.15 against a 0.45 threshold). It did not run the tutor, and it did not measure groundedness.
 
 ### 2.5 Load test: not measured
 
@@ -190,7 +190,6 @@ This is a single run with one document and five questions. It is a smoke test, n
 |---|---|---|---|---|
 | `scripts/eval_retrieval.py` | Hybrid search and sufficiency gate on `eval/retrieval_set.json`. Seeds 5 sample paragraphs into a SQLite DB (`eval/eval_benchmark.db`) unless `--db-url` is given. | **FakeEmbedder (hard-coded)** | none | `eval/results/retrieval_<time>.json` |
 | `scripts/eval_router.py` | Routes each message in `eval/router_set.json` | — | Fake scripted gateway by default; real with `--live` | `eval/results/router_<time>.json` |
-| `scripts/eval_nightly.py` | Router, retrieval Hit@5 and a sufficiency smoke check, with thresholds (router ≥ 0.85, Hit@5 ≥ 0.80, "groundedness" ≥ 0.85). Run nightly by `.github/workflows/nightly-eval.yml` (02:00 UTC, or by hand); never on pull requests. | **FakeEmbedder (hard-coded)** | none (fake gateway) | `eval/results/nightly_eval.json` |
 | `scripts/check_embeddings.py` | Embedder sanity check: dimensions, normalisation, related vs unrelated pairs, speed, RAM | The configured one (`EMBED_PROVIDER`) | none | printed only |
 | `scripts/reembed_chunks.py` | Finds chunks stored with fake vectors and re-embeds them. Dry run unless `--apply --yes`. | The configured one | none | printed only |
 | `scripts/load_test.py`, `scripts/load_test_k6.js` | Concurrent requests to `/health` | — | none | printed only |

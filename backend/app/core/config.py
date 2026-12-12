@@ -43,10 +43,6 @@ class Settings(BaseSettings):
         "MODEL_VISION",
         "RETRIEVAL_MIN_SCORE",
         "FALLBACK_SCOPE_THRESHOLD",
-        "S3_ENDPOINT_URL",
-        "S3_BUCKET_NAME",
-        "S3_ACCESS_KEY_ID",
-        "S3_SECRET_ACCESS_KEY",
         "SENTRY_DSN",
         mode="before",
     )
@@ -109,7 +105,6 @@ class Settings(BaseSettings):
         default="duckduckgo", description="Web search provider: duckduckgo | tavily | mock"
     )
     TAVILY_API_KEY: str = Field(default="", description="Tavily Search API Key")
-    BRAVE_API_KEY: str = Field(default="", description="Brave Search API Key")
 
     MODEL_SMART: str = Field(
         default="groq:llama-3.3-70b-versatile|openrouter:meta-llama/llama-3.3-70b-instruct|google:gemini-1.5-pro|cerebras:llama3.3-70b",
@@ -173,17 +168,11 @@ class Settings(BaseSettings):
         return self.EMBEDDING_DIMENSION or self.EMBED_DIM or 1024
 
     # OCR (Indra)
-    OCR_BACKEND: str = Field(default="indra", description="OCR backend engine")
     INDRA_OCR_MODEL_DIR: str = Field(
         default="/models/indra-ocr", description="Local path for baked Indra weights"
     )
     OCR_MODE: str = Field(default="auto", description="auto | ocr | text")
-    OCR_THREADS: int = Field(default=2, description="Worker thread count for OCR")
-    OCR_MATH: bool = Field(default=False, description="Enable slower math OCR mode")
     OCR_MIN_LINE_CONF: float = Field(default=0.80, description="Minimum line confidence threshold")
-    OCR_VLM_FALLBACK: bool = Field(
-        default=False, description="Fallback to vision LLM on low confidence"
-    )
     MAX_UPLOAD_MB: int = Field(default=25, description="Max upload size in megabytes")
     MAX_PAGES_PER_DOC: int = Field(default=300, description="Max pages per document")
 
@@ -220,18 +209,13 @@ class Settings(BaseSettings):
     PERSONA_PACK: str = Field(
         default="tanglish", description="Active persona pack: tanglish | english"
     )
-    PERSONA_DEFAULT_TONE: str = Field(default="balanced", description="Default tone setting")
     PERSONA_ADDRESS_TERM: str = Field(default="boss", description="Default address term")
 
     # Storage Backend
-    STORAGE_BACKEND: str = Field(default="local", description="Storage backend: local | s3")
+    STORAGE_BACKEND: str = Field(default="local", description="Storage backend: only local is implemented")
     STORAGE_LOCAL_DIR: str = Field(
         default="./storage", description="Local file storage root directory"
     )
-    S3_ENDPOINT_URL: str | None = Field(default=None, description="S3 / R2 endpoint URL")
-    S3_BUCKET_NAME: str | None = Field(default=None, description="S3 bucket name")
-    S3_ACCESS_KEY_ID: str | None = Field(default=None, description="S3 access key")
-    S3_SECRET_ACCESS_KEY: str | None = Field(default=None, description="S3 secret key")
 
     # Observability & Error Monitoring
     SENTRY_DSN: str | None = Field(default=None, description="Sentry DSN for error monitoring")

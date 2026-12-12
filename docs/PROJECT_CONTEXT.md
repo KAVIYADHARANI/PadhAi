@@ -488,16 +488,16 @@ The in-app privacy page is `frontend/src/pages/PrivacyPage.tsx`.
 
 **Buddy**
 
-10. All buddy lines are marked `reviewed_by: "pending"`. A native-speaker review is not done.
-11. The mascot is a placeholder drawing. The Rive artwork is not made.
-12. Focus and drowsiness thresholds have not been checked against real people.
+9. All buddy lines are marked `reviewed_by: "pending"`. A native-speaker review is not done.
+10. The mascot is a placeholder drawing. The Rive artwork is not made.
+11. Focus and drowsiness thresholds have not been checked against real people.
 
 **Operations**
 
-13. Each AI provider is limited to 60 requests per minute in code, not read from settings.
-14. The frontend tests are not run in CI (CI runs the type check and build only).
-15. The backend Docker image does not include local embeddings ([OPERATIONS.md](OPERATIONS.md#2-limits-of-the-current-code-that-affect-hosting)).
-16. Brand name clearance (trademark, domains) is not done ([OPERATIONS.md](OPERATIONS.md#7-before-a-public-launch)).
+12. Each AI provider is limited to 60 requests per minute in code, not read from settings.
+13. The frontend tests are not run in CI (CI runs the type check and build only).
+14. The backend Docker image does not include local embeddings ([OPERATIONS.md](OPERATIONS.md#2-limits-of-the-current-code-that-affect-hosting)).
+15. Brand name clearance (trademark, domains) is not done ([OPERATIONS.md](OPERATIONS.md#7-before-a-public-launch)).
 
 ---
 

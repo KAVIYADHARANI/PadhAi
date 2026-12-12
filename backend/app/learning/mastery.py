@@ -12,12 +12,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-DIFFICULTY_WEIGHTS = {
-    "easy": 1.0,
-    "medium": 1.5,
-    "hard": 2.0,
-}
-
 
 @dataclass(frozen=True)
 class AttemptRecord:
@@ -27,18 +21,6 @@ class AttemptRecord:
     difficulty: float = 1.0
     days_ago: float = 0.0
     timestamp: datetime | None = None
-
-    @classmethod
-    def from_difficulty_name(
-        cls,
-        is_correct: bool,
-        difficulty_name: str = "medium",
-        days_ago: float = 0.0,
-        timestamp: datetime | None = None,
-    ) -> AttemptRecord:
-        """Create attempt using named difficulty."""
-        diff = DIFFICULTY_WEIGHTS.get(difficulty_name.lower(), 1.0)
-        return cls(is_correct=is_correct, difficulty=diff, days_ago=days_ago, timestamp=timestamp)
 
 
 def mastery_score(

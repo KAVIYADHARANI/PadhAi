@@ -136,7 +136,6 @@ def plan_course_schedule(
     level: str,
     topics: list[TopicInfo],
     mastery_by_topic: dict[int, float] | None = None,
-    typical_fresh_hours: list[int] | None = None,
 ) -> list[PlannedDay]:
     """Deterministically creates a day-by-day study roadmap.
 
@@ -226,7 +225,6 @@ def replan_roadmap(
     hours_per_day: float,
     level: str,
     topics: list[TopicInfo],
-    typical_fresh_hours: list[int] | None = None,
     started_days: frozenset[int] | set[int] = frozenset(),
 ) -> list[PlannedDay]:
     """Re-plans a roadmap while strictly preserving completed and started milestones.
@@ -244,7 +242,6 @@ def replan_roadmap(
             level=level,
             topics=topics,
             mastery_by_topic=updated_mastery,
-            typical_fresh_hours=typical_fresh_hours,
         )
 
     # 1. Identify kept (completed or started) items
@@ -325,7 +322,6 @@ def replan_roadmap(
         level=level,
         topics=candidate_topics,
         mastery_by_topic=updated_mastery,
-        typical_fresh_hours=typical_fresh_hours,
     )
 
     # Re-index remaining days onto the free day numbers

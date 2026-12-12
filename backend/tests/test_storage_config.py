@@ -24,7 +24,6 @@ def test_unsupported_backends_rejected(monkeypatch, value):
 
 def test_s3_message_is_clear(monkeypatch):
     monkeypatch.setattr(settings, "STORAGE_BACKEND", "s3")
-    monkeypatch.setattr(settings, "S3_BUCKET_NAME", "bucket")
     with pytest.raises(StorageConfigError, match="not implemented"):
         validate_storage_config()
 

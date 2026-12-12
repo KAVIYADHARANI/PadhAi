@@ -254,7 +254,6 @@ Evaluation scripts, run from the repository root:
 ```bash
 backend/.venv/bin/python scripts/eval_retrieval.py
 backend/.venv/bin/python scripts/eval_router.py            # add --live to call a real model
-backend/.venv/bin/python scripts/eval_nightly.py --budget 50
 backend/.venv/bin/python scripts/check_embeddings.py
 ```
 
