@@ -640,7 +640,7 @@ export class BuddyEngine {
     const focusAvg =
       this.totalStudyTicks > 0
         ? Math.round((this.totalFocusSum / this.totalStudyTicks) / 100 * 100) / 100
-        : 0.85;
+        : null;
 
     return {
       state: this.state,
@@ -660,6 +660,7 @@ export class BuddyEngine {
       drowsiness_score: this.drowsinessScore,
       attention_score: this.attentionScore,
       focus_avg: focusAvg,
+      focus_samples: this.totalStudyTicks,
       drowsy_minutes: Math.round((this.drowsySeconds / 60) * 10) / 10,
       quality_gate_passed: this.qualityGateDecision.passed,
       quality_gate_message: this.qualityGateDecision.quietMessage,

@@ -14,7 +14,7 @@ import { speechService } from "../../services/voice";
 import { api } from "../../services/api";
 import { RoadmapItem } from "../../types";
 import { PlaceholderMascot } from "./PlaceholderMascot";
-import { CameraMonitor } from "./CameraMonitor";
+import { useStudySessionSync } from "../../hooks/useStudySessionSync";
 import { CompanionChat } from "./CompanionChat";
 
 import {
@@ -71,7 +71,8 @@ export const Buddy: React.FC<BuddyProps> = ({
   const [showQuickMenu, setShowQuickMenu] = useState(false);
   const [dialogueLine, setDialogueLine] = useState<string>("");
   const [isTalking, setIsTalking] = useState(false);
-  const [currentSessionId, setCurrentSessionId] = useState<number | null>(null);
+  // One persisted study session per mounted course; aggregates synced, ended on unmount.
+  const currentSessionId = useStudySessionSync(courseId, snapshot);
   const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
   const [activeReminder, setActiveReminder] = useState<ActiveReminder | null>(null);
   const [restState, setRestState] = useState<RestTimerState>(restTimer.getState());
@@ -106,16 +107,6 @@ export const Buddy: React.FC<BuddyProps> = ({
           if (res.address_term) setAddressTerm(res.address_term);
           if (res.tone_mode) {
             setPersonaMode(res.tone_mode as any);
-          }
-        })
-        .catch(() => {});
-    }
-
-    if (typeof api?.startStudySession === "function") {
-      api.startStudySession(courseId)
-        .then((session) => {
-          if (mounted && session?.id) {
-            setCurrentSessionId(session.id);
           }
         })
         .catch(() => {});
@@ -329,10 +320,6 @@ export const Buddy: React.FC<BuddyProps> = ({
             </button>
           </div>
 
-          {/* Focus & Drowsiness Sensor Monitor */}
-          <div className="mt-2.5 w-full">
-            <CameraMonitor />
-          </div>
         </>
       )}
 

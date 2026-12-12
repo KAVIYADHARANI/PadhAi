@@ -386,11 +386,14 @@ export const api = {
 
   async updateStudySession(
     sessionId: number,
-    payload: StudySessionUpdateRequest
+    payload: StudySessionUpdateRequest,
+    opts: { keepalive?: boolean } = {}
   ): Promise<StudySessionResponse> {
     return request<StudySessionResponse>(`/api/sessions/${sessionId}`, {
       method: "PATCH",
       body: JSON.stringify(payload),
+      // keepalive lets the final update survive the page closing
+      keepalive: opts.keepalive,
     });
   },
 

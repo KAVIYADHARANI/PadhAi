@@ -177,6 +177,39 @@ describe("Quiz and Progress Views", () => {
       expect(screen.getByText("chunk #12")).toBeInTheDocument();
       expect(screen.getByText("Next Question")).toBeInTheDocument();
     });
+
+    it("reports question_started, answer_submitted and miss events to the companion (I4)", async () => {
+      vi.mocked(api.getCourseTopics).mockResolvedValueOnce(mockTopics);
+      vi.mocked(api.generateQuiz).mockResolvedValueOnce(mockQuiz);
+      vi.mocked(api.submitAttempt).mockResolvedValueOnce({
+        id: 1,
+        question_id: 1,
+        selected_answer: "Halts CPU clock",
+        correct: false,
+        answer: "When instructions depend on each other's data",
+        explanation: "x",
+        source_chunk_ids: [],
+        new_mastery_score: 0.3,
+        time_ms: 2200,
+        created_at: new Date().toISOString(),
+      });
+      const onQuizEvent = vi.fn();
+
+      render(<QuizView courseId={1} initialTopicId={101} onQuizEvent={onQuizEvent} />);
+      await waitFor(() => expect(screen.getByText("Start 5-Question Quiz")).toBeInTheDocument());
+      fireEvent.click(screen.getByText("Start 5-Question Quiz"));
+      await waitFor(() => expect(screen.getByText("Question 1 of 2")).toBeInTheDocument());
+      expect(onQuizEvent).toHaveBeenCalledWith(expect.objectContaining({ type: "question_started" }));
+
+      fireEvent.click(screen.getByText("When cache lines are warm"));
+      fireEvent.click(screen.getByText("Submit Answer"));
+      await waitFor(() =>
+        expect(onQuizEvent).toHaveBeenCalledWith(
+          expect.objectContaining({ type: "miss", miss_count: 1, topic_name: "Pipelining & Hazards" })
+        )
+      );
+      expect(onQuizEvent).toHaveBeenCalledWith(expect.objectContaining({ type: "answer_submitted" }));
+    });
   });
 
   describe("ProgressView Component", () => {
@@ -233,6 +266,24 @@ describe("Quiz and Progress Views", () => {
       await waitFor(() => {
         expect(screen.getByText("Topic Mastery Breakdown")).toBeInTheDocument();
       });
+    });
+
+    it("keeps the companion mounted across tabs so the study session is not restarted (I4)", async () => {
+      vi.mocked(api.getCourseTopics).mockResolvedValue(mockTopics);
+      render(<CoursePage course={mockCourse} onBack={vi.fn()} />);
+
+      const panel = screen.getByTestId("materials-panel");
+      expect(panel).not.toHaveAttribute("hidden");
+
+      fireEvent.click(screen.getByText("Practice Quiz"));
+      await waitFor(() => expect(screen.getByText("Select Topic for Practice Quiz")).toBeInTheDocument());
+      // Same element, only hidden: Buddy (and its session) stays mounted.
+      expect(screen.getByTestId("materials-panel")).toBe(panel);
+      expect(panel).toHaveAttribute("hidden");
+
+      fireEvent.click(screen.getByText("Knowledge Base"));
+      expect(screen.getByTestId("materials-panel")).toBe(panel);
+      expect(panel).not.toHaveAttribute("hidden");
     });
   });
 });

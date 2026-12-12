@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { MASCOT_NAME } from "../brand";
+import { QuizEvent } from "../buddy/types";
 import { Buddy } from "../components/buddy/Buddy";
 import { PlaceholderMascot } from "../components/buddy/PlaceholderMascot";
 import { CompanionChat } from "../components/buddy/CompanionChat";
@@ -32,6 +33,7 @@ interface CoursePageProps {
 export const CoursePage: React.FC<CoursePageProps> = ({ course, onBack }) => {
   const [activeTab, setActiveTab] = useState<CourseTab>("materials");
   const [targetQuizTopicId, setTargetQuizTopicId] = useState<number | null>(null);
+  const [lastQuizEvent, setLastQuizEvent] = useState<QuizEvent | null>(null);
   const [activeLesson, setActiveLesson] = useState<{
     item: RoadmapItem;
     taskId: string;
@@ -161,15 +163,20 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, onBack }) => {
       </div>
 
       {/* Tab Content */}
-      {activeTab === "materials" && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 min-w-0">
+      {/* Kept mounted on every tab so the companion's study session (timer, pomodoros,
+          persisted study_sessions row) survives tab switches; hidden when not on materials. */}
+      <div
+        className="grid grid-cols-1 lg:grid-cols-3 gap-8 min-w-0"
+        hidden={activeTab !== "materials"}
+        data-testid="materials-panel"
+      >
           <div className="lg:col-span-2 space-y-6 min-w-0">
             <div className="flex items-center gap-2">
               <BookMarked className="w-4 h-4 text-primary" />
               <h2 className="text-base font-bold text-heading">Course Knowledge Base</h2>
             </div>
 
-            <DocumentUpload courseId={course.id} />
+            {activeTab === "materials" && <DocumentUpload courseId={course.id} />}
           </div>
 
           <div className="space-y-6 min-w-0">
@@ -185,6 +192,7 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, onBack }) => {
                 onNavigateToQuiz={() => setActiveTab("quiz")}
                 onNavigateToChat={() => setActiveTab("chat")}
                 onNavigateToFlashcards={() => setActiveTab("flashcards")}
+                lastQuizEvent={lastQuizEvent}
               />
             </div>
 
@@ -196,8 +204,7 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, onBack }) => {
               </p>
             </div>
           </div>
-        </div>
-      )}
+      </div>
 
       {activeTab === "roadmap" &&
         (activeLesson ? (
@@ -224,6 +231,7 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, onBack }) => {
           courseId={course.id}
           initialTopicId={targetQuizTopicId}
           onViewProgress={() => setActiveTab("progress")}
+          onQuizEvent={setLastQuizEvent}
         />
       )}
 

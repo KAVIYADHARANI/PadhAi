@@ -57,6 +57,13 @@ describe("Study Companion Mascot and UI", () => {
     expect(handleQuizNav).toHaveBeenCalledTimes(1);
   });
 
+  it("does not render its own camera monitor; the Navbar owns the single instance (I4)", () => {
+    render(<Buddy courseId={1} />);
+    expect(
+      screen.queryByTitle("Focus & Drowsiness Sensor Settings & Privacy Status")
+    ).not.toBeInTheDocument();
+  });
+
   it("substitutes address_term properly in approved dialogue lines", () => {
     const lineWithBoss = getBuddyLine("long_unbroken_study", "friendly_checkin", "boss");
     expect(lineWithBoss).toContain("boss");
