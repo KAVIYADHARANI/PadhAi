@@ -484,7 +484,7 @@ The in-app privacy page is `frontend/src/pages/PrivacyPage.tsx`.
 
 **Learning features**
 
-8. Lesson self-check scores update the lesson's progress, not topic mastery.
+8. Lesson self-check scores update the lesson's progress, not topic mastery (the browser calculates them).
 
 **Buddy**
 

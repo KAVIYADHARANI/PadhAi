@@ -30,7 +30,7 @@ from app.api.schemas import (
 from app.buddy.tone import ToneContext
 from app.core.auth import get_current_user
 from app.core.quota import check_daily_llm_quota, check_rate_limit
-from app.db.models import Lesson, LessonProgress, Mastery, RoadmapItem, User
+from app.db.models import Lesson, LessonProgress, RoadmapItem, User
 from app.db.session import get_db
 
 logger = logging.getLogger(__name__)
@@ -256,32 +256,8 @@ def update_lesson_progress(
     if payload.quiz_score is not None:
         progress.quiz_score = payload.quiz_score
         progress.quiz_completed = True
-
-        # Update topic mastery if topic associated
-        if lesson.topic_id:
-            mastery_rec = (
-                db.query(Mastery)
-                .filter(
-                    Mastery.course_id == course_id,
-                    Mastery.topic_id == lesson.topic_id,
-                    Mastery.user_id == current_user.id,
-                )
-                .first()
-            )
-            normalized_score = max(0.0, min(1.0, payload.quiz_score / 100.0 if payload.quiz_score > 1.0 else payload.quiz_score))
-            if mastery_rec:
-                mastery_rec.attempts_count += 1
-                # Smooth moving average
-                mastery_rec.score = round(0.7 * mastery_rec.score + 0.3 * normalized_score, 4)
-            else:
-                mastery_rec = Mastery(
-                    user_id=current_user.id,
-                    course_id=course_id,
-                    topic_id=lesson.topic_id,
-                    score=normalized_score,
-                    attempts_count=1,
-                )
-                db.add(mastery_rec)
+        # Not mastery: that is computed only from graded quiz attempts (api/quizzes.py), and this
+        # score is calculated in the browser.
 
     # 4. Update time spent
     if payload.add_time_seconds and payload.add_time_seconds > 0:

@@ -22,7 +22,7 @@ from app.ai.research.youtube import (
     OfficialYouTubeAPIProvider,
 )
 from app.core.logging import SafeJsonFormatter, redact_secrets
-from app.db.models import Course, Lesson, RoadmapItem, Topic, User
+from app.db.models import Course, Lesson, Mastery, RoadmapItem, Topic, User
 
 
 def test_is_safe_url():
@@ -263,6 +263,8 @@ def test_lesson_generation_and_progress_flow(client: TestClient, db_session: Ses
     assert "sec_1" in updated_prog["sections_completed"]
     assert updated_prog["quiz_score"] == 100.0
     assert updated_prog["time_spent_seconds"] >= 180
+    # Mastery comes only from graded quiz attempts, never from this browser-computed score
+    assert db_session.query(Mastery).count() == 0
 
     # 5. Verify task completion synchronized in parent RoadmapItem
     db_session.expire_all()

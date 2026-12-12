@@ -1257,7 +1257,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
             <div className="space-y-1">
               <h3 className="text-sm font-bold text-heading">Complete Lesson Milestone</h3>
               <p className="text-xs text-muted">
-                Marking this lesson complete updates your course roadmap and topic mastery progress.
+                Marking this lesson complete updates your course roadmap. Topic mastery comes from quizzes.
               </p>
             </div>
 
