@@ -113,3 +113,49 @@ If a primary provider suffers a prolonged regional outage:
 ### 5.3 Hosted Model Credit Alert
 1. Check usage counters per provider in `LLMUsage` table or provider console.
 2. Rotate the primary provider in `LLM_CHAIN` to one with unused free-tier allowance.
+
+---
+
+## 6. Database Backup and Restore (local Docker, PowerShell)
+
+Tested on 2026-12-12 against the `padhai-postgres` container, restoring into a scratch database (the restored copy matched the source exactly: Alembic revision and row counts).
+
+### 6.1 Back up (safe, read-only)
+
+```powershell
+$backupDir = "$env:USERPROFILE\PadhAI-backups"; New-Item -ItemType Directory -Force $backupDir | Out-Null
+$file = Join-Path $backupDir ("padhai-{0}.dump" -f (Get-Date -Format "yyyyMMdd-HHmmss"))
+docker exec padhai-postgres pg_dump -U padhai -d padhai -Fc -f /tmp/padhai.dump
+docker cp padhai-postgres:/tmp/padhai.dump $file
+docker exec padhai-postgres rm /tmp/padhai.dump
+Get-Item $file
+```
+
+Keep backups **outside the repository**. They contain user data.
+
+### 6.2 Restore into a scratch database first (always do this to check a backup)
+
+```powershell
+$file   = "$env:USERPROFILE\PadhAI-backups\padhai-YYYYMMDD-HHMMSS.dump"   # pick the file
+$target = "padhai_restore_test"
+docker cp $file padhai-postgres:/tmp/restore.dump
+docker exec padhai-postgres dropdb -U padhai --if-exists $target
+docker exec padhai-postgres createdb -U padhai $target
+docker exec padhai-postgres pg_restore -U padhai -d $target --no-owner --exit-on-error /tmp/restore.dump
+docker exec padhai-postgres rm /tmp/restore.dump
+docker exec padhai-postgres psql -U padhai -d $target -At -c "SELECT version_num FROM alembic_version; SELECT count(*) FROM users;"
+docker exec padhai-postgres dropdb -U padhai $target    # clean up when done
+```
+
+### 6.3 Restore over the real database (destructive: replaces current data)
+
+Stop the backend first, take a fresh backup (6.1), then:
+
+```powershell
+$file = "$env:USERPROFILE\PadhAI-backups\padhai-YYYYMMDD-HHMMSS.dump"
+docker cp $file padhai-postgres:/tmp/restore.dump
+docker exec padhai-postgres pg_restore -U padhai -d padhai --clean --if-exists --no-owner --exit-on-error /tmp/restore.dump
+docker exec padhai-postgres rm /tmp/restore.dump
+```
+
+`--clean --if-exists` drops each object before recreating it. If the backup is from an older Alembic revision, run `alembic upgrade head` afterwards.

@@ -32,6 +32,7 @@ ALLOWED_EXACT_FILES = {
     "docs/development_setup.md",
     "docs/setup_for_friends.md",
     "docs/deployment.md",
+    "docs/runbook.md",
     "docs/research_overview.md",
     "docs/repository_audit.md",
     "docs/refactoring_report.md",
