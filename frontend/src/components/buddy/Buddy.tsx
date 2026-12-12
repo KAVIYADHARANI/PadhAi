@@ -5,7 +5,7 @@
 
 import React, { useEffect, useState } from "react";
 import { MASCOT_NAME } from "../../brand";
-import { getBuddyLine } from "../../buddy/lines";
+import { getBuddyLine, PersonaPackName } from "../../buddy/lines";
 import { ActiveReminder, reminderManager } from "../../buddy/reminderManager";
 import { restTimer, RestTimerState } from "../../buddy/restTimer";
 import { BreakChoice, QuizEvent } from "../../buddy/types";
@@ -67,6 +67,7 @@ export const Buddy: React.FC<BuddyProps> = ({
   // Settings & Interactive Companion State
   const [addressTerm, setAddressTerm] = useState("boss");
   const [personaMode, setPersonaMode] = useState<"full" | "balanced" | "serious" | "english_only">("balanced");
+  const linePack: PersonaPackName = personaMode === "english_only" ? "english" : "tanglish";
   const [showSettings, setShowSettings] = useState(false);
   const [showQuickMenu, setShowQuickMenu] = useState(false);
   const [dialogueLine, setDialogueLine] = useState<string>("");
@@ -123,20 +124,21 @@ export const Buddy: React.FC<BuddyProps> = ({
     if (lastQuizEvent) {
       sendQuizEvent(lastQuizEvent);
       if (lastQuizEvent.type === "miss") {
-        setDialogueLine(getBuddyLine("miss_topic", "serious", addressTerm));
+        setDialogueLine(getBuddyLine("struggling_topic", "patient", addressTerm, linePack));
         setIsTalking(true);
       } else if (lastQuizEvent.type === "streak") {
-        setDialogueLine(getBuddyLine("quiz_streak", "hype", addressTerm));
+        setDialogueLine(getBuddyLine("quiz_streak", "hype", addressTerm, linePack));
         setIsTalking(true);
       }
     }
-  }, [lastQuizEvent, addressTerm, sendQuizEvent]);
+  }, [lastQuizEvent, addressTerm, linePack, sendQuizEvent]);
 
   // Handle mascot tap interaction
   const handleMascotTap = () => {
     setIsCompanionChatOpen(true);
     const tone = snapshot.pomodoro_phase === "break" ? "friendly_checkin" : "balanced";
-    const line = getBuddyLine("welcome_ready", tone, addressTerm);
+    // No dedicated greeting line exists yet, so this uses the pack's reviewed fallback line.
+    const line = getBuddyLine("welcome_ready", tone, addressTerm, linePack);
     setDialogueLine(line);
     setIsTalking(true);
     if (!isMuted) {

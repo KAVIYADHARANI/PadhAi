@@ -5,7 +5,7 @@ Enforces strict user_id filtering at the SQL level.
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.api.schemas import (
@@ -100,27 +100,19 @@ def get_buddy_line(
     pack_name = state.persona_pack if state else "tanglish"
     address_term = state.address_term if state else "boss"
 
-    from app.persona.loader import load_persona_pack
+    from app.persona.loader import load_persona_pack, select_line
 
     pack = load_persona_pack(pack_name)
-    # Filter lines by trigger and tone if requested
-    matching = [line for line in pack.lines if line.trigger == trigger]
-    if tone:
-        matching_tone = [line for line in matching if line.tone == tone]
-        if matching_tone:
-            matching = matching_tone
-
-    chosen = matching[0] if matching else (pack.lines[0] if pack.lines else None)
-    line_text = (
-        chosen.text.replace("{{address_term}}", address_term)
-        if chosen
-        else f"Padikka vaa, {address_term}!"
-    )
+    # Unknown triggers get the pack's own "fallback" line, never an unrelated line.
+    chosen = select_line(pack, trigger, tone)
+    if chosen is None:
+        # Pack has no lines at all (missing/corrupt file).
+        raise HTTPException(status_code=503, detail="Buddy line bank unavailable")
 
     return {
-        "id": chosen.id if chosen else "fallback",
+        "id": chosen.id,
         "trigger": trigger,
-        "tone": chosen.tone if chosen else "friendly",
-        "line": line_text,
+        "tone": chosen.tone,
+        "line": chosen.text.replace("{{address_term}}", address_term),
     }
 
