@@ -1,0 +1,15 @@
+# Never put student files, secrets or the local environment into the image
+storage/
+test_storage/
+*.db
+.env*
+*firebase*.json
+*service-account*.json
+*.pem
+*.key
+.venv/
+tests/
+**/__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/

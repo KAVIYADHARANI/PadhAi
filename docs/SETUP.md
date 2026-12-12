@@ -184,7 +184,7 @@ cd frontend
 npm run dev
 ```
 
-Do not run a plain `docker compose up` for development. Its `backend` service is set up for the emulator only, does not run the frontend, and its image has no local embeddings and no `EMBED_PROVIDER`, so it refuses to start.
+Do not run a plain `docker compose up` for development. Its `backend` service is set up for the emulator only, does not run the frontend or the migrations, and its image has no local embeddings. It uses `EMBED_PROVIDER=huggingface`, so it refuses to start without `HF_TOKEN` in `.env`.
 
 Wait for `Application startup complete` in the backend window. The first start takes 20–60 seconds while PyTorch loads. Then:
 
