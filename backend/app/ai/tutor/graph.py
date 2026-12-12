@@ -67,13 +67,21 @@ INSUFFICIENT_REFUSAL = (
 )
 
 
+# An optional greeting, then the decline in English or Tanglish ("... notes la illa").
 _MODEL_DECLINE_RE = re.compile(
-    r"^\W*the uploaded (study )?materials do not (cover|contain)", re.IGNORECASE
+    r"^\W*"
+    r"(?:(?:hi|hey|hello|vanakkam|sorry|unfortunately|aiyo|hmm|seri|ok(?:ay)?|boss|"
+    r"(?:good|great|nice|super|semma) question)\b[^.,:!?\n]{0,60}\W*){0,3}"
+    r"(?:(?:the |your |these )?(?:uploaded )?(?:study )?(?:materials?|notes|documents?) "
+    r"(?:do(?:es)? not|don['’]t|doesn['’]t) (?:cover|contain|include|mention)\b"
+    r"|[^.!?\n]{0,60}\b(?:materials?|notes|documents?|pdf)[ -]?la\b[^.!?\n]{0,60}"
+    r"\b(?:illa(?:i|ye)?|cover (?:aagala|pannala))(?: (?:pa|da|boss))?\s*(?:[.,!?\n]|$))",
+    re.IGNORECASE,
 )
 
 
 def is_model_decline(answer: str) -> bool:
-    """True when the answer opens with the decline sentence the tutor prompt mandates.
+    """True when the answer opens by saying the notes do not cover the question.
 
     Only the opening is checked, so an answer that covers part of a question and
     mentions a gap later is not treated as a decline.

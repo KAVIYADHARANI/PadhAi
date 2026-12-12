@@ -143,10 +143,32 @@ def test_is_model_decline_only_matches_opening_sentence():
 
     assert is_model_decline("The uploaded materials do not cover this topic.")
     assert is_model_decline("**The uploaded study materials do not contain** that.")
+    assert is_model_decline("Hey boss! The uploaded materials don't cover this topic.")
+    assert is_model_decline("Good question, boss. Sorry, your notes don’t mention it.")
+    assert is_model_decline("Seri boss, indha topic uploaded materials la illa pa.")
+    assert not is_model_decline("Good question! A mutex is a lock. The notes do not cover futexes.")
+    assert not is_model_decline("Unga notes la idhu irukku: a mutex is a lock.")
     assert not is_model_decline(
         "Photosynthesis makes glucose [doc p.1]. The uploaded materials do not cover C4 plants."
     )
     assert not is_model_decline("")
+
+
+@pytest.mark.parametrize(
+    ("body", "kept"),
+    [
+        ("A compiler reads it.\n\nSource code is plain text.", True),
+        ("A MOSFET has:\n\n**Source:** the terminal where carriers enter.", True),
+        ("Answer.\n\n**Sources:**\n- [doc p.3]", False),
+        ("Answer.\n\n### Sources\n- [doc p.3]", False),
+        ("Answer.\nSource: [doc p.3]", False),
+        ("Answer.\n**Source:** page 3", False),
+    ],
+)
+def test_only_a_real_sources_section_is_cut(body, kept):
+    from app.ai.guardrails.output_guard import SOURCES_SECTION_PATTERN
+
+    assert SOURCES_SECTION_PATTERN.sub("", body) == (body if kept else "Answer.")
 
 
 @pytest.mark.asyncio

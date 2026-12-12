@@ -27,8 +27,14 @@ MD_IMAGE_PATTERN = re.compile(r"!\[.*?\]\(.*?\)")
 MD_LINK_PATTERN = re.compile(r"\[(.*?)\]\((https?://[^\s)]+)\)")
 RAW_URL_PATTERN = re.compile(r"https?://[^\s<>\"'()]+")
 HTML_TAG_PATTERN = re.compile(r"<[^>]+>")
+# "Sources:", a bare "Sources" heading line, or "Source:" followed by a page or document.
+# Not prose such as "Source code is ..." or a definition such as "Source: the terminal ...".
 SOURCES_SECTION_PATTERN = re.compile(
-    r"(?:\n|\r\n)\s*\*{0,2}Sources?:?\*{0,2}[\s\S]*$", re.IGNORECASE
+    r"\n\s*(?:#{1,6}\s*)?\*{0,2}"
+    r"(?:Sources\*{0,2}(?::|\s*?(?:\n|$))"
+    r"|Source\*{0,2}:\*{0,2}\s*(?:[-*•]\s*)?[\[`(]*(?:doc(?:ument)?|pages?|pp?)\b[\s.]*(?:pp?\W*)?\d)"
+    r"[\s\S]*$",
+    re.IGNORECASE,
 )
 
 SAFE_VERIFY_FALLBACK = "I could not verify this answer against the source documents."

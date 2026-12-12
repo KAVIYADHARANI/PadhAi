@@ -145,7 +145,6 @@ async def test_integrity_directive_reaches_the_fallback_prompt(db_session, cours
         check.return_value.is_triggered = True
         check.return_value.audit_records = []
         check.return_value.system_directive = ACADEMIC_INTEGRITY_SCAFFOLDING_PROMPT
-        # The directive is not a declared TutorState field, so call the node directly.
         state = {"message": IN_SCOPE, "user_id": course.user_id, "course_id": course.id}
         state.update(graph.guard_in_node(state))
     scripted = ScriptedGateway("Think about counters.")
@@ -178,7 +177,8 @@ def test_format_adds_one_label_and_removes_citations(raw):
 
 
 def test_format_keeps_ordinary_brackets():
-    assert format_fallback_answer("Use a[i] and [0, 1].") == f"{FALLBACK_LABEL} Use a[i] and [0, 1]."
+    text = "Use a[i], [0, 1] and [source, target]."
+    assert format_fallback_answer(text) == f"{FALLBACK_LABEL} {text}"
 
 
 def test_chat_api_stores_and_returns_fallback_status(client, auth_headers_user1, db_session):
