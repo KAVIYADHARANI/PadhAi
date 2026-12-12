@@ -65,7 +65,7 @@ PostgreSQL 16 + pgvector (halfvec(1024) + tsvector GIN + HNSW) · Local/S3 File 
 
 ---
 
-## 4. Database Schema (21 Tables, Alembic `001`–`008`)
+## 4. Database Schema (20 Application Tables + `alembic_version`, Alembic `001`–`008`)
 
 Defined in [`backend/app/db/models.py`](../backend/app/db/models.py) and migrated via `backend/alembic/versions/`:
 

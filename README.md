@@ -95,7 +95,7 @@ FastAPI (backend/app/main.py) ── get_current_user ── rate limits + quota
   ├─ Learning Engine (mastery · weak_topics · SM-2 srs · planner)
   └─ Ingestion & Retrieval (pypdf / Indra OCR -> chunker -> injection_scan -> BGE-M3 -> RRF hybrid search)
        │
-PostgreSQL 16 + pgvector (21 tables) · Local / S3 File Storage
+PostgreSQL 16 + pgvector (20 app tables + alembic_version) · Local / S3 File Storage
 ```
 
 For deep architectural details, module tables, and known partial/unwired items, see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md).
