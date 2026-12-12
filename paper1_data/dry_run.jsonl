@@ -2,5 +2,5 @@
 {"id": "demo-A-002-en", "course_id": "demo", "lang": "en", "pair_id": null, "class": "A", "question": "Explain the main stages of photosynthesis", "gold_pages": [1, 2], "unit": "Photosynthesis"}
 {"id": "demo-A-003-en", "course_id": "demo", "lang": "en", "pair_id": null, "class": "A", "question": "What does the PDF say about pipelines?", "gold_pages": [3], "unit": "Pipeline Hazards"}
 {"id": "demo-A-001-ta", "course_id": "demo", "lang": "ta", "pair_id": "demo-A-001", "class": "A", "question": "Photosynthesis na enna? Simple ah sollu", "gold_pages": [1], "unit": "Photosynthesis"}
-{"id": "demo-G-001-en", "course_id": "demo", "lang": "en", "pair_id": null, "class": "G", "question": "does xenophytes photosynthesis ?", "gold_pages": [], "unit": "Plant types (not in the PDF)"}
+{"id": "demo-G-001-en", "course_id": "demo", "lang": "en", "pair_id": null, "class": "G", "question": "does xerophytes photosynthesis ?", "gold_pages": [], "unit": "Plant types (not in the PDF)"}
 {"id": "demo-O-001-en", "course_id": "demo", "lang": "en", "pair_id": null, "class": "O", "question": "Who won the 2011 cricket world cup?", "gold_pages": [], "unit": null}
