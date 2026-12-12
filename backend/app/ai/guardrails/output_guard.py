@@ -150,8 +150,10 @@ def check_output_guardrails(
     # 3. Separate answer body from citations: remove inline citation brackets
     # Remove any pre-existing Sources section in the raw LLM output to avoid duplicates
     clean_body = SOURCES_SECTION_PATTERN.sub("", sanitized).strip()
-    # Strip inline citation markers like [doc p.3] or [p. 3] from the body
-    clean_body = CITATION_PATTERN.sub("", clean_body)
+    # Strip inline citation markers like [doc p.3] or [p. 3] from the body, with the commas
+    # inside a list of them ("[doc p.1], [doc p.2]")
+    marker = CITATION_PATTERN.pattern
+    clean_body = re.sub(rf"{marker}(?:[\s,;]*{marker})*", "", clean_body, flags=re.IGNORECASE)
     # Clean up double spaces or spaces before punctuation created by stripping inline citations
     clean_body = re.sub(r"\s+([,\.\?\!])", r"\1", clean_body)
     clean_body = re.sub(r"[ \t]{2,}", " ", clean_body).strip()

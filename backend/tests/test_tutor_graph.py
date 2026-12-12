@@ -439,3 +439,9 @@ def test_sources_include_short_sanitized_excerpt():
     assert len(excerpt) <= EXCERPT_MAX_CHARS + 1
     assert "<b>" not in excerpt and "https://" not in excerpt
     assert SourceReference(**res.sources[0]).excerpt == excerpt
+
+
+def test_citation_list_leaves_no_commas_behind():
+    chunk = SearchResult(chunk_id=1, document_id=1, course_id=1, user_id=1, page=1, text="Pigments")
+    res = check_output_guardrails("Leaves look green [doc p.1], [doc p.1], [p. 1]. Yes, all.", [chunk])
+    assert res.clean_answer == "Leaves look green. Yes, all."
