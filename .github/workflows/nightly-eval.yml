@@ -1,7 +1,7 @@
 name: Nightly Live Evals
 
 # Run live evaluations on a nightly schedule against free-tier model APIs under hard call budget.
-# NEVER run live evals on pull requests (per README Section 15 and BUILD_PLAYBOOK.md Phase 8 Task 8B).
+# NEVER run live evals on pull requests (see docs/EVALUATION.md).
 on:
   schedule:
     - cron: '0 2 * * *' # 2:00 AM UTC nightly

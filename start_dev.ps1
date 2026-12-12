@@ -44,7 +44,7 @@ if (-not (Test-Path $backendVenvPy)) {
 # 1b. Root .env file (read by both backend and frontend)
 $envFile = Join-Path $rootDir ".env"
 if (-not (Test-Path $envFile)) {
-    Write-Error "Missing $envFile. Copy .env.example to .env and fill it in (see docs/SETUP_FOR_FRIENDS.md)."
+    Write-Error "Missing $envFile. Copy .env.example to .env and fill it in (see docs/SETUP.md)."
     exit 1
 }
 
