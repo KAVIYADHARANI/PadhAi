@@ -192,3 +192,16 @@ def test_dry_runs_are_not_reported():
     run = analysis.Run(Path("run"), {"purpose": "dry_run"}, [])
     with pytest.raises(analysis.AnalysisError, match="Dry runs are not results"):
         analysis.check_runs([run], allow_dry_run=False)
+
+
+def test_gate_only_counts_questions_the_gate_let_through(monkeypatch):
+    monkeypatch.setattr(analysis, "BASE", dict(analysis.BASE))
+    rows = [{"action": None, "action_reason": "not_generated"},
+            {"action": "abstain", "action_reason": "gate"}]
+    run = analysis.Run(Path("run"), {"settings": {"generation": "none"}}, rows)
+    analysis.gate_decisions_only([run])
+    assert [r["action"] for r in rows] == ["answer", "abstain"]
+
+    answered = analysis.Run(Path("run"), {"settings": {"generation": "with_retrieval"}}, rows)
+    with pytest.raises(analysis.AnalysisError, match="has answers"):
+        analysis.gate_decisions_only([answered])

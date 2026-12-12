@@ -1016,6 +1016,17 @@ def figure_risk(runs: list[Run], out: Path, dry_run: bool) -> tuple[list[str], T
     return ["figB_risk_coverage"], data
 
 
+def gate_decisions_only(runs: list[Run]) -> None:
+    """Read runs without answers: a question the gate lets through counts as answered."""
+    BASE["generation"] = "none"
+    for run in runs:
+        if run.settings["generation"] != "none":
+            raise AnalysisError(f"{run.path.name} has answers: --gate-only is for runs without.")
+        for row in run.rows:
+            if row["action_reason"] == "not_generated":
+                row["action"] = "answer"
+
+
 def report(args: argparse.Namespace) -> None:
     import matplotlib
 
@@ -1024,6 +1035,8 @@ def report(args: argparse.Namespace) -> None:
     if len({r.meta["run_id"] for r in runs}) != len(runs):
         raise AnalysisError("The same run was given twice.")
     dry_run = check_runs(runs, args.allow_dry_run)
+    if args.gate_only:
+        gate_decisions_only(runs)
     args.out.mkdir(parents=True, exist_ok=True)
     ratings = load_ratings(args.ratings, runs)
     tables = [
@@ -1042,6 +1055,8 @@ def report(args: argparse.Namespace) -> None:
         "# Paper 1 tables",
         "",
         *([f"**{DRY_RUN_MARK}**", ""] if dry_run else []),
+        *(["**Gate decisions only: \"answer\" means the gate let the question through. No answer was "
+           "written, and the model could still have declined.**", ""] if args.gate_only else []),
         f"Values are point estimates with 95% bootstrap confidence intervals ({RESAMPLES:,} "
         "resamples of questions).",
         "",
@@ -1073,6 +1088,8 @@ def main(argv: list[str] | None = None) -> int:
     rep.add_argument("--second-labels", type=Path)
     rep.add_argument("--out", type=Path, required=True)
     rep.add_argument("--allow-dry-run", action="store_true")
+    rep.add_argument("--gate-only", action="store_true",
+                     help="decision tables from runs with --generation none")
     args = parser.parse_args(argv)
     try:
         if args.command == "calibrate":
