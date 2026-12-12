@@ -23,11 +23,11 @@ backend_path = sys_path_root / "backend"
 if str(backend_path) not in sys.path:
     sys.path.insert(0, str(backend_path))
 
-from app.ai.embedding.embedder import FakeEmbedder
-from app.core.config import settings
-from app.db.models import Chunk, Course, Document, User
-from app.retrieval.search import hybrid_search
-from app.retrieval.sufficiency import check_sufficiency
+from app.ai.embedding.embedder import FakeEmbedder  # noqa: E402
+from app.core.config import settings  # noqa: E402
+from app.db.models import Chunk, Course, Document, User  # noqa: E402
+from app.retrieval.search import hybrid_search  # noqa: E402
+from app.retrieval.sufficiency import check_sufficiency  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger("eval_retrieval")
@@ -146,9 +146,10 @@ async def ensure_eval_course(db, course_name: str, embedder) -> tuple[int, int]:
 
 def get_eval_session_factory(db_url: str | None = None):
     """Obtain session factory with automatic fallback to SQLite if Postgres is unavailable."""
-    from app.db.session import Base
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
+
+    from app.db.session import Base
 
     target_url = db_url or "sqlite:///eval/eval_benchmark.db"
     engine = create_engine(target_url, echo=False)

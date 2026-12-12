@@ -29,11 +29,11 @@ backend_path = sys_path_root / "backend"
 if str(backend_path) not in sys.path:
     sys.path.insert(0, str(backend_path))
 
-from app.ai.harness.cache import InMemoryCache
-from app.ai.harness.gateway import LLMGateway
-from app.ai.harness.models import LLMRequest, LLMResponse
-from app.ai.router.router import route_message
-from app.ai.router.schemas import RouteDecision
+from app.ai.harness.cache import InMemoryCache  # noqa: E402
+from app.ai.harness.gateway import LLMGateway  # noqa: E402
+from app.ai.harness.models import LLMRequest, LLMResponse  # noqa: E402
+from app.ai.router.router import route_message  # noqa: E402
+from app.ai.router.schemas import RouteDecision  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger("eval_router")
@@ -103,13 +103,11 @@ async def run_router_eval(
     rule_hit_count = 0
     llm_call_count = 0
     confirm_chip_count = 0
-    total_latency_ms = 0.0
 
     for item in dataset:
         case_id = item["id"]
         message = item["message"]
         expected_agent = item["expected_agent"]
-        expected_secondary = item.get("expected_secondary")
 
         decision: RouteDecision = await route_message(
             message=message,

@@ -38,10 +38,10 @@ THRESHOLD_TUTOR_GROUNDEDNESS = 0.85
 
 async def run_router_eval(dataset_path: Path, max_calls: int = 50) -> dict[str, Any]:
     """Runs router evaluation on router_set.json."""
-    from app.ai.router.router import route_message
-    from app.ai.harness.cache import InMemoryCache
-    from app.ai.harness.gateway import LLMGateway
     from scripts.eval_router import build_fake_gateway_for_eval
+
+    from app.ai.harness.cache import InMemoryCache
+    from app.ai.router.router import route_message
 
     if not dataset_path.exists():
         logger.warning(f"Router dataset not found at {dataset_path}, using fallback.")
@@ -91,9 +91,10 @@ async def run_router_eval(dataset_path: Path, max_calls: int = 50) -> dict[str, 
 
 async def run_retrieval_eval(dataset_path: Path) -> dict[str, Any]:
     """Runs retrieval evaluation using eval_retrieval helpers."""
+    from scripts.eval_retrieval import ensure_eval_course, get_eval_session_factory
+
     from app.ai.embedding.embedder import FakeEmbedder
     from app.retrieval.search import hybrid_search
-    from scripts.eval_retrieval import ensure_eval_course, get_eval_session_factory
 
     if not dataset_path.exists():
         logger.warning(f"Retrieval dataset not found at {dataset_path}.")
@@ -212,7 +213,7 @@ async def main() -> int:
 
     # Consolidated Report
     report = {
-        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
         "call_budget": args.budget,
         "router": router_results,
         "retrieval": retrieval_results,
