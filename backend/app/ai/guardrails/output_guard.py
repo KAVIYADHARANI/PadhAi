@@ -18,11 +18,19 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from app.ai.guardrails.input_guard import GuardrailAuditRecord
+from app.core.config import settings
 
 if TYPE_CHECKING:
     from app.retrieval.search import SearchResult
 
-CITATION_PATTERN = re.compile(r"\[(?:doc\s+)?p\.?\s*(\d+)\]", re.IGNORECASE)
+# One page tag: [doc p.3], and the ranges and lists models write: [doc p.1-2], [doc p.1, doc p.2].
+_PAGE = r"(?:doc\s+)?(?:(?:pages?|pp?)\b\.?\s*|pp?)"
+CITATION_PATTERN = re.compile(
+    rf"\[\s*{_PAGE}\d+(?:\s*(?:[-–—,;&]|and\b|to\b)\s*(?:{_PAGE})?\d+)*\s*\]", re.IGNORECASE
+)
+_PAGE_RANGE_PATTERN = re.compile(
+    rf"(\d+)(?:\s*(?:[-–—]|to\b)\s*(?:{_PAGE})?(\d+))?", re.IGNORECASE
+)
 MD_IMAGE_PATTERN = re.compile(r"!\[.*?\]\(.*?\)")
 MD_LINK_PATTERN = re.compile(r"\[(.*?)\]\((https?://[^\s)]+)\)")
 RAW_URL_PATTERN = re.compile(r"https?://[^\s<>\"'()]+")
@@ -39,6 +47,17 @@ SOURCES_SECTION_PATTERN = re.compile(
 
 SAFE_VERIFY_FALLBACK = "I could not verify this answer against the source documents."
 EXCERPT_MAX_CHARS = 280
+
+
+def cited_pages(text: str) -> set[int]:
+    """Every page number named in the text's page tags; a range counts each page in it."""
+    pages: set[int] = set()
+    for tag in CITATION_PATTERN.findall(text):
+        for first, last in _PAGE_RANGE_PATTERN.findall(tag):
+            low, high = int(first), int(last or first)
+            # Capped, so a tag such as [p.1-999999999] cannot fill the memory.
+            pages.update({low, high}, range(low, min(high, low + settings.MAX_PAGES_PER_DOC)))
+    return pages
 
 
 def sanitize_markup(text: str) -> str:
@@ -111,8 +130,7 @@ def check_output_guardrails(
         )
 
     # 2. Extract and validate citations
-    citation_matches = CITATION_PATTERN.findall(sanitized)
-    unique_pages = {int(p) for p in citation_matches}
+    unique_pages = cited_pages(sanitized)
     retrieved_pages = {chunk.page for chunk in retrieved_chunks if chunk.page is not None}
 
     valid_pages = unique_pages.intersection(retrieved_pages)

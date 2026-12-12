@@ -208,7 +208,7 @@ File: `backend/app/ai/guardrails/output_guard.py` (plus `guard_out_node` in `bac
 The tutor prompt asks the model to cite pages as `[doc p.N]`. Each chunk is sent inside `<document_chunk … page="N" untrusted="…">` tags. The output check then works like this:
 
 1. **Clean.** Remove Markdown images, web links (the link text is kept), bare URLs and HTML tags.
-2. **Find citations.** Match `[doc p.N]` or `[p.N]`.
+2. **Find citations.** Match `[doc p.N]` or `[p.N]`, and ranges and lists such as `[doc p.1-2]` and `[doc p.1, doc p.2]`.
 3. **Compare pages.** Compare cited page numbers with the page numbers of the retrieved chunks.
    - If the answer cites pages and **none** of them were retrieved, replace the whole answer with "I could not verify this answer against the source documents."
    - If **some** cited pages were not retrieved, drop those and keep the rest.

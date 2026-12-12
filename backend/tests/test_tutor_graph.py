@@ -448,3 +448,24 @@ def test_citation_list_leaves_no_commas_behind():
     chunk = SearchResult(chunk_id=1, document_id=1, course_id=1, user_id=1, page=1, text="Pigments")
     res = check_output_guardrails("Leaves look green [doc p.1], [doc p.1], [p. 1]. Yes, all.", [chunk])
     assert res.clean_answer == "Leaves look green. Yes, all."
+
+
+def test_page_ranges_and_lists_are_read_checked_and_removed():
+    from app.ai.guardrails.output_guard import check_output_guardrails, cited_pages
+    from app.retrieval.search import SearchResult
+
+    assert cited_pages("a [doc p.1-3], b [doc p.5, doc p.7], c [p. 9 and 10], d [p12]") == {
+        1, 2, 3, 5, 7, 9, 10, 12
+    }
+    assert cited_pages("code: a[1], [1, 2], [p, q], [page]") == set()
+    assert len(cited_pages("[p.1-999999999]")) < 1000
+
+    chunks = [
+        SearchResult(chunk_id=p, document_id=1, course_id=1, user_id=1, page=p, text="x")
+        for p in (1, 2, 3)
+    ]
+    res = check_output_guardrails("Two stages [doc p.1-2]. Leaves [doc p.1, doc p.2].", chunks)
+    assert res.clean_answer == "Two stages. Leaves."
+    assert res.citations == ["[doc p.1]", "[doc p.2]"]
+    # Pages that were never retrieved are now caught in these forms too.
+    assert not check_output_guardrails("Wrong [doc p.8-9].", chunks).is_grounded

@@ -68,7 +68,7 @@ from app.ai.embedding.embedder import (  # noqa: E402
 )
 from app.ai.embedding.reembed import _cosine, looks_fake  # noqa: E402
 from app.ai.guardrails.input_guard import check_input_guardrails  # noqa: E402
-from app.ai.guardrails.output_guard import CITATION_PATTERN  # noqa: E402
+from app.ai.guardrails.output_guard import cited_pages  # noqa: E402
 from app.ai.harness.cache import InMemoryCache  # noqa: E402
 from app.ai.harness.exceptions import ProviderUnavailableError  # noqa: E402
 from app.ai.harness.gateway import LLMGateway  # noqa: E402
@@ -533,11 +533,6 @@ class RecordingGateway:
         return response
 
 
-def cited_pages(raw: str) -> list[int]:
-    """Pages the model itself cited. guard_out fills in all retrieved pages when it cites none."""
-    return sorted({int(p) for p in CITATION_PATTERN.findall(raw)})
-
-
 def finish_grounded(raw: str, results: list[SearchResult]) -> dict[str, Any]:
     """guard_out's checks, mapped to the paper's three actions."""
     final = finalize_answer(raw, results)
@@ -695,7 +690,8 @@ async def run_question(
         "sources": [],
         **outcome,
         "raw_answer": raw,
-        "model_cited_pages": cited_pages(raw or ""),
+        # What the model itself cited: guard_out fills in all retrieved pages when it cites none.
+        "model_cited_pages": sorted(cited_pages(raw or "")),
         "answer_has_citation_marker": bool(
             ANY_CITATION_PATTERN.search(outcome.get("answer_text") or "")
         ),
