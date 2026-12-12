@@ -534,6 +534,21 @@ export interface WeeklyRecapResponse {
   focus_highlight: string;
   next_week_goal: string;
   is_fallback: boolean;
+  /** False when nothing was recorded in the 7-day window. */
+  has_activity?: boolean;
+  stats?: WeeklyRecapStats | null;
+}
+
+export interface WeeklyRecapStats {
+  days: number;
+  session_count: number;
+  total_minutes: number;
+  avg_focus: number | null;
+  drowsy_minutes: number;
+  quizzes_taken: number;
+  accuracy_pct: number | null;
+  flashcards_reviewed: number;
+  mastered_topics: number;
 }
 
 export interface StudySessionResponse {

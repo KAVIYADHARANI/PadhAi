@@ -13,7 +13,7 @@ from app.ai.harness.models import ChatMessage, LLMRequest, LLMResponse, ModelRol
 from app.ai.harness.usage import bind_usage_scope
 from app.core.config import settings
 from app.core.quota import check_daily_llm_quota
-from app.db.models import Course, LLMUsage, User
+from app.db.models import Course, LLMUsage, StudySession, User
 
 
 def _resp(provider: str, model: str, content: str = "ok") -> LLMResponse:
@@ -115,6 +115,9 @@ def test_api_request_records_usage_via_router_scope(client: TestClient, db_sessi
     user = _make_user(db_session)
     course = Course(user_id=user.id, name="Usage Course", goal_days=5)
     db_session.add(course)
+    db_session.commit()
+    # Recorded activity, so the recap actually calls the LLM (it skips the call for an empty week).
+    db_session.add(StudySession(user_id=user.id, course_id=course.id, pomodoros=1))
     db_session.commit()
 
     recap_json = json.dumps(

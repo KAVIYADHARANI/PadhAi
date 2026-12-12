@@ -202,3 +202,50 @@ def test_open_session_without_data_does_not_invent_minutes_or_focus(db_session):
     recap2 = deterministic_recap_fallback({**aggs, "total_minutes": 50.0, "session_count": 1})
     assert "not recorded" in recap2.focus_highlight
     assert "%" not in recap2.focus_highlight
+
+
+@pytest.mark.asyncio
+async def test_recap_without_activity_reports_empty_state_and_skips_llm(db_session):
+    """Regression (I3): no recorded activity -> has_activity False, zero stats, no LLM call."""
+    user = User(email="recap_none@example.com", firebase_uid="uid_recap_none")
+    db_session.add(user)
+    db_session.commit()
+    course = Course(user_id=user.id, name="Recap None")
+    db_session.add(course)
+    db_session.commit()
+
+    fake = FakeLLM()
+    gateway = LLMGateway(caller=fake.complete, base_backoff_s=0.0)
+    recap = await generate_weekly_recap(course.id, user.id, db_session, gateway=gateway)
+
+    assert recap.has_activity is False
+    assert recap.stats is not None
+    assert recap.stats.session_count == 0
+    assert recap.stats.avg_focus is None
+    assert recap.stats.accuracy_pct is None  # no attempts: unknown, not 0%
+    assert fake.call_count == 0
+
+
+@pytest.mark.asyncio
+async def test_recap_returns_measured_stats_with_llm_text(db_session):
+    """Regression (I3): the response carries the real aggregates the text was written from."""
+    user = User(email="recap_stats@example.com", firebase_uid="uid_recap_stats")
+    db_session.add(user)
+    db_session.commit()
+    course = Course(user_id=user.id, name="Recap Stats")
+    db_session.add(course)
+    db_session.commit()
+    db_session.add(StudySession(course_id=course.id, user_id=user.id, pomodoros=2, focus_avg=0.7))
+    db_session.commit()
+
+    fake = FakeLLM()
+    fake.add_response(
+        '{"headline": "h", "summary": "s", "focus_highlight": "f", "next_week_goal": "g"}'
+    )
+    gateway = LLMGateway(caller=fake.complete, base_backoff_s=0.0)
+    recap = await generate_weekly_recap(course.id, user.id, db_session, gateway=gateway)
+
+    assert recap.has_activity is True
+    assert recap.stats.session_count == 1
+    assert recap.stats.total_minutes == 50.0
+    assert recap.stats.avg_focus == 0.7

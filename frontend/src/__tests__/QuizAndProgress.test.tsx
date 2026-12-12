@@ -21,6 +21,10 @@ vi.mock("../services/api", async (importOriginal) => {
       startStudySession: vi.fn(() => Promise.resolve({ id: 1, course_id: 1, pomodoros: 0 })),
       updateStudySession: vi.fn(() => Promise.resolve({ id: 1 })),
       recordBreakEvent: vi.fn(() => Promise.resolve({ id: 1 })),
+      getWeeklyRecap: vi.fn(() => Promise.resolve({
+        headline: "h", summary: "s", focus_highlight: "f", next_week_goal: "g",
+        is_fallback: true, has_activity: false, stats: null,
+      })),
     },
   };
 });
