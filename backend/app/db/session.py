@@ -19,6 +19,7 @@ _pool_args = (
 engine = create_engine(
     settings.DATABASE_URL,
     pool_pre_ping=True,
+    hide_parameters=True,  # database errors must not carry document or message text into logs
     echo=False,
     **_pool_args,
 )

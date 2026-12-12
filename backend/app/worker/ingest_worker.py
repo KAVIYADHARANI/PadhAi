@@ -16,6 +16,7 @@ import sys
 import time
 from pathlib import Path
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.ai.embedding.embedder import Embedder, get_embedder
@@ -217,7 +218,12 @@ async def process_document(
     except Exception as err:
         logger.error("Document %d processing failed: %s", document_id, err, exc_info=True)
         document.status = "failed"
-        document.error = str(err)
+        # The SQL of a database error means nothing to the student.
+        document.error = (
+            "The file could not be saved because of a database error. Please try again."
+            if isinstance(err, SQLAlchemyError)
+            else str(err)
+        )
         try:
             db.commit()
             db.refresh(document)

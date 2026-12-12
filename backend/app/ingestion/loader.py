@@ -154,7 +154,7 @@ def load_document_pages(
     for page_idx, page in enumerate(reader.pages, start=1):
         native_text = ""
         try:
-            native_text = (page.extract_text() or "").strip()
+            native_text = (page.extract_text() or "").replace("\x00", "").strip()  # Postgres rejects NUL
         except Exception:
             native_text = ""
 
@@ -165,6 +165,7 @@ def load_document_pages(
         if ocr_mode == "ocr" or (ocr_mode == "auto" and not has_text_layer):
             try:
                 ocr_text, ocr_lines = engine.convert_page(str(path_obj), page_idx)
+                ocr_text = ocr_text.replace("\x00", "")
             except OCRUnavailableError:
                 if ocr_mode == "ocr":
                     raise

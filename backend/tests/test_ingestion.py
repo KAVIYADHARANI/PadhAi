@@ -170,6 +170,22 @@ async def test_blank_page_without_ocr_does_not_fail_the_document(
         load_document_pages(blank, ocr_mode="ocr")
 
 
+def test_nul_characters_are_removed(tmp_path: Path, monkeypatch):
+    """Postgres rejects NUL, and the error used to put the page text into the logs."""
+    pdf = tmp_path / "nul.pdf"
+    pdf.write_bytes(create_minimal_text_pdf("x"))
+    monkeypatch.setattr(
+        "pypdf.PageObject.extract_text", lambda self: "Paging maps pages\x00 to physical frames."
+    )
+    assert load_document_pages(pdf)[0].text == "Paging maps pages to physical frames."
+
+
+def test_database_errors_hide_the_document_text():
+    from app.db.session import engine
+
+    assert engine.hide_parameters is True
+
+
 # ---------------------------------------------------------------------------
 # 2. Prompt Injection Scanner Tests
 # ---------------------------------------------------------------------------

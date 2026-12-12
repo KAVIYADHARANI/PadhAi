@@ -265,11 +265,9 @@ async def generate_quiz(
                 db.refresh(q_model)
             return saved_questions[:count]
 
-        # Validation failed on domain rules
+        # Validation failed on domain rules. The errors quote questions and answers: never log them.
         logger.warning(
-            "Quiz domain validation failed on attempt %d: %s",
-            attempt,
-            errors,
+            "Quiz domain validation failed on attempt %d: %d errors", attempt, len(errors)
         )
         if attempt < max_retries:
             messages.append(ChatMessage(role="assistant", content=result.model_dump_json()))
@@ -285,7 +283,7 @@ async def generate_quiz(
             )
         else:
             raise StructuredOutputError(
-                f"Quiz validation failed after {max_retries} retries: {'; '.join(errors)}"
+                f"Quiz validation failed after {max_retries} retries ({len(errors)} errors)"
             )
 
     return saved_questions[:count]
