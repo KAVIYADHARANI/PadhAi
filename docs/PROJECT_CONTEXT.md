@@ -167,7 +167,7 @@ Every search is limited in SQL to the current user **and** course.
 
 On SQLite (used only in tests), the same steps run in Python with a simple word-count score.
 
-**Finding: keyword search returns nothing on Postgres.** It reads the `chunks.tsv` column, but no migration, trigger or ingestion step fills that column. Checked on 2026-12-12: the column was empty for every stored chunk, and a word that is in the notes gave 0 keyword hits. So hybrid search is dense search only in the running app. The SQLite tests do not use the column, so they do not show this. Not fixed yet.
+Postgres builds the keyword index itself: `chunks.tsv` is a generated column (migration `012`), in the `english` config, over the heading and text. Before that migration the column was always empty, so search was dense only. `plainto_tsquery` needs **every** word of the question to be in the chunk, so long questions still often get no keyword hit. The SQLite tests do not use the column.
 
 ### 4.5 Sufficiency check
 
@@ -470,7 +470,7 @@ The in-app privacy page is `frontend/src/pages/PrivacyPage.tsx`.
 
 **Retrieval and answers**
 
-1. The sufficiency check never blocks in practice ([4.5](#45-sufficiency-check)), and keyword search finds nothing on Postgres ([4.4](#44-hybrid-search)).
+1. The sufficiency check never blocks in practice ([4.5](#45-sufficiency-check)), and keyword search needs every word of the question to match ([4.4](#44-hybrid-search)).
 2. The citation check compares page numbers only. An answer with no citations is still marked grounded ([4.6](#46-citation-checking)).
 3. Documents uploaded before commit `ff5c861` keep their old chunks, which can carry the wrong page number. Re-upload them.
 

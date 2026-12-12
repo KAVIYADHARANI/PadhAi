@@ -19,6 +19,7 @@ from sqlalchemy import (
     Column,
     Date,
     DateTime,
+    FetchedValue,
     Float,
     ForeignKey,
     Index,
@@ -294,7 +295,8 @@ class Chunk(Base):
     low_conf = Column(Boolean, default=False, nullable=False)
     injection_flag = Column(Boolean, default=False, nullable=False)
     embedding = Column(EmbeddingType, nullable=True)
-    tsv = Column(TSVectorType, nullable=True)
+    # Postgres generates this from heading_path and text (migration 012); never write it.
+    tsv = Column(TSVectorType, FetchedValue(), nullable=True)
 
     # Relationships
     document = relationship("Document", back_populates="chunks")

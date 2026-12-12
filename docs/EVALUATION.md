@@ -232,7 +232,7 @@ All options and definitions are in the header of each script. Runs are saved in 
 
 ### What to know when reading the numbers
 
-- **"Hybrid" is not what the app does today.** The app's keyword search is empty on Postgres ([PROJECT_CONTEXT.md §4.4](PROJECT_CONTEXT.md#44-hybrid-search)). The harness computes the keyword index itself, so its hybrid condition is the intended design. The app as it runs now matches the **vector** condition.
+- **The harness computes the keyword index in the query; the app reads `chunks.tsv`** ([PROJECT_CONTEXT.md §4.4](PROJECT_CONTEXT.md#44-hybrid-search)). Both index the heading and text, so the `english` hybrid condition matches the app once migration `012` is applied. Without it, the app matches the **vector** condition.
 - **Keyword search needs every word to match.** `plainto_tsquery` joins all words with AND, so a full question finds little, above all with the `simple` config or in Tanglish. It is a weaker baseline than BM25.
 - **The scope check only knows the uploaded units.** Topics are made from the uploaded PDF, not from the syllabus. A G question about a withheld unit may look off-topic to it.
 - **The prompt contradicts itself about citations.** The system prompt says to list pages only at the end; the user message says to cite after each claim. This affects the per-sentence citation scores.
