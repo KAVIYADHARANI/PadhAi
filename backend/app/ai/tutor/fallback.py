@@ -32,8 +32,8 @@ FALLBACK_LABEL = "Not from your notes:"
 # page reference of any shape, e.g. [doc p.3], [p. 3, 4], [doc 2], [page 7], [source: x].
 # Code such as [source, target] or [p, q] is not a reference and stays.
 ANY_CITATION_PATTERN = re.compile(
-    r"\[\s*(?:doc(?:ument)?\b[^\]]*\d|(?:pages?|pp?|sources?|ref)\b[\s.:#]*\d|sources?\s*:)"
-    r"[^\]]*\]",
+    r"[\[【]\s*(?:doc(?:ument)?\b[^\]】]*\d|(?:pages?|pp?|sources?|ref)\b[\s.:#]*\d|sources?\s*:)"
+    r"[^\]】]*[\]】]",
     re.IGNORECASE,
 )
 _LABEL_PATTERN = re.compile(r"^[\s*_>#]*not from your notes[\s*_]*:?[\s*_]*", re.IGNORECASE)

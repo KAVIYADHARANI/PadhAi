@@ -457,6 +457,7 @@ def test_page_ranges_and_lists_are_read_checked_and_removed():
     assert cited_pages("a [doc p.1-3], b [doc p.5, doc p.7], c [p. 9 and 10], d [p12]") == {
         1, 2, 3, 5, 7, 9, 10, 12
     }
+    assert cited_pages("a 【doc p.1】, b 【doc p.4\u20116】") == {1, 4, 5, 6}
     assert cited_pages("code: a[1], [1, 2], [p, q], [page]") == set()
     assert len(cited_pages("[p.1-999999999]")) < 1000
 

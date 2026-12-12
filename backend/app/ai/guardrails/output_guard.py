@@ -24,12 +24,13 @@ if TYPE_CHECKING:
     from app.retrieval.search import SearchResult
 
 # One page tag: [doc p.3], and the ranges and lists models write: [doc p.1-2], [doc p.1, doc p.2].
+# gpt-oss also writes the brackets as 【doc p.3】 and the hyphen as U+2011.
 _PAGE = r"(?:doc\s+)?(?:(?:pages?|pp?)\b\.?\s*|pp?)"
 CITATION_PATTERN = re.compile(
-    rf"\[\s*{_PAGE}\d+(?:\s*(?:[-–—,;&]|and\b|to\b)\s*(?:{_PAGE})?\d+)*\s*\]", re.IGNORECASE
+    rf"[\[【]\s*{_PAGE}\d+(?:\s*(?:[-‑–—,;&]|and\b|to\b)\s*(?:{_PAGE})?\d+)*\s*[\]】]", re.IGNORECASE
 )
 _PAGE_RANGE_PATTERN = re.compile(
-    rf"(\d+)(?:\s*(?:[-–—]|to\b)\s*(?:{_PAGE})?(\d+))?", re.IGNORECASE
+    rf"(\d+)(?:\s*(?:[-‑–—]|to\b)\s*(?:{_PAGE})?(\d+))?", re.IGNORECASE
 )
 MD_IMAGE_PATTERN = re.compile(r"!\[.*?\]\(.*?\)")
 MD_LINK_PATTERN = re.compile(r"\[(.*?)\]\((https?://[^\s)]+)\)")

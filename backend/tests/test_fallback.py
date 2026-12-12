@@ -181,6 +181,7 @@ def test_topic_names_cannot_close_the_course_block(db_session, course):
         "Answer [doc p.3].",
         "Answer [p. 3, 4].",
         "Answer [page 7].",
+        "Answer 【doc p.3】.",
         "**Not from your notes:** Answer.",
         "Answer.\n\n**Sources:**\n- https://example.com",
         "<b>Answer</b>.![x](https://example.com/a.png)",
