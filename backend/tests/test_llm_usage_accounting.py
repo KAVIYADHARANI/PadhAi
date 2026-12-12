@@ -7,7 +7,8 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from app.ai.harness.exceptions import ProviderUnavailableError
+from app.ai.harness.exceptions import BudgetExhaustedError, ProviderUnavailableError
+from app.ai.harness.fake import FakeLLM
 from app.ai.harness.gateway import LLMGateway
 from app.ai.harness.models import ChatMessage, LLMRequest, LLMResponse, ModelRole
 from app.ai.harness.usage import bind_usage_scope
@@ -165,3 +166,20 @@ def test_recorded_usage_trips_daily_quota(db_session, monkeypatch):
     with pytest.raises(HTTPException) as exc:
         check_daily_llm_quota(db_session, user.id)
     assert exc.value.status_code == 429
+
+
+@pytest.mark.asyncio
+async def test_one_request_cannot_exceed_the_call_cap(db_session):
+    user = User(firebase_uid="uid_call_cap")
+    db_session.add(user)
+    db_session.commit()
+    fake = FakeLLM(default_response="ok")
+    gateway = LLMGateway(caller=fake.complete)
+    message = [{"role": "user", "content": "hi"}]
+    with bind_usage_scope(user.id, db_session):
+        for _ in range(settings.REQUEST_MAX_LLM_CALLS):
+            await gateway.chat_completion(message)
+        with pytest.raises(BudgetExhaustedError):
+            await gateway.chat_completion(message)
+    with bind_usage_scope(user.id, db_session):
+        await gateway.chat_completion(message)  # the next request starts at zero

@@ -192,6 +192,13 @@ class LLMGateway:
 
     async def complete(self, request: LLMRequest) -> LLMResponse:
         """Execute request across the ordered provider failover chain with retries and circuit breakers."""
+        from app.ai.harness.usage import current_usage_scope, record_llm_call
+
+        # Fails closed at REQUEST_MAX_LLM_CALLS calls within one HTTP request
+        scope = current_usage_scope()
+        if scope is not None:
+            scope.budget.consume(calls=1)
+
         last_error: Exception | None = None
         overall_retries = 0
 
@@ -249,8 +256,6 @@ class LLMGateway:
                     response.retries = overall_retries
                     # Exactly one usage row per served call, attributed to the provider
                     # that actually answered (after any failover/retries).
-                    from app.ai.harness.usage import record_llm_call
-
                     record_llm_call(request, response)
                     return response
 

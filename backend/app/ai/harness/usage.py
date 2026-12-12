@@ -17,15 +17,17 @@ logged (without any prompt or document text) and never break the user's reply.
 from __future__ import annotations
 
 import logging
+import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
+from app.ai.harness.budget import DailyUserBudget, RequestBudget
 from app.db.session import SessionLocal, get_db
 
 if TYPE_CHECKING:
@@ -35,10 +37,16 @@ if TYPE_CHECKING:
 logger = logging.getLogger("app.usage")
 
 
+def _call_budget() -> RequestBudget:
+    """Only the call cap applies per request; a long lesson may exceed the other defaults."""
+    return RequestBudget(max_tokens=sys.maxsize, max_wall_time_s=float("inf"))
+
+
 @dataclass(frozen=True)
 class UsageScope:
     user_id: int
     db: Session | None = None
+    budget: RequestBudget = field(default_factory=_call_budget)
 
 
 _usage_scope: ContextVar[UsageScope | None] = ContextVar("llm_usage_scope", default=None)
@@ -85,8 +93,6 @@ def record_llm_call(request: LLMRequest, response: LLMResponse) -> None:
     if user_id is None:
         logger.debug("LLM call without user scope; usage not attributed (role=%s)", request.role)
         return
-
-    from app.ai.harness.budget import DailyUserBudget
 
     bind = None
     if scope is not None and scope.db is not None:
