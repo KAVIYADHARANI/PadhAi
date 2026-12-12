@@ -18,8 +18,9 @@ import pytest
 
 from app.ai.harness.fake import FakeLLM
 from app.ai.harness.gateway import LLMGateway
+from app.ai.roadmap.roadmap_gen import replan_course_roadmap
 from app.core.auth import get_current_user
-from app.db.models import Course, Document, Mastery, RoadmapItem, Topic, User
+from app.db.models import Course, Document, Lesson, Mastery, RoadmapItem, Topic, User
 from app.learning.planner import (
     PlannedDay,
     PlannedTask,
@@ -292,3 +293,63 @@ def test_replan_endpoint_and_aliases(client, db_session):
             assert replan_alias_res.json()["total_days"] == 3
     finally:
         app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_replan_fills_free_days_around_kept_ones():
+    """Day 3 done and day 2 started: the plan must not duplicate, skip or drop a day."""
+    topics = [TopicInfo(id=i, name=f"Topic {i}") for i in range(1, 6)]
+    existing = plan_course_schedule(5, 1.0, "beginner", topics)
+    existing[2].completed = True
+    existing[1].tasks[0].completed = True
+
+    replanned = replan_roadmap(existing, {}, 5, 1.0, "beginner", topics, started_days={2})
+
+    assert [d.day for d in replanned] == [1, 2, 3, 4, 5]
+    assert replanned[1].tasks == existing[1].tasks
+    assert [d.completed for d in replanned] == [False, False, True, False, False]
+    assert all(t.id.startswith(f"d{d.day}_") for d in replanned for t in d.tasks)
+
+
+async def test_replan_keeps_days_with_a_lesson_or_a_ticked_task(db_session):
+    """A re-plan used to delete half-done days with their lessons and notes."""
+    user = User(firebase_uid="uid_replan_keep")
+    db_session.add(user)
+    db_session.flush()
+    course = Course(user_id=user.id, name="OS", goal_days=4, hours_per_day=1.0, level="beginner")
+    db_session.add(course)
+    db_session.flush()
+    topic = Topic(course_id=course.id, name="Paging")
+    db_session.add(topic)
+    db_session.flush()
+    items = [
+        RoadmapItem(
+            course_id=course.id,
+            user_id=user.id,
+            day=day,
+            topic_name="Paging",
+            title=f"Old day {day}",
+            tasks=[{"id": f"d{day}_t1", "task": "Read", "completed": day == 2}],
+        )
+        for day in (1, 2, 3, 4)
+    ]
+    db_session.add_all(items)
+    db_session.flush()
+    db_session.add(
+        Lesson(
+            course_id=course.id,
+            user_id=user.id,
+            roadmap_item_id=items[2].id,
+            task_id="d3_t1",
+            title="My lesson",
+        )
+    )
+    db_session.commit()
+
+    # The scripted reply is not valid wording, so the planner's own titles are used.
+    result = await replan_course_roadmap(
+        course.id, user.id, db_session, gateway=LLMGateway(caller=FakeLLM(default_response="{}").complete)
+    )
+
+    assert [i.day for i in result] == [1, 2, 3, 4]
+    assert [i.title.startswith("Old") for i in result] == [False, True, True, False]
+    assert db_session.query(Lesson).filter_by(course_id=course.id).count() == 1

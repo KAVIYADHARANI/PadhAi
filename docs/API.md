@@ -123,7 +123,7 @@ When the backend runs locally, interactive docs are at `http://127.0.0.1:8000/do
 | GET | `/api/courses/{course_id}/roadmap` | The plan and completion numbers (alias: `GET /api/roadmap/{course_id}`) |
 | POST | `/api/courses/{course_id}/roadmap?overwrite=false` | Make the plan (planner + AI wording) |
 | PATCH | `/api/courses/{course_id}/roadmap/{item_id}` | Mark a day or a task (`task_id`, `task_completed`) done |
-| POST | `/api/courses/{course_id}/roadmap/replan` | Re-plan the remaining days and keep completed ones (alias: `POST /api/roadmap/{course_id}/replan`) |
+| POST | `/api/courses/{course_id}/roadmap/replan` | Re-plan the remaining days and keep completed and started ones (alias: `POST /api/roadmap/{course_id}/replan`) |
 | GET | `/api/courses/{course_id}/roadmap/{item_id}/tasks/{task_id}/lesson` | A task's lesson |
 | POST | `/api/courses/{course_id}/roadmap/{item_id}/tasks/{task_id}/lesson?overwrite=false` | Make the lesson: notes, key terms, examples, misconceptions, exercises, self-checks, web and YouTube links |
 | GET | `…/lesson/progress` | Lesson progress (created if missing) |

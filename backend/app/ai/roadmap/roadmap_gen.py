@@ -25,7 +25,7 @@ from app.ai.harness.exceptions import AuthenticationError
 from app.ai.harness.gateway import LLMGateway
 from app.ai.harness.models import ChatMessage, ModelRole
 from app.ai.harness.structured import StructuredCall
-from app.db.models import Chunk, Course, Document, Mastery, RoadmapItem, Topic
+from app.db.models import Chunk, Course, Document, Lesson, Mastery, RoadmapItem, Topic
 from app.learning.planner import (
     PlannedDay,
     TopicInfo,
@@ -388,7 +388,7 @@ async def replan_course_roadmap(
     db: Session,
     gateway: LLMGateway | None = None,
 ) -> list[RoadmapItem]:
-    """Re-plans course roadmap based on updated topic mastery while preserving completed items."""
+    """Re-plans the roadmap from updated mastery; completed and started days stay as they are."""
     # 1. Enforce course ownership at SQL level
     course = db.query(Course).filter(Course.id == course_id, Course.user_id == user_id).first()
     if not course:
@@ -426,7 +426,20 @@ async def replan_course_roadmap(
     )
     mastery_map = {m.topic_id: m.score for m in masteries}
 
-    # 4. Run deterministic replan_roadmap
+    # 4. Run deterministic replan_roadmap. A day is started once a task is ticked or a lesson
+    # exists: deleting it would delete the lesson, its notes and its progress.
+    items_with_lesson = {
+        item_id
+        for (item_id,) in db.query(Lesson.roadmap_item_id).filter(
+            Lesson.course_id == course_id, Lesson.user_id == user_id
+        )
+    }
+    kept_items = [
+        i
+        for i in existing_items
+        if i.completed or i.id in items_with_lesson or any(t.get("completed") for t in i.tasks or [])
+    ]
+    kept_days = {i.day for i in kept_items}
     topic_infos = [TopicInfo(id=t.id, name=t.name) for t in topics]
     recomputed_days = replan_roadmap(
         existing_items=existing_items,
@@ -435,38 +448,37 @@ async def replan_course_roadmap(
         hours_per_day=course.hours_per_day,
         level=course.level,
         topics=topic_infos,
+        started_days=kept_days,
     )
 
-    # 5. Identify uncompleted days that were newly scheduled
-    uncompleted_days = [d for d in recomputed_days if not d.completed]
-
-    # Generate wording only for newly planned uncompleted days
-    if uncompleted_days:
+    # 5. Generate wording only for newly planned days
+    new_days = [d for d in recomputed_days if d.day not in kept_days]
+    if new_days:
         db.commit()  # give the connection back while the AI answers
         wording_days = await _generate_wording_for_schedule(
-            planned_days=uncompleted_days,
+            planned_days=new_days,
             course=course,
             gateway=gateway,
         )
-        new_uncompleted_items = _apply_wording_to_plan(
-            planned_days=uncompleted_days,
+        new_items = _apply_wording_to_plan(
+            planned_days=new_days,
             wording_days=wording_days,
             course_id=course_id,
             user_id=user_id,
         )
     else:
-        new_uncompleted_items = []
+        new_items = []
 
-    # 6. Delete old uncompleted items from DB
+    # 6. Delete the old days that are replaced
     db.query(RoadmapItem).filter(
         RoadmapItem.course_id == course_id,
         RoadmapItem.user_id == user_id,
-        RoadmapItem.completed.is_(False),
-    ).delete()
+        RoadmapItem.id.not_in([i.id for i in kept_items]),
+    ).delete(synchronize_session=False)
     db.flush()
 
-    # 7. Insert newly planned uncompleted items
-    for item in new_uncompleted_items:
+    # 7. Insert newly planned items
+    for item in new_items:
         db.add(item)
     db.commit()
 

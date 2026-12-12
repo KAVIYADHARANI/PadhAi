@@ -297,9 +297,7 @@ File: `backend/app/learning/planner.py`. The AI only rewords titles and tasks (`
 
    The review day is every `max(3, round(1 / ratio))` days, never on day 1.
 5. A day is split into **2 to 4 tasks**: `clamp(round(daily_minutes / task_target), 2, 4)`. Minutes are shared evenly.
-6. **Re-planning** keeps completed days unchanged and re-plans the remaining days with the new mastery scores. Topics already completed are skipped unless all are completed.
-
-Note: re-planning numbers the new days from `completed_count + 1`. If completed days are not days 1, 2, 3…, two days could get the same number. This is seen in the code, not tested. ([7](#7-known-limitations))
+6. **Re-planning** keeps completed and started days unchanged (a day is started once a task is ticked or it has a lesson) and re-plans the other days with the new mastery scores. Topics of kept days are skipped unless every topic is in one.
 
 ### 4.11 Focus and drowsiness detection
 
@@ -487,7 +485,6 @@ The in-app privacy page is `frontend/src/pages/PrivacyPage.tsx`.
 **Learning features**
 
 8. Lesson self-check scores update the lesson's progress, not topic mastery.
-9. Re-planning may give two days the same number if completed days are not consecutive from day 1 (seen in code, not tested).
 
 **Buddy**
 
