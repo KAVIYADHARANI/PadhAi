@@ -123,3 +123,49 @@ def test_dashboard_endpoint_requires_auth_and_returns_summary(client: TestClient
     assert res.status_code == 200, res.text
     body = res.json()
     assert body["due_cards"] == 0 and body["focus_avg_7d"] is None and len(body["trend"]) == 7
+
+
+def test_days_follow_the_students_timezone_near_midnight(db_session):
+    """Regression: 23:30 local in India is still 'today' there, though UTC is a different day."""
+    from zoneinfo import ZoneInfo
+
+    user = _user(db_session)
+    course = _course(db_session, user)
+    ist = ZoneInfo("Asia/Kolkata")  # UTC+05:30
+    # 2026-12-10 23:30 IST == 2026-12-10 18:00 UTC; and 2026-12-11 00:15 IST == 2026-12-10 18:45 UTC.
+    # Stored in UTC, as the app writes them (datetime.now(UTC)).
+    db_session.add_all(
+        [
+            StudySession(user_id=user.id, course_id=course.id, focus_avg=0.5,
+                         started_at=datetime(2026, 12, 9, 23, 30, tzinfo=ist).astimezone(UTC)),
+            StudySession(user_id=user.id, course_id=course.id, focus_avg=0.9,
+                         started_at=datetime(2026, 12, 10, 0, 15, tzinfo=ist).astimezone(UTC)),
+        ]
+    )
+    db_session.commit()
+    # "now" is 00:20 IST on 11 Dec (18:50 UTC on 10 Dec).
+    now = datetime(2026, 12, 11, 0, 20, tzinfo=ist)
+
+    local = build_dashboard_summary(db_session, user.id, now=now, tz=ist)
+    assert local.timezone == "Asia/Kolkata"
+    assert local.trend[-1].date == date(2026, 12, 11)
+    # Sessions at 23:30 on the 9th and 00:15 on the 10th (IST) land on separate local days.
+    assert local.trend[-2].date == date(2026, 12, 10) and local.trend[-2].focus_pct == 90.0
+    assert local.trend[-3].date == date(2026, 12, 9) and local.trend[-3].focus_pct == 50.0
+    # Nothing yet on the 11th: streak counts back from yesterday -> 10th and 9th.
+    assert local.streak_days == 2
+
+    utc = build_dashboard_summary(db_session, user.id, now=now)
+    assert utc.trend[-1].date == date(2026, 12, 10)
+    # In UTC both sessions fall on 9 Dec (18:00 and 18:45 UTC).
+    assert utc.trend[-2].sessions == 2
+
+
+def test_unknown_timezone_is_rejected_not_silently_utc(client: TestClient, db_session):
+    _user(db_session)
+    headers = {"Authorization": "Bearer token_user_1"}
+    bad = client.get("/api/dashboard?tz=Mars/Olympus", headers=headers)
+    assert bad.status_code == 422
+    assert "Unknown timezone" in bad.text
+    ok = client.get("/api/dashboard?tz=Asia/Kolkata", headers=headers)
+    assert ok.status_code == 200 and ok.json()["timezone"] == "Asia/Kolkata"

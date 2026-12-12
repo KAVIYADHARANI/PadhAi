@@ -11,6 +11,7 @@ dependencies = [
     "sqlalchemy>=2.0.28",
     "alembic>=1.13.1",
     "psycopg[binary]>=3.1.18",
+    "tzdata>=2024.1",  # IANA zones for zoneinfo on Windows (dashboard local days)
     "pgvector>=0.2.5",
     "firebase-admin>=6.5.0",
     "python-multipart>=0.0.9",

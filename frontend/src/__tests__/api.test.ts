@@ -41,6 +41,22 @@ describe("API Service Client", () => {
     expect(capturedHeaders?.get("Authorization")).toBe("Bearer test-firebase-id-token");
   });
 
+  it("sends the browser timezone with the dashboard summary request", async () => {
+    vi.mocked(firebaseService.getAuthToken).mockResolvedValueOnce(null);
+    let capturedUrl = "";
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      capturedUrl = url;
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) });
+    });
+
+    await api.getDashboardSummary("Asia/Kolkata");
+    expect(capturedUrl).toMatch(/\/api\/dashboard\?tz=Asia%2FKolkata$/);
+
+    await api.getDashboardSummary();
+    const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    expect(capturedUrl).toContain(`tz=${encodeURIComponent(browserTz)}`);
+  });
+
   it("sends request without Authorization header when no user is signed in", async () => {
     vi.mocked(firebaseService.getAuthToken).mockResolvedValueOnce(null);
 

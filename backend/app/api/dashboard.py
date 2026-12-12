@@ -3,19 +3,22 @@
 GET /api/dashboard returns only measured numbers:
 - due_cards: flashcards whose due_date <= now, across all courses
 - focus_avg_7d: mean of recorded session focus_avg over 7 days (null if none recorded)
-- streak_days: consecutive UTC days with study activity, ending today (or yesterday)
-- trend: 7 UTC days of focus % / drowsy minutes (null on days with nothing recorded)
+- streak_days: consecutive local days with study activity, ending today (or yesterday)
+- trend: 7 local days of focus % / drowsy minutes (null on days with nothing recorded)
 - mastery: topics with at least one quiz attempt, highest score first
 
-Days are UTC calendar days; the client's local timezone is not applied.
+"Days" are calendar days in the student's timezone: the client sends its IANA zone
+(?tz=Asia/Kolkata, from the browser). Without tz, days are UTC. An unknown tz is a 422,
+not a silent fallback.
 """
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import Annotated
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -47,6 +50,7 @@ class MasteryEntry(BaseModel):
 
 
 class DashboardSummary(BaseModel):
+    timezone: str
     course_count: int
     due_cards: int
     focus_avg_7d: float | None
@@ -71,9 +75,25 @@ def compute_streak(active_days: set[date], today: date) -> int:
     return streak
 
 
-def build_dashboard_summary(db: Session, user_id: int, now: datetime | None = None) -> DashboardSummary:
+def resolve_timezone(name: str | None) -> tzinfo:
+    """IANA zone name -> tzinfo. None/empty means UTC; anything unknown raises ValueError."""
+    if not name:
+        return UTC
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise ValueError(f"Unknown timezone {name!r}") from exc
+
+
+def build_dashboard_summary(
+    db: Session, user_id: int, now: datetime | None = None, tz: tzinfo = UTC
+) -> DashboardSummary:
     now = _as_utc(now) or datetime.now(UTC)
-    today = now.date()
+    today = now.astimezone(tz).date()
+
+    def _day(dt: datetime | None) -> date | None:
+        d = _as_utc(dt)
+        return d.astimezone(tz).date() if d else None
 
     course_count = db.query(Course).filter(Course.user_id == user_id).count()
 
@@ -94,9 +114,9 @@ def build_dashboard_summary(db: Session, user_id: int, now: datetime | None = No
     trend_start = today - timedelta(days=TREND_DAYS - 1)
     by_day: dict[date, list[StudySession]] = {}
     for s in sessions:
-        started = _as_utc(s.started_at)
-        if started and started.date() >= trend_start:
-            by_day.setdefault(started.date(), []).append(s)
+        started_day = _day(s.started_at)
+        if started_day and started_day >= trend_start:
+            by_day.setdefault(started_day, []).append(s)
 
     trend: list[TrendDay] = []
     for i in range(TREND_DAYS):
@@ -151,6 +171,7 @@ def build_dashboard_summary(db: Session, user_id: int, now: datetime | None = No
     ]
 
     return DashboardSummary(
+        timezone=str(getattr(tz, "key", "UTC")),
         course_count=course_count,
         due_cards=due_cards,
         focus_avg_7d=focus_avg_7d,
@@ -160,14 +181,14 @@ def build_dashboard_summary(db: Session, user_id: int, now: datetime | None = No
     )
 
 
-def _day(dt: datetime | None) -> date | None:
-    d = _as_utc(dt)
-    return d.date() if d else None
-
-
 @router.get("", response_model=DashboardSummary)
 def get_dashboard_summary(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
+    tz: Annotated[str | None, Query(max_length=64, description="IANA timezone, e.g. Asia/Kolkata")] = None,
 ) -> DashboardSummary:
-    return build_dashboard_summary(db, current_user.id)
+    try:
+        zone = resolve_timezone(tz)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    return build_dashboard_summary(db, current_user.id, tz=zone)

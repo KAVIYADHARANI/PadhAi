@@ -523,8 +523,10 @@ export const api = {
   },
 
   // Dashboard summary across all courses (measured data only)
-  async getDashboardSummary(): Promise<DashboardSummary> {
-    return request<DashboardSummary>(`/api/dashboard`);
+  async getDashboardSummary(timeZone: string | undefined = browserTimeZone()): Promise<DashboardSummary> {
+    // Days and streaks are counted in the student's own timezone.
+    const query = timeZone ? `?tz=${encodeURIComponent(timeZone)}` : "";
+    return request<DashboardSummary>(`/api/dashboard${query}`);
   },
 
   // Weekly Recap
@@ -544,6 +546,15 @@ export interface WeeklyRecapResponse {
   stats?: WeeklyRecapStats | null;
 }
 
+/** The browser's IANA timezone (e.g. "Asia/Kolkata"), or undefined if unavailable. */
+export function browserTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export interface DashboardTrendDay {
   date: string;
   focus_pct: number | null;
@@ -561,6 +572,8 @@ export interface DashboardMasteryEntry {
 }
 
 export interface DashboardSummary {
+  /** IANA zone the days/streak were computed in. */
+  timezone?: string;
   course_count: number;
   due_cards: number;
   focus_avg_7d: number | null;
