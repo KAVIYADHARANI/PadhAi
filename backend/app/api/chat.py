@@ -30,6 +30,23 @@ def format_sse(event: str, data: dict[str, Any]) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 
 
+class ChatAction(BaseModel):
+    """A write action the student confirmed via a chat confirmation chip."""
+
+    agent: Literal["quiz_gen", "flashcards", "roadmap"]
+    topic_hint: str | None = Field(default=None, max_length=200)
+
+
+class ActionResult(BaseModel):
+    """Result of a confirmed chat action; the UI links to ``tab``."""
+
+    agent: str
+    tab: str
+    topic_id: int | None = None
+    topic_name: str | None = None
+    count: int = 0
+
+
 class ChatRequest(BaseModel):
     """Payload for asking the tutor a question."""
 
@@ -37,6 +54,9 @@ class ChatRequest(BaseModel):
     intent: str | None = Field(default=None, description="Explicit UI intent, e.g. quiz, cards, plan, progress")
     stream: bool = Field(default=False, description="Enable SSE token streaming response")
     academic_integrity: bool = Field(default=True, description="Enforce academic integrity scaffolding for graded work")
+    action: ChatAction | None = Field(
+        default=None, description="With intent='confirm': the pending action from the chip"
+    )
     minutes_since_last_session: float | None = None
     recent_miss_count: int = Field(default=0, ge=0)
     quiz_active: bool = False
@@ -61,6 +81,9 @@ class ChatResponse(BaseModel):
     route_confidence: float = 1.0
     confirmation_chip: str | None = None
     follow_up_chip: str | None = None
+    follow_up_agent: str | None = None
+    pending_action: ChatAction | None = None
+    action_result: ActionResult | None = None
 
 
 @router.get("/history", response_model=ChatHistoryResponse)
@@ -221,6 +244,7 @@ async def chat_with_tutor(
         "history": recent_history,
         "tone_context": tone_ctx,
         "academic_integrity": payload.academic_integrity,
+        "confirm_action": payload.action.model_dump() if payload.action else None,
     }
 
     try:
@@ -292,6 +316,8 @@ async def chat_with_tutor(
                     {
                         "confirmation_chip": conf_chip,
                         "follow_up_chip": follow_chip,
+                        "follow_up_agent": result.get("follow_up_agent"),
+                        "pending_action": result.get("pending_action"),
                     },
                 )
 
@@ -315,6 +341,10 @@ async def chat_with_tutor(
                     "sources": [s.model_dump() if hasattr(s, "model_dump") else s for s in sources_list],
                 },
             )
+
+            # Emit result of a confirmed write action (UI links to its tab)
+            if result.get("action_result"):
+                yield format_sse("action_result", result["action_result"])
 
             # Emit done event
             yield format_sse(
@@ -350,4 +380,7 @@ async def chat_with_tutor(
         route_confidence=result.get("route_confidence", 1.0),
         confirmation_chip=result.get("confirmation_chip"),
         follow_up_chip=result.get("follow_up_chip"),
+        follow_up_agent=result.get("follow_up_agent"),
+        pending_action=result.get("pending_action"),
+        action_result=result.get("action_result"),
     )

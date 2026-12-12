@@ -22,14 +22,12 @@ import { LessonView } from "../components/LessonView";
 import { ProgressView } from "../components/ProgressView";
 import { QuizView } from "../components/QuizView";
 import { RoadmapView } from "../components/RoadmapView";
-import { Course, RoadmapItem } from "../types";
+import { Course, CourseTab, RoadmapItem } from "../types";
 
 interface CoursePageProps {
   course: Course;
   onBack: () => void;
 }
-
-type CourseTab = "materials" | "roadmap" | "chat" | "quiz" | "flashcards" | "progress";
 
 export const CoursePage: React.FC<CoursePageProps> = ({ course, onBack }) => {
   const [activeTab, setActiveTab] = useState<CourseTab>("materials");
@@ -64,6 +62,15 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, onBack }) => {
   const handleTabChange = (tab: CourseTab) => {
     setActiveLesson(null);
     setActiveTab(tab);
+  };
+
+  // Chat chips / action results: open a tab, pre-selecting the quiz topic when given.
+  const handleChatNavigate = (tab: CourseTab, opts?: { topicId?: number | null }) => {
+    if (tab === "quiz" && opts?.topicId) {
+      handleStartPracticeForTopic(opts.topicId);
+      return;
+    }
+    handleTabChange(tab);
   };
 
   const navTabs: Array<{ id: CourseTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
@@ -209,9 +216,7 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, onBack }) => {
         ))}
 
       {activeTab === "chat" && (
-        <ChatView
-          course={course}
-        />
+        <ChatView course={course} onNavigate={handleChatNavigate} />
       )}
 
       {activeTab === "quiz" && (
@@ -254,6 +259,10 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, onBack }) => {
               onNavigateToFlashcards={() => {
                 setIsFloatingChatOpen(false);
                 setActiveTab("flashcards");
+              }}
+              onNavigate={(tab, opts) => {
+                setIsFloatingChatOpen(false);
+                handleChatNavigate(tab, opts);
               }}
             />
           </div>

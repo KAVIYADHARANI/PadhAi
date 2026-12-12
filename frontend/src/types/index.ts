@@ -144,6 +144,31 @@ export interface SourceReference {
   excerpt?: string | null;
 }
 
+/** Write action awaiting confirmation (sent back with intent "confirm"). */
+export interface ChatAction {
+  agent: "quiz_gen" | "flashcards" | "roadmap";
+  topic_hint?: string | null;
+}
+
+/** Course tabs a chat chip or action result can navigate to. */
+export type CourseTab = "materials" | "roadmap" | "chat" | "quiz" | "flashcards" | "progress";
+
+/** Result of a confirmed chat action; the UI links to `tab`. */
+export interface ChatActionResult {
+  agent: string;
+  tab: CourseTab;
+  topic_id?: number | null;
+  topic_name?: string | null;
+  count: number;
+}
+
+export interface ChatChipPayload {
+  confirmation_chip?: string | null;
+  follow_up_chip?: string | null;
+  follow_up_agent?: string | null;
+  pending_action?: ChatAction | null;
+}
+
 export interface ChatMessage {
   id?: number;
   role: "user" | "assistant";
@@ -159,6 +184,9 @@ export interface ChatMessage {
   route_confidence?: number;
   confirmation_chip?: string | null;
   follow_up_chip?: string | null;
+  follow_up_agent?: string | null;
+  pending_action?: ChatAction | null;
+  action_result?: ChatActionResult | null;
   created_at?: string;
 }
 
@@ -181,6 +209,9 @@ export interface ChatReplyResponse {
   route_confidence?: number;
   confirmation_chip?: string | null;
   follow_up_chip?: string | null;
+  follow_up_agent?: string | null;
+  pending_action?: ChatAction | null;
+  action_result?: ChatActionResult | null;
 }
 
 export interface ChatStreamRequest {
@@ -188,12 +219,14 @@ export interface ChatStreamRequest {
   user_tone_setting?: "full" | "balanced" | "serious" | "english_only";
   intent?: string;
   academic_integrity?: boolean;
+  action?: ChatAction | null;
 }
 
 export interface ChatStreamCallbacks {
   onAgent?: (agent: string) => void;
   onRouteSource?: (source: string) => void;
-  onChip?: (chip: { confirmation_chip?: string | null; follow_up_chip?: string | null }) => void;
+  onChip?: (chip: ChatChipPayload) => void;
+  onActionResult?: (result: ChatActionResult) => void;
   onToken?: (token: string) => void;
   onReplace?: (text: string) => void;
   onCitations?: (citations: string[], sources?: SourceReference[]) => void;

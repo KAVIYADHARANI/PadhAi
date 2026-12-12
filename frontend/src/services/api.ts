@@ -3,6 +3,7 @@ import {
   AttemptSubmission,
   ChatHistoryResponse,
   ChatReplyResponse,
+  ChatAction,
   ChatStreamCallbacks,
   ChatStreamRequest,
   Course,
@@ -229,7 +230,8 @@ export const api = {
     courseId: number,
     message: string,
     userToneSetting: "full" | "balanced" | "serious" | "english_only" = "balanced",
-    intent?: string
+    intent?: string,
+    action?: ChatAction | null
   ): Promise<ChatReplyResponse> {
     return request<ChatReplyResponse>(`/api/courses/${courseId}/chat`, {
       method: "POST",
@@ -237,6 +239,7 @@ export const api = {
         message,
         user_tone_setting: userToneSetting,
         intent,
+        action: action ?? undefined,
       }),
     });
   },
@@ -324,6 +327,9 @@ export const api = {
                   break;
                 case "chip":
                   callbacks.onChip?.(data);
+                  break;
+                case "action_result":
+                  callbacks.onActionResult?.(data);
                   break;
                 case "token":
                   callbacks.onToken?.(data.token);

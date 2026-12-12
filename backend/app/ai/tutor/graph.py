@@ -32,6 +32,7 @@ from typing import Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 from sqlalchemy.orm import Session
 
+from app.ai.actions.chat_actions import run_write_action
 from app.ai.embedding.embedder import get_embedder
 from app.ai.guardrails.input_guard import (
     GuardrailAuditRecord,
@@ -41,8 +42,8 @@ from app.ai.guardrails.integrity_guard import check_academic_integrity
 from app.ai.guardrails.output_guard import check_output_guardrails
 from app.ai.harness.gateway import LLMGateway
 from app.ai.insights.insights_gen import generate_insights_summary
-from app.ai.router.router import route_message
-from app.ai.router.schemas import RouteDecision
+from app.ai.router.router import format_confirmation_chip, route_message
+from app.ai.router.schemas import WRITE_AGENTS, RouteDecision
 from app.buddy.tone import ToneContext, select_tone
 from app.db.models import GuardrailEvent
 from app.persona.prompt_builder import build_tutor_system_prompt
@@ -77,6 +78,10 @@ class TutorState(TypedDict, total=False):
     confirmation_chip: str | None
     follow_up_chip: str | None
     topic_hint: str | None
+    confirm_action: dict[str, Any] | None  # {"agent", "topic_hint"} sent with intent="confirm"
+    pending_action: dict[str, Any] | None  # write action awaiting confirmation
+    follow_up_agent: str | None  # agent behind follow_up_chip (UI navigates to its tab)
+    action_result: dict[str, Any] | None  # result of a confirmed write action (links to tab)
 
     # Intermediate / Output fields
     is_blocked: bool
@@ -141,27 +146,54 @@ def route_after_guard_in(state: TutorState) -> str:
 
 
 async def router_node(state: TutorState) -> dict[str, Any]:
-    """Classifies user intent via UI -> rules -> cache -> fast LLM."""
+    """Classifies user intent via UI -> rules -> cache -> fast LLM.
+
+    Write agents (quiz_gen, flashcards, roadmap) never run straight from a chat message:
+    they always get a confirmation chip plus a structured ``pending_action``. A request with
+    ``intent="confirm"`` and a valid ``confirm_action`` runs that action without re-routing.
+    """
     message = state["message"]
     history = state.get("history")
     explicit_intent = state.get("intent")
     gateway = state.get("gateway")
     user_id = state.get("user_id")
 
+    confirm_action = state.get("confirm_action") or {}
+    if explicit_intent == "confirm" and confirm_action.get("agent") in WRITE_AGENTS:
+        return {
+            "route_agent": confirm_action["agent"],
+            "route_source": "ui",
+            "route_confidence": 1.0,
+            "confirmation_chip": None,
+            "follow_up_chip": None,
+            "follow_up_agent": None,
+            "pending_action": None,
+            "topic_hint": confirm_action.get("topic_hint"),
+        }
+
     decision = await route_message(
         message=message,
         history=history,
-        explicit_intent=explicit_intent,
+        explicit_intent=None if explicit_intent == "confirm" else explicit_intent,
         gateway=gateway,
         user_id=user_id,
     )
+    confirmation_chip = decision.confirmation_chip
+    pending_action = None
+    if decision.agent in WRITE_AGENTS:
+        confirmation_chip = confirmation_chip or format_confirmation_chip(
+            decision.agent, decision.topic_hint
+        )
+        pending_action = {"agent": decision.agent, "topic_hint": decision.topic_hint}
     return {
         "route_decision": decision,
         "route_agent": decision.agent,
         "route_source": decision.source,
         "route_confidence": decision.confidence,
-        "confirmation_chip": decision.confirmation_chip,
+        "confirmation_chip": confirmation_chip,
+        "pending_action": pending_action,
         "follow_up_chip": decision.follow_up_chip,
+        "follow_up_agent": decision.secondary_agent if decision.follow_up_chip else None,
         "topic_hint": decision.topic_hint,
     }
 
@@ -199,58 +231,40 @@ async def insights_node(state: TutorState) -> dict[str, Any]:
     }
 
 
-async def quiz_gen_node(state: TutorState) -> dict[str, Any]:
-    """Prepares and navigates student to practice quiz."""
-    topic = state.get("topic_hint")
-    topic_str = f" on {topic}" if topic else ""
-    text = (
-        f"I'm ready to quiz you{topic_str}! "
-        f"You can jump into the Practice Quiz tab to take a dedicated quiz, "
-        f"or let me know if you would like me to ask practice questions directly here."
+async def _confirmed_write(state: TutorState, agent: str) -> dict[str, Any]:
+    """Run a confirmed write action (only reachable with intent='confirm')."""
+    reply, action_result = await run_write_action(
+        agent,
+        state.get("topic_hint"),
+        db=state["db"],
+        gateway=state.get("gateway"),
+        course_id=state["course_id"],
+        user_id=state["user_id"],
     )
     return {
-        "final_reply": text,
-        "clean_answer": text,
+        "final_reply": reply,
+        "clean_answer": reply,
         "citations": [],
         "sources": [],
         "is_sufficient": True,
         "grounding_status": "grounded",
+        "action_result": action_result,
     }
+
+
+async def quiz_gen_node(state: TutorState) -> dict[str, Any]:
+    """Generates a grounded practice quiz (after confirmation) and links to the Quiz tab."""
+    return await _confirmed_write(state, "quiz_gen")
 
 
 async def flashcards_node(state: TutorState) -> dict[str, Any]:
-    """Prepares flashcards and provides deck review summary."""
-    topic = state.get("topic_hint")
-    topic_str = f" for {topic}" if topic else ""
-    text = (
-        f"Your flashcards{topic_str} are available in the Flashcards tab. "
-        f"You can review your spaced repetition cards and track your retention intervals there!"
-    )
-    return {
-        "final_reply": text,
-        "clean_answer": text,
-        "citations": [],
-        "sources": [],
-        "is_sufficient": True,
-        "grounding_status": "grounded",
-    }
+    """Generates flashcards (after confirmation) and links to the Flashcards tab."""
+    return await _confirmed_write(state, "flashcards")
 
 
 async def roadmap_node(state: TutorState) -> dict[str, Any]:
-    """Surfaces study roadmap milestones and replan options."""
-    text = (
-        "Here is your personalized study roadmap. "
-        "Head over to the Roadmap tab to view your daily schedule, track completed milestones, "
-        "or request an automatic re-plan when your mastery updates!"
-    )
-    return {
-        "final_reply": text,
-        "clean_answer": text,
-        "citations": [],
-        "sources": [],
-        "is_sufficient": True,
-        "grounding_status": "grounded",
-    }
+    """Generates or re-plans the roadmap (after confirmation) and links to the Roadmap tab."""
+    return await _confirmed_write(state, "roadmap")
 
 
 def confirm_chip_node(state: TutorState) -> dict[str, Any]:
@@ -454,6 +468,9 @@ def guard_out_node(state: TutorState) -> dict[str, Any]:
         "route_confidence": state.get("route_confidence", 1.0),
         "confirmation_chip": state.get("confirmation_chip"),
         "follow_up_chip": state.get("follow_up_chip"),
+        "follow_up_agent": state.get("follow_up_agent"),
+        "pending_action": state.get("pending_action"),
+        "action_result": state.get("action_result"),
     }
 
 
