@@ -1,0 +1,59 @@
+{
+  "source_run_id": "20261212T214711Z_hybrid_k6_english_gate-off_rewrite-off_none",
+  "purpose": "full",
+  "dataset_sha256": "bc534cb7226d0e9e976a81029b45e1560bca5cc515c216ee2b4b1bf0bdf2b7fc",
+  "fts_config": "english",
+  "objective": "balanced accuracy; gate: A against G and O; scope: G against O",
+  "folds": {
+    "ai": {
+      "tuned_on": [
+        "fpga"
+      ],
+      "tuning_questions": 50,
+      "dense": {
+        "threshold": 0.465386,
+        "tuning_balanced_accuracy": 0.875
+      },
+      "convex": {
+        "threshold": 0.522628,
+        "params": {
+          "alpha": 1.0,
+          "dense_min": 0.215026,
+          "dense_max": 0.694066,
+          "keyword_min": 0.0,
+          "keyword_max": 0.0
+        },
+        "tuning_balanced_accuracy": 0.875
+      },
+      "scope": {
+        "threshold": 0.377023,
+        "tuning_balanced_accuracy": 0.8
+      }
+    },
+    "fpga": {
+      "tuned_on": [
+        "ai"
+      ],
+      "tuning_questions": 50,
+      "dense": {
+        "threshold": 0.534301,
+        "tuning_balanced_accuracy": 0.875
+      },
+      "convex": {
+        "threshold": 0.48761,
+        "params": {
+          "alpha": 0.9,
+          "dense_min": 0.266786,
+          "dense_max": 0.754284,
+          "keyword_min": 0.0,
+          "keyword_max": 0.011111
+        },
+        "tuning_balanced_accuracy": 0.8916666666666666
+      },
+      "scope": {
+        "threshold": 0.314956,
+        "tuning_balanced_accuracy": 0.75
+      }
+    }
+  }
+}
