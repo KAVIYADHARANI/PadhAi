@@ -30,6 +30,7 @@ from fastapi import Depends, HTTPException, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from firebase_admin import auth as firebase_auth
 from firebase_admin import credentials
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -174,9 +175,13 @@ def get_current_user(
             display_name=display_name,
         )
         db.add(user)
-        db.commit()
-        db.refresh(user)
-        logger.info("Created new user record. uid=%s", firebase_uid)
+        try:
+            db.commit()
+            logger.info("Created new user record. uid=%s", firebase_uid)
+        except IntegrityError:
+            # The app sends several requests on first login; another one created the row.
+            db.rollback()
+            user = db.query(User).filter(User.firebase_uid == firebase_uid).one()
 
     # End the transaction: the endpoint may need a second connection (rate limits, usage rows).
     db.commit()
