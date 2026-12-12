@@ -30,13 +30,11 @@ const API_BASE_URL =
     : "";
 
 export const MAX_UPLOAD_MB = 25;
-export const ALLOWED_EXTENSIONS = [".pdf", ".png", ".jpg", ".jpeg", ".tiff"];
-export const ALLOWED_MIME_TYPES = [
-  "application/pdf",
-  "image/png",
-  "image/jpeg",
-  "image/tiff",
-];
+// Only PDFs are processed by the backend ingestion pipeline (see backend/app/api/courses.py).
+export const ALLOWED_EXTENSIONS = [".pdf"];
+export const ALLOWED_MIME_TYPES = ["application/pdf"];
+export const IMAGE_UPLOAD_MESSAGE =
+  "Image uploads (PNG, JPG, JPEG, TIFF) are not supported yet. Please upload a PDF; you can save or scan images to PDF first.";
 
 export class ApiError extends Error {
   status: number;

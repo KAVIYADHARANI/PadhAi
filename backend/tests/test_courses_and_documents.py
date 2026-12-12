@@ -2,6 +2,7 @@
 
 import io
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
@@ -261,3 +262,39 @@ def test_upload_failure_cleans_up_file(
     assert len(saved_uris) == 1
     assert len(deleted_uris) == 1
     assert saved_uris[0] == deleted_uris[0]
+
+
+@pytest.mark.parametrize(
+    "name,mime",
+    [
+        ("scan.png", "image/png"),
+        ("notes.jpg", "image/jpeg"),
+        ("notes.jpeg", "image/jpeg"),
+        ("page.tiff", "image/tiff"),
+        ("renamed.pdf", "image/png"),
+    ],
+)
+def test_image_uploads_rejected_with_clear_message(client: TestClient, auth_headers_user1, name, mime):
+    """Regression (I1): images are rejected at upload (415) instead of failing in the worker."""
+    course = client.post(
+        "/api/courses", headers=auth_headers_user1, json={"name": "Image Reject"}
+    ).json()
+    res = client.post(
+        f"/api/courses/{course['id']}/documents",
+        headers=auth_headers_user1,
+        files={"file": (name, io.BytesIO(b"\x89PNG fake"), mime)},
+    )
+    assert res.status_code == 415
+    assert "Please upload a PDF" in res.json()["detail"]
+    docs = client.get(f"/api/courses/{course['id']}/documents", headers=auth_headers_user1)
+    assert docs.json() == []
+
+
+def test_loader_rejects_non_pdf_clearly(tmp_path):
+    """Regression (I1): the loader never hands an image to PdfReader."""
+    from app.ingestion.loader import DocumentLoadError, load_document_pages
+
+    img = tmp_path / "scan.png"
+    img.write_bytes(b"\x89PNG\r\n")
+    with pytest.raises(DocumentLoadError, match="only PDF files"):
+        load_document_pages(img)

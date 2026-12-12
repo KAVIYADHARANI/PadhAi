@@ -11,17 +11,14 @@ import { Document } from "../types";
 import {
   ALLOWED_EXTENSIONS,
   ALLOWED_MIME_TYPES,
+  IMAGE_UPLOAD_MESSAGE,
   MAX_UPLOAD_MB,
   api,
 } from "../services/api";
 
-const UPLOAD_EXTENSIONS = ALLOWED_EXTENSIONS ?? [".pdf", ".png", ".jpg", ".jpeg", ".tiff"];
-const UPLOAD_MIME_TYPES = ALLOWED_MIME_TYPES ?? [
-  "application/pdf",
-  "image/png",
-  "image/jpeg",
-  "image/tiff",
-];
+const UPLOAD_EXTENSIONS = ALLOWED_EXTENSIONS ?? [".pdf"];
+const UPLOAD_MIME_TYPES = ALLOWED_MIME_TYPES ?? ["application/pdf"];
+const IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".tif", ".tiff"];
 const UPLOAD_MAX_MB = MAX_UPLOAD_MB ?? 25;
 
 interface DocumentUploadProps {
@@ -120,6 +117,10 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
 
     // Validate type against backend-supported extensions and MIME types
     const lowerName = file.name.toLowerCase();
+    if (file.type.startsWith("image/") || IMAGE_EXTENSIONS.some((ext) => lowerName.endsWith(ext))) {
+      setError(IMAGE_UPLOAD_MESSAGE);
+      return;
+    }
     const hasAllowedExt = UPLOAD_EXTENSIONS.some((ext) => lowerName.endsWith(ext));
     if (!UPLOAD_MIME_TYPES.includes(file.type) && !hasAllowedExt) {
       setError(
@@ -251,7 +252,7 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
           {uploading ? "Uploading & queuing document..." : "Upload course syllabus or study materials"}
         </h4>
         <p className="text-xs text-muted max-w-sm mx-auto">
-          Drag and drop PDF textbooks, lecture slides, or scanned notes (PDF, PNG, JPG, TIFF up to {UPLOAD_MAX_MB}MB).
+          Drag and drop PDF textbooks, lecture slides, or notes (PDF only, up to {UPLOAD_MAX_MB}MB).
         </p>
       </div>
 
@@ -277,7 +278,7 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
           </div>
         ) : documents.length === 0 ? (
           <div className="p-6 rounded-xl border border-line bg-surface text-center text-xs text-muted shadow-sm">
-            No documents uploaded yet. Upload a PDF or notes file to get started.
+            No documents uploaded yet. Upload a PDF to get started.
           </div>
         ) : (
           <div className="space-y-2.5">

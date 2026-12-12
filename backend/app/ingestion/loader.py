@@ -122,6 +122,11 @@ def load_document_pages(
     if not path_obj.exists():
         raise DocumentLoadError(f"File not found: {file_path}")
 
+    if path_obj.suffix.lower() != ".pdf":
+        raise DocumentLoadError(
+            f"Unsupported document type '{path_obj.suffix or 'none'}': only PDF files can be processed."
+        )
+
     max_pages_limit = max_pages or settings.MAX_PAGES_PER_DOC
 
     try:

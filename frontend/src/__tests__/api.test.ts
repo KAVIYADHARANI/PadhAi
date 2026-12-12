@@ -20,7 +20,7 @@ describe("API Service Client", () => {
 
   it("exports upload limits and extensions conforming to backend specification", () => {
     expect(MAX_UPLOAD_MB).toBe(25);
-    expect(ALLOWED_EXTENSIONS).toEqual([".pdf", ".png", ".jpg", ".jpeg", ".tiff"]);
+    expect(ALLOWED_EXTENSIONS).toEqual([".pdf"]); // I1: images rejected until OCR exists
   });
 
   it("attaches Firebase Bearer token when user is authenticated", async () => {

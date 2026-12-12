@@ -18,14 +18,15 @@ logger = get_logger(__name__)
 
 router = APIRouter(prefix="/api/courses", tags=["courses"])
 
-ALLOWED_MIME_TYPES = {
-    "application/pdf",
-    "image/png",
-    "image/jpeg",
-    "image/tiff",
-}
-
-ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".tiff"}
+# Only PDFs are ingested: the loader reads documents with pypdf and the optional OCR engine
+# only runs on pages of a PDF. Images are rejected up front with a clear message instead of
+# being accepted and then failing in the worker.
+ALLOWED_MIME_TYPES = {"application/pdf"}
+ALLOWED_EXTENSIONS = {".pdf"}
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".tif", ".tiff"}
+IMAGE_UPLOAD_MESSAGE = (
+    "Image uploads (PNG, JPG, JPEG, TIFF) are not supported yet. Please upload a PDF; you can save or scan images to PDF first."
+)
 
 
 @router.post("", response_model=CourseResponse, status_code=status.HTTP_201_CREATED)
@@ -414,6 +415,12 @@ async def upload_document(
 
     filename = file.filename or "uploaded_file"
     ext = Path(filename).suffix.lower()
+
+    if ext in IMAGE_EXTENSIONS or (file.content_type or "").startswith("image/"):
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=IMAGE_UPLOAD_MESSAGE,
+        )
 
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(
