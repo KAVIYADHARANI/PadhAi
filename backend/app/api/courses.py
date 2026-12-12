@@ -11,7 +11,7 @@ from app.core.config import settings
 from app.core.logging import get_logger
 from app.core.quota import check_daily_llm_quota, check_rate_limit
 from app.core.storage import StorageBackend, get_storage
-from app.db.models import Course, Document, Topic, User
+from app.db.models import Chunk, ChunkTopic, Course, Document, Topic, User
 from app.db.session import get_db
 
 logger = get_logger(__name__)
@@ -75,8 +75,6 @@ def delete_course(
         BreakEvent,
         ChatMessageRecord,
         ChatThread,
-        Chunk,
-        ChunkTopic,
         Flashcard,
         Lesson,
         LessonProgress,
@@ -162,8 +160,6 @@ def delete_document(
     storage: StorageBackend = Depends(get_storage),
 ) -> None:
     """Deletes an individual document, its physical file, and all associated chunks (no orphans)."""
-    from app.db.models import Chunk, ChunkTopic
-
     doc = (
         db.query(Document)
         .filter(
@@ -228,25 +224,33 @@ def list_course_documents(
         .order_by(Document.created_at.desc())
         .all()
     )
-    responses: list[DocumentResponse] = []
-    for doc in docs:
-        c_count = len(doc.chunks) if doc.chunks else 0
-        resp = DocumentResponse(
-            id=doc.id,
-            course_id=doc.course_id,
-            filename=doc.filename,
-            size_bytes=doc.size_bytes,
-            pages=doc.pages,
-            pages_ocr=doc.pages_ocr,
-            ocr_avg_conf=doc.ocr_avg_conf,
-            status=doc.status,
-            error=doc.error,
-            chunks_count=c_count,
-            is_indexed=(doc.status == "ready" and c_count > 0),
-            created_at=doc.created_at,
+    return [DocumentResponse.model_validate(doc) for doc in docs]
+
+
+def _topic_responses(db: Session, topics: list[Topic]) -> list[TopicResponse]:
+    """Topics with their chunk count and pages, read without loading chunk text and vectors."""
+    pages: dict[int, list[int]] = {t.id: [] for t in topics}
+    for topic_id, page in (
+        db.query(ChunkTopic.topic_id, Chunk.page)
+        .join(Chunk, Chunk.id == ChunkTopic.chunk_id)
+        .filter(ChunkTopic.topic_id.in_(pages))
+    ):
+        pages[topic_id].append(page)
+    return [
+        TopicResponse(
+            id=t.id,
+            course_id=t.course_id,
+            name=t.name,
+            parent_id=t.parent_id,
+            module_name=t.module_name or "General Concepts",
+            description=t.description,
+            learning_objective=t.learning_objective,
+            grouping_method=t.grouping_method,
+            chunks_count=len(pages[t.id]),
+            pages=sorted({p for p in pages[t.id] if p}),
         )
-        responses.append(resp)
-    return responses
+        for t in topics
+    ]
 
 
 @router.get("/{course_id}/topics", response_model=list[TopicResponse])
@@ -265,24 +269,7 @@ def list_course_topics(
             detail="Course not found",
         )
     topics = db.query(Topic).filter(Topic.course_id == course_id).all()
-    responses: list[TopicResponse] = []
-    for t in topics:
-        chunk_pages = sorted(list({c.page for c in t.chunks if c.page}))
-        responses.append(
-            TopicResponse(
-                id=t.id,
-                course_id=t.course_id,
-                name=t.name,
-                parent_id=t.parent_id,
-                module_name=t.module_name or "General Concepts",
-                description=t.description,
-                learning_objective=t.learning_objective,
-                grouping_method=t.grouping_method,
-                chunks_count=len(t.chunks),
-                pages=chunk_pages,
-            )
-        )
-    return responses
+    return _topic_responses(db, topics)
 
 
 @router.post("/{course_id}/documents/{document_id}/reprocess", response_model=DocumentResponse)
@@ -351,7 +338,6 @@ async def reprocess_course_topics(
     """Re-extracts and normalizes syllabus topics across all existing course chunks."""
     from app.ai.harness.gateway import LLMGateway
     from app.ai.topics.topic_grouping import group_chunks_into_topics
-    from app.db.models import Chunk
 
     check_rate_limit(db, current_user.id, "generate")
     check_daily_llm_quota(db, current_user.id)
@@ -384,24 +370,7 @@ async def reprocess_course_topics(
         course_name=course.name,
     )
 
-    responses: list[TopicResponse] = []
-    for t in updated_topics:
-        chunk_pages = sorted(list({c.page for c in t.chunks if c.page}))
-        responses.append(
-            TopicResponse(
-                id=t.id,
-                course_id=t.course_id,
-                name=t.name,
-                parent_id=t.parent_id,
-                module_name=t.module_name or "General Concepts",
-                description=t.description,
-                learning_objective=t.learning_objective,
-                grouping_method=t.grouping_method,
-                chunks_count=len(t.chunks),
-                pages=chunk_pages,
-            )
-        )
-    return responses
+    return _topic_responses(db, updated_topics)
 
 
 @router.post(

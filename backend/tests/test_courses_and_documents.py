@@ -348,3 +348,30 @@ def test_loader_rejects_non_pdf_clearly(tmp_path):
     img.write_bytes(b"\x89PNG\r\n")
     with pytest.raises(DocumentLoadError, match="only PDF files"):
         load_document_pages(img)
+
+
+def test_document_and_topic_counts_do_not_load_the_chunks(client, auth_headers_user1, db_session):
+    from sqlalchemy import event
+
+    from app.db.models import Chunk, Course, Document, Topic
+
+    course_id = client.post(
+        "/api/courses", headers=auth_headers_user1, json={"name": "Counts"}
+    ).json()["id"]
+    owner = {"course_id": course_id, "user_id": db_session.get(Course, course_id).user_id}
+    chunks = [Chunk(page=p, text="t", **owner) for p in (2, 1, 2)]
+    doc = Document(file_uri="a.pdf", status="ready", chunks=chunks, **owner)
+    db_session.add_all([doc, Topic(course_id=course_id, name="Paging", chunks=chunks)])
+    db_session.commit()
+    db_session.expire_all()
+
+    loaded = []
+    event.listen(Chunk, "load", lambda chunk, _context: loaded.append(chunk))
+    listed = client.get(f"/api/courses/{course_id}/documents", headers=auth_headers_user1).json()
+    single = client.get(f"/api/documents/{doc.id}", headers=auth_headers_user1).json()
+    topics = client.get(f"/api/courses/{course_id}/topics", headers=auth_headers_user1).json()
+
+    for document in (listed[0], single):
+        assert (document["chunks_count"], document["is_indexed"]) == (3, True)
+    assert (topics[0]["chunks_count"], topics[0]["pages"]) == (3, [1, 2])
+    assert loaded == []
