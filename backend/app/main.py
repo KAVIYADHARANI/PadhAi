@@ -14,6 +14,7 @@ from app.ai.harness.usage import llm_usage_scope
 from app.api import buddy as api_buddy
 from app.api import chat as api_chat
 from app.api import courses as api_courses
+from app.api import dashboard as api_dashboard
 from app.api import documents as api_documents
 from app.api import flashcards as api_flashcards
 from app.api import lessons as api_lessons
@@ -105,6 +106,7 @@ app.include_router(api_documents.router)
 app.include_router(api_chat.router, dependencies=_llm_usage_deps)
 app.include_router(api_quizzes.router, dependencies=_llm_usage_deps)
 app.include_router(api_progress.router)
+app.include_router(api_dashboard.router)
 app.include_router(api_roadmap.router, dependencies=_llm_usage_deps)
 app.include_router(api_roadmap.alias_router, dependencies=_llm_usage_deps)
 app.include_router(api_lessons.router, dependencies=_llm_usage_deps)

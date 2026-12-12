@@ -522,6 +522,11 @@ export const api = {
     });
   },
 
+  // Dashboard summary across all courses (measured data only)
+  async getDashboardSummary(): Promise<DashboardSummary> {
+    return request<DashboardSummary>(`/api/dashboard`);
+  },
+
   // Weekly Recap
   async getWeeklyRecap(courseId: number): Promise<WeeklyRecapResponse> {
     return request<WeeklyRecapResponse>(`/api/courses/${courseId}/recap`);
@@ -537,6 +542,31 @@ export interface WeeklyRecapResponse {
   /** False when nothing was recorded in the 7-day window. */
   has_activity?: boolean;
   stats?: WeeklyRecapStats | null;
+}
+
+export interface DashboardTrendDay {
+  date: string;
+  focus_pct: number | null;
+  drowsy_minutes: number | null;
+  sessions: number;
+}
+
+export interface DashboardMasteryEntry {
+  topic_id: number;
+  topic: string;
+  course_id: number;
+  course_name: string;
+  mastery_pct: number;
+  attempts: number;
+}
+
+export interface DashboardSummary {
+  course_count: number;
+  due_cards: number;
+  focus_avg_7d: number | null;
+  streak_days: number;
+  trend: DashboardTrendDay[];
+  mastery: DashboardMasteryEntry[];
 }
 
 export interface WeeklyRecapStats {
