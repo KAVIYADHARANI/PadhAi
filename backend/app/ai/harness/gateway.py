@@ -247,6 +247,11 @@ class LLMGateway:
                     # Success!
                     cb.record_success()
                     response.retries = overall_retries
+                    # Exactly one usage row per served call, attributed to the provider
+                    # that actually answered (after any failover/retries).
+                    from app.ai.harness.usage import record_llm_call
+
+                    record_llm_call(request, response)
                     return response
 
                 except RateLimitExceededError as rle:

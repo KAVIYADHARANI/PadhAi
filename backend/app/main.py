@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.ai.harness.usage import llm_usage_scope
 from app.api import buddy as api_buddy
 from app.api import chat as api_chat
 from app.api import courses as api_courses
@@ -88,15 +89,19 @@ def health_check(db: Session = Depends(get_db)) -> dict:
 
 
 # Include API routers
+# Routers that can trigger LLM calls bind the authenticated user for central usage
+# accounting (llm_usage). All of their routes already require auth.
+_llm_usage_deps = [Depends(llm_usage_scope)]
+
 app.include_router(api_me.router)
-app.include_router(api_courses.router)
+app.include_router(api_courses.router, dependencies=_llm_usage_deps)
 app.include_router(api_documents.router)
-app.include_router(api_chat.router)
-app.include_router(api_quizzes.router)
+app.include_router(api_chat.router, dependencies=_llm_usage_deps)
+app.include_router(api_quizzes.router, dependencies=_llm_usage_deps)
 app.include_router(api_progress.router)
-app.include_router(api_roadmap.router)
-app.include_router(api_roadmap.alias_router)
-app.include_router(api_lessons.router)
-app.include_router(api_flashcards.router)
+app.include_router(api_roadmap.router, dependencies=_llm_usage_deps)
+app.include_router(api_roadmap.alias_router, dependencies=_llm_usage_deps)
+app.include_router(api_lessons.router, dependencies=_llm_usage_deps)
+app.include_router(api_flashcards.router, dependencies=_llm_usage_deps)
 app.include_router(api_sessions.router)
 app.include_router(api_buddy.router)

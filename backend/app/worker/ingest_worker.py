@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.embedding.embedder import Embedder, get_embedder
 from app.ai.harness.gateway import LLMGateway
+from app.ai.harness.usage import bind_usage_scope
 from app.ai.topics.topic_grouping import group_chunks_into_topics
 from app.core.config import settings
 from app.core.storage import StorageBackend, get_storage
@@ -143,13 +144,15 @@ async def process_document(
             course_name = course.name if course else "Course Material"
             llm_gw = gateway or LLMGateway()
             try:
-                await group_chunks_into_topics(
-                    course_id=document.course_id,
-                    chunks=created_chunks,
-                    gateway=llm_gw,
-                    db=db,
-                    course_name=course_name,
-                )
+                # Background work has no request scope: attribute LLM usage explicitly.
+                with bind_usage_scope(document.user_id, db):
+                    await group_chunks_into_topics(
+                        course_id=document.course_id,
+                        chunks=created_chunks,
+                        gateway=llm_gw,
+                        db=db,
+                        course_name=course_name,
+                    )
             except Exception as exc:
                 logging.getLogger("app.worker.ingest").warning(
                     "Topic grouping skipped or failed: %s", exc
