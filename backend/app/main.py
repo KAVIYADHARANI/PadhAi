@@ -1,9 +1,10 @@
 """FastAPI application entrypoint."""
 
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -66,6 +67,27 @@ app = FastAPI(
 
 # Initialize error monitoring hook
 setup_observability(app)
+
+_request_log = get_logger("app.request")
+
+
+@app.middleware("http")
+async def log_request_timing(request: Request, call_next):
+    """One log line per request: method, route template, status and latency (no query/body)."""
+    start = time.perf_counter()
+    response = await call_next(request)
+    route = request.scope.get("route")
+    path = getattr(route, "path", None) or "unmatched"
+    # For streaming (SSE) responses this is time-to-headers; the stream itself logs nothing here.
+    _request_log.info(
+        "%s %s -> %d",
+        request.method,
+        path,
+        response.status_code,
+        extra={"latency_ms": round((time.perf_counter() - start) * 1000, 1)},
+    )
+    return response
+
 
 # CORS configuration
 app.add_middleware(

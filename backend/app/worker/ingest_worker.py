@@ -13,6 +13,7 @@ import asyncio
 import concurrent.futures
 import logging
 import sys
+import time
 from pathlib import Path
 
 from sqlalchemy.orm import Session
@@ -69,6 +70,7 @@ async def process_document(
         # Inside try: a misconfigured embedder marks the document failed with a clear
         # error instead of leaving it stuck in "processing".
         embedder_engine = embedder or get_embedder()
+        t_start = time.perf_counter()
         with db.begin_nested():
             # 2. Resolve file path
             file_path: Path | str
@@ -87,6 +89,7 @@ async def process_document(
             )
 
             total_pages = len(pages)
+            t_extracted = time.perf_counter()
             ocr_pages_list = [p for p in pages if p.is_ocr]
             total_ocr_pages = len(ocr_pages_list)
 
@@ -119,7 +122,9 @@ async def process_document(
 
             # 5. Generate embeddings for all chunks
             chunk_texts = [item.text for item in chunk_data_items]
+            t_embed = time.perf_counter()
             embeddings = await embedder_engine.embed_texts(chunk_texts)
+            embed_s = time.perf_counter() - t_embed
 
             # 6. Scan for prompt injection and persist chunks with vectors
             created_chunks: list[Chunk] = []
@@ -142,6 +147,7 @@ async def process_document(
             db.flush()
 
             # 7. Group chunks into topics
+            t_topics = time.perf_counter()
             course = db.query(Course).filter(Course.id == document.course_id).first()
             course_name = course.name if course else "Course Material"
             llm_gw = gateway or LLMGateway()
@@ -160,6 +166,7 @@ async def process_document(
                     "Topic grouping skipped or failed: %s", exc
                 )
 
+            topics_s = time.perf_counter() - t_topics
             # 8. Update document metrics and ready status
             document.pages = total_pages
             document.pages_ocr = total_ocr_pages
@@ -169,11 +176,19 @@ async def process_document(
 
         db.commit()
         db.refresh(document)
+        total_s = time.perf_counter() - t_start
         logger.info(
-            "Document %d processed successfully: %d pages, %d chunks, status ready",
+            "Document %d processed successfully: %d pages, %d chunks, status ready "
+            "(extract %.2fs, embed %.2fs = %.2fs/page with %s, topics %.2fs, total %.2fs)",
             document.id,
             total_pages,
             len(chunk_data_items),
+            t_extracted - t_start,
+            embed_s,
+            embed_s / max(total_pages, 1),
+            type(embedder_engine).__name__,
+            topics_s,
+            total_s,
         )
         return document
 
