@@ -1,0 +1,92 @@
+{
+  "run_id": "20261212T210353Z_hybrid_k6_english_gate-current_rewrite-on_with-retrieval",
+  "purpose": "dry_run",
+  "status": "complete",
+  "started_at": "2026-12-12T21:03:53+00:00",
+  "finished_at": "2026-12-12T21:04:40+00:00",
+  "code": {
+    "commit": "0bb810422cc09d05a69e9847fe44cbe8d64210f5",
+    "code_sha256": "83a590bd6b762bb4b70901aa3691a48b0c3695557551f29cdd5ab0c8e687f587",
+    "uncommitted_code": false
+  },
+  "settings": {
+    "retrieval": "hybrid",
+    "fts_config": "english",
+    "top_k": 6,
+    "gate": "current",
+    "gate_signal": null,
+    "rewrite": "on",
+    "generation": "with_retrieval",
+    "closed_book_prompt": null,
+    "fallback": "off",
+    "provider": "groq",
+    "model_smart": "openai/gpt-oss-120b",
+    "model_fast": "openai/gpt-oss-20b",
+    "temperature": 0.0,
+    "repeats": 1,
+    "sample": null,
+    "seed": 0
+  },
+  "gate_params": {
+    "demo": {
+      "threshold": null,
+      "scope_threshold": null,
+      "convex": null,
+      "tuned_on": null
+    }
+  },
+  "calibration_source_run": null,
+  "app_settings": {
+    "RETRIEVAL_MIN_SCORE": null,
+    "PERSONA_PACK": "tanglish",
+    "LLM_MAX_RETRIES": 2,
+    "LLM_TIMEOUT_S": 30
+  },
+  "embedding": {
+    "provider": "local",
+    "model": "BAAI/bge-m3",
+    "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+    "device": "cpu"
+  },
+  "dataset": {
+    "file": "dry_run.jsonl",
+    "sha256": "4eb9428012b4000749ce9817c22b85d06802551e103ed0a9154cec7fcc6989b8",
+    "questions": 6
+  },
+  "corpus": [
+    {
+      "course_id": "demo",
+      "db_course_id": 4,
+      "pages": 3,
+      "pages_ocr": 0,
+      "chunks": 3,
+      "pages_with_chunks": 3,
+      "content_sha256": "e3a25330c8df9171d5d28632181691d961c06760cbbaa635e86938a73a9376b2",
+      "stored_tsv_rows": 3,
+      "reembed_min_cosine": 1.0,
+      "topics": 3,
+      "topics_with_description": 3,
+      "topic_grouping": [
+        "llm"
+      ]
+    }
+  ],
+  "prompt_sha256": {
+    "grounded": "f88f487d2d9e349a52fe61425ec3090407b6b2d86a8c69a64f301fa289f37119",
+    "general_knowledge": "346d97ac4517e53b9162e1c806f73202c51abdca39a4621a74d42d526321dabc"
+  },
+  "versions": {
+    "python": "3.11.15",
+    "os": "Windows-10-10.0.26300-SP0",
+    "torch": "2.15.0+cpu",
+    "sentence-transformers": "6.3.0",
+    "pgvector": "0.5.1",
+    "sqlalchemy": "2.1.6"
+  },
+  "planned_rows": 6,
+  "notes": [
+    "Router and input guard skipped; see app_path in each row.",
+    "Keyword scores are computed from heading and chunk text, not read from chunks.tsv (stored_tsv_rows shows how many chunks have it).",
+    "Scope latency excludes embedding the topics, which the app does on every fallback check."
+  ]
+}
