@@ -2,25 +2,14 @@
 .env
 .env.*
 !.env.example
-*.json
-!package.json
-!package-lock.json
-!**/package-lock.json
-!tsconfig*.json
-!firebase.json
-!lines.json
-!lines.*.json
-!tone_rules.json
-!.oxlintrc.json
-!cases.json
-!retrieval_set.json
-!router_set.json
-!attempt_history.json
-!expected_weak.json
+# Credentials (explicit patterns; JSON config/data files are tracked normally)
 firebase-admin*.json
 *-firebase-adminsdk-*.json
 *service-account*.json
 credentials*.json
+client_secret*.json
+*adminsdk*.json
+google-services.json
 *.pem
 *.key
 
