@@ -729,3 +729,27 @@ async def test_web_search_without_results_returns_no_links(reply):
 
     with patch("httpx.AsyncClient.get", new=AsyncMock(side_effect=[reply])):
         assert await DuckDuckGoSearchProvider().search("paging", "Paging", []) == []
+
+
+def test_lesson_chat_always_goes_to_the_tutor(client, db_session, auth_headers_user1):
+    """The section title "Practice Questions" used to route the message to the quiz helper."""
+    user, course, item = _seed_course_and_roadmap(db_session)
+    db_session.add(
+        Lesson(
+            course_id=course.id,
+            user_id=user.id,
+            roadmap_item_id=item.id,
+            task_id="d1_t1",
+            title="Trees",
+        )
+    )
+    db_session.commit()
+    with patch("app.ai.tutor.graph.run_write_action", new=AsyncMock()) as write:
+        res = client.post(
+            f"/api/courses/{course.id}/roadmap/{item.id}/tasks/d1_t1/lesson/chat",
+            headers=auth_headers_user1,
+            json={"message": "Why?", "current_section_title": "Practice Questions"},
+        )
+    assert res.status_code == 200, res.text
+    assert "Before I proceed" not in res.json()["reply"]
+    write.assert_not_called()

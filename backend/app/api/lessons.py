@@ -352,6 +352,8 @@ async def lesson_chat_tutor(
             "user_id": current_user.id,
             "course_id": course_id,
             "message": enriched_query,
+            # Fixed, because a section title such as "Practice Questions" would pick the quiz.
+            "intent": "tutor",
             "tone_context": tone_ctx,
         }
     )
