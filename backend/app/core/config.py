@@ -13,7 +13,7 @@ Process-level environment variables always take precedence over the file.
 
 from pathlib import Path
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Project root is two levels up: backend/app/core/ → backend/app/ → backend/ → root
@@ -42,6 +42,7 @@ class Settings(BaseSettings):
         "FIREBASE_AUTH_EMULATOR_HOST",
         "MODEL_VISION",
         "RETRIEVAL_MIN_SCORE",
+        "FALLBACK_SCOPE_THRESHOLD",
         "S3_ENDPOINT_URL",
         "S3_BUCKET_NAME",
         "S3_ACCESS_KEY_ID",
@@ -197,6 +198,23 @@ class Settings(BaseSettings):
     RETRIEVAL_MIN_SCORE: float | None = Field(
         default=None, description="Retrieval sufficiency gate score threshold"
     )
+    FALLBACK_ENABLED: bool = Field(
+        default=False,
+        description="Answer in-course questions the notes do not cover from general knowledge, labelled",
+    )
+    FALLBACK_SCOPE_THRESHOLD: float | None = Field(
+        default=None,
+        description="Min cosine(question, course topic) to count as in-course; required if FALLBACK_ENABLED",
+    )
+
+    @model_validator(mode="after")
+    def _fallback_needs_threshold(self) -> "Settings":
+        if self.FALLBACK_ENABLED and self.FALLBACK_SCOPE_THRESHOLD is None:
+            raise ValueError(
+                "FALLBACK_ENABLED=true needs FALLBACK_SCOPE_THRESHOLD. There is no default: "
+                "the threshold has to be tuned on labelled questions."
+            )
+        return self
 
     # Persona
     PERSONA_PACK: str = Field(

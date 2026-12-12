@@ -188,7 +188,7 @@ class ChatMessageItem(BaseModel):
     sources: list[SourceReference] = Field(default_factory=list)
     tone: str | None = None
     is_sufficient: bool = True
-    grounding_status: str = "grounded"
+    grounding_status: str | None = None  # None: user message, or saved before 011
     created_at: datetime
 
 

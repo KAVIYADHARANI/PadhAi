@@ -556,6 +556,9 @@ class ChatMessageRecord(Base):
     citations = Column(JSON, nullable=False, default=list)
     tone = Column(String(50), nullable=True)
     is_sufficient = Column(Boolean, default=True, nullable=False)
+    # Assistant replies only: grounded | unverified | insufficient | blocked | fallback.
+    # NULL for user messages and for rows created before 011.
+    grounding_status = Column(String(16), nullable=True)
     created_at = Column(
         DateTime(timezone=True),
         default=lambda: datetime.now(UTC),

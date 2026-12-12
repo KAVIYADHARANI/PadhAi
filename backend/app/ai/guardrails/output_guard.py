@@ -27,9 +27,20 @@ MD_IMAGE_PATTERN = re.compile(r"!\[.*?\]\(.*?\)")
 MD_LINK_PATTERN = re.compile(r"\[(.*?)\]\((https?://[^\s)]+)\)")
 RAW_URL_PATTERN = re.compile(r"https?://[^\s<>\"'()]+")
 HTML_TAG_PATTERN = re.compile(r"<[^>]+>")
+SOURCES_SECTION_PATTERN = re.compile(
+    r"(?:\n|\r\n)\s*\*{0,2}Sources?:?\*{0,2}[\s\S]*$", re.IGNORECASE
+)
 
 SAFE_VERIFY_FALLBACK = "I could not verify this answer against the source documents."
 EXCERPT_MAX_CHARS = 280
+
+
+def sanitize_markup(text: str) -> str:
+    """Strip Markdown images, external URLs and HTML from model output (link text is kept)."""
+    text = MD_IMAGE_PATTERN.sub("", text)
+    text = MD_LINK_PATTERN.sub(r"\1", text)
+    text = RAW_URL_PATTERN.sub("", text)
+    return HTML_TAG_PATTERN.sub("", text)
 
 
 def make_excerpt(text: str | None, max_chars: int = EXCERPT_MAX_CHARS) -> str | None:
@@ -82,10 +93,7 @@ def check_output_guardrails(
 
     # 1. Sanitize Markdown images, HTML, and external URLs
     original_text = reply
-    sanitized = MD_IMAGE_PATTERN.sub("", original_text)
-    sanitized = MD_LINK_PATTERN.sub(r"\1", sanitized)  # Keep anchor text, remove URL
-    sanitized = RAW_URL_PATTERN.sub("", sanitized)
-    sanitized = HTML_TAG_PATTERN.sub("", sanitized)
+    sanitized = sanitize_markup(original_text)
 
     if sanitized != original_text:
         audit_records.append(
@@ -135,9 +143,7 @@ def check_output_guardrails(
 
     # 3. Separate answer body from citations: remove inline citation brackets
     # Remove any pre-existing Sources section in the raw LLM output to avoid duplicates
-    clean_body = re.sub(
-        r"(?:\n|\r\n)\s*\*{0,2}Sources?:?\*{0,2}[\s\S]*$", "", sanitized, flags=re.IGNORECASE
-    ).strip()
+    clean_body = SOURCES_SECTION_PATTERN.sub("", sanitized).strip()
     # Strip inline citation markers like [doc p.3] or [p. 3] from the body
     clean_body = CITATION_PATTERN.sub("", clean_body)
     # Clean up double spaces or spaces before punctuation created by stripping inline citations

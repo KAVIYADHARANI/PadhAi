@@ -288,6 +288,7 @@ async def chat_with_tutor(
         citations=citations_list,
         tone=tone_str,
         is_sufficient=is_sufficient_bool,
+        grounding_status=grounding_status,
     )
     db.add(assistant_msg_record)
     thread.updated_at = datetime.now(UTC)

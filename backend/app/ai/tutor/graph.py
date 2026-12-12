@@ -15,7 +15,9 @@ Security & Grounding Guarantees:
 1. Fixed deterministic pipeline (no autonomous tool selection or arbitrary write tools).
 2. Uploaded documents wrapped in untrusted data delimiters.
 3. Chunks with injection_flag are explicitly labelled untrusted="true".
-4. If retrieval is insufficient, returns fixed refusal with 0 MODEL_SMART calls.
+4. If retrieval is insufficient, returns fixed refusal with 0 MODEL_SMART calls, unless
+   FALLBACK_ENABLED is true and the question is in the course's scope: then one labelled
+   general-knowledge answer without citations (see fallback.py).
 5. All [doc p.N] citations must map to retrieved source chunks; ungrounded answers
    fall back to a safe "could not verify" message.
 6. Guardrail events recorded to DB with layer, rule, action — NO message/document text.
@@ -34,7 +36,7 @@ from langgraph.graph import END, START, StateGraph
 from sqlalchemy.orm import Session
 
 from app.ai.actions.chat_actions import run_write_action
-from app.ai.embedding.embedder import get_embedder
+from app.ai.embedding.embedder import Embedder, get_embedder
 from app.ai.guardrails.input_guard import (
     GuardrailAuditRecord,
     check_input_guardrails,
@@ -45,7 +47,13 @@ from app.ai.harness.gateway import LLMGateway
 from app.ai.insights.insights_gen import generate_insights_summary
 from app.ai.router.router import format_confirmation_chip, route_message
 from app.ai.router.schemas import WRITE_AGENTS, RouteDecision
+from app.ai.tutor.fallback import (
+    answer_from_general_knowledge,
+    format_fallback_answer,
+    scope_similarity,
+)
 from app.buddy.tone import ToneContext, select_tone
+from app.core.config import settings
 from app.db.models import GuardrailEvent
 from app.persona.prompt_builder import build_tutor_system_prompt
 from app.retrieval.search import SearchResult, broad_course_search, hybrid_search, is_broad_query
@@ -296,6 +304,125 @@ def confirm_chip_node(state: TutorState) -> dict[str, Any]:
     }
 
 
+async def rewrite_query(gateway: LLMGateway, message: str) -> str:
+    """Rewrite a question into 2-4 search keywords with the fast model."""
+    rewrite_prompt = (
+        f"Rewrite this student question into 2-4 keywords for textbook index search. "
+        f"Question: {message}\nKeywords:"
+    )
+    rewrite_res = await gateway.chat_completion(
+        messages=[{"role": "user", "content": rewrite_prompt}],
+        role="fast",
+        temperature=0.0,
+        max_tokens=20,
+    )
+    return rewrite_res.text.strip()
+
+
+def build_answer_messages(
+    message: str,
+    results: list[SearchResult],
+    *,
+    tone_ctx: ToneContext | None = None,
+    integrity_directive: str | None = None,
+) -> tuple[list[dict[str, str]], str]:
+    """Build the grounded tutor prompt. Returns the chat messages and the chosen tone."""
+    formatted_chunks: list[str] = ["<study_material>"]
+    for chunk in results:
+        untrusted_str = "true" if chunk.injection_flag else "false"
+        formatted_chunks.append(
+            f'<document_chunk id="{chunk.chunk_id}" document="{chunk.document_name or ""}" '
+            f'page="{chunk.page}" heading="{chunk.heading_path or ""}" untrusted="{untrusted_str}">\n'
+            f"{chunk.text}\n"
+            f"</document_chunk>"
+        )
+    formatted_chunks.append("</study_material>")
+    context_block = "\n".join(formatted_chunks)
+
+    tone_ctx = tone_ctx or ToneContext()
+    chosen_tone = select_tone(tone_ctx)
+    system_prompt = build_tutor_system_prompt(
+        tone=chosen_tone,
+        english_only=(tone_ctx.user_tone_setting == "english_only"),
+    )
+    integrity_block = f"{integrity_directive}\n\n" if integrity_directive else ""
+    user_prompt = (
+        f"{integrity_block}{context_block}\n\n"
+        f"Student question: {message}\n\n"
+        f"Answer the question thoroughly, clearly, and concisely using the study materials above. "
+        f"Do not invent facts or extrapolate beyond what is supported. "
+        f"Write in clean, natural paragraphs. After each claim, cite the page it came from "
+        f"using the exact token [doc p.N], where N is the page attribute of the supporting "
+        f"document_chunk. Only cite pages that appear in the study materials above."
+    )
+    return [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_prompt},
+    ], chosen_tone
+
+
+def finalize_answer(raw_reply: str, chunks: list[SearchResult]) -> dict[str, Any]:
+    """Run guard_out's checks on a generated answer. Pure: no database writes."""
+    guard_res = check_output_guardrails(raw_reply, chunks)
+    if is_model_decline(guard_res.clean_answer):
+        # The model said the notes don't cover the question: a decline must not
+        # carry citations or a Sources list, and is recorded as insufficient.
+        return {
+            "final_reply": guard_res.clean_answer,
+            "clean_answer": guard_res.clean_answer,
+            "citations": [],
+            "sources": [],
+            "grounding_status": "insufficient",
+            "is_sufficient": False,
+            "audit_records": [
+                *guard_res.audit_records,
+                GuardrailAuditRecord(layer="output", rule="model_decline", action="refusal"),
+            ],
+        }
+    return {
+        "final_reply": guard_res.clean_reply,
+        "clean_answer": guard_res.clean_answer,
+        "citations": guard_res.citations,
+        "sources": guard_res.sources,
+        "grounding_status": "grounded" if guard_res.is_grounded else "unverified",
+        "audit_records": guard_res.audit_records,
+    }
+
+
+async def _fallback_reply(
+    state: TutorState, gateway: LLMGateway, q_vec: list[float], embedder: Embedder
+) -> dict[str, Any] | None:
+    """Labelled general-knowledge reply for an in-course question; None means abstain."""
+    similarity = await scope_similarity(
+        q_vec,
+        course_id=state["course_id"],
+        user_id=state["user_id"],
+        db=state["db"],
+        embedder=embedder,
+    )
+    threshold = settings.FALLBACK_SCOPE_THRESHOLD
+    if similarity is None or threshold is None or similarity < threshold:
+        return None
+    response, tone = await answer_from_general_knowledge(
+        gateway,
+        state["message"],
+        tone_ctx=state.get("tone_context"),
+        integrity_directive=state.get("academic_integrity_directive"),
+    )
+    answer = format_fallback_answer(response.text)
+    if answer is None:
+        return None
+    return {
+        "is_sufficient": False,
+        "grounding_status": "fallback",
+        "final_reply": answer,
+        "clean_answer": answer,
+        "citations": [],
+        "sources": [],
+        "tone": tone,
+    }
+
+
 async def tutor_node(state: TutorState) -> dict[str, Any]:
     """Retrieval, sufficiency gating, and grounded answer generation."""
     db: Session = state["db"]
@@ -333,17 +460,7 @@ async def tutor_node(state: TutorState) -> dict[str, Any]:
         # 2. If insufficient, attempt 1 query rewrite with fast model
         if not sufficiency.is_sufficient:
             try:
-                rewrite_prompt = (
-                    f"Rewrite this student question into 2-4 keywords for textbook index search. "
-                    f"Question: {message}\nKeywords:"
-                )
-                rewrite_res = await gateway.chat_completion(
-                    messages=[{"role": "user", "content": rewrite_prompt}],
-                    role="fast",
-                    temperature=0.0,
-                    max_tokens=20,
-                )
-                rewritten_query = rewrite_res.text.strip()
+                rewritten_query = await rewrite_query(gateway, message)
                 if rewritten_query:
                     vectors_r2 = await embedder.embed_texts([rewritten_query])
                     q_vec_r2 = vectors_r2[0] if vectors_r2 else q_vec
@@ -364,6 +481,17 @@ async def tutor_node(state: TutorState) -> dict[str, Any]:
 
     # 3. Gating check: fail closed without generating hallucinations
     if not sufficiency.is_sufficient:
+        # Optional labelled fallback. Not for broad "summarise the course" requests: without
+        # notes there is nothing to summarise.
+        if settings.FALLBACK_ENABLED and not is_broad:
+            fallback = await _fallback_reply(state, gateway, q_vec, embedder)
+            if fallback is not None:
+                records.append(
+                    GuardrailAuditRecord(
+                        layer="retrieval", rule="sufficiency_gate", action="labelled_fallback"
+                    )
+                )
+                return {**fallback, "retrieved_chunks": results, "audit_records": records}
         records.append(
             GuardrailAuditRecord(layer="retrieval", rule="sufficiency_gate", action="refusal")
         )
@@ -378,46 +506,17 @@ async def tutor_node(state: TutorState) -> dict[str, Any]:
             "audit_records": records,
         }
 
-    # 4. Format chunks with untrusted data delimiters
-    formatted_chunks: list[str] = ["<study_material>"]
-    for chunk in results:
-        untrusted_str = "true" if chunk.injection_flag else "false"
-        formatted_chunks.append(
-            f'<document_chunk id="{chunk.chunk_id}" document="{chunk.document_name or ""}" '
-            f'page="{chunk.page}" heading="{chunk.heading_path or ""}" untrusted="{untrusted_str}">\n'
-            f"{chunk.text}\n"
-            f"</document_chunk>"
-        )
-    formatted_chunks.append("</study_material>")
-    context_block = "\n".join(formatted_chunks)
-
-    # 5. Tone selection and prompt building
-    tone_ctx = state.get("tone_context") or ToneContext()
-    chosen_tone = select_tone(tone_ctx)
-    system_prompt = build_tutor_system_prompt(
-        tone=chosen_tone,
-        english_only=(tone_ctx.user_tone_setting == "english_only"),
+    # 4. Tone selection, untrusted-data delimiters and prompt building
+    messages, chosen_tone = build_answer_messages(
+        message,
+        results,
+        tone_ctx=state.get("tone_context"),
+        integrity_directive=state.get("academic_integrity_directive"),
     )
 
-    integrity_directive = state.get("academic_integrity_directive")
-    integrity_block = f"{integrity_directive}\n\n" if integrity_directive else ""
-
-    user_prompt = (
-        f"{integrity_block}{context_block}\n\n"
-        f"Student question: {message}\n\n"
-        f"Answer the question thoroughly, clearly, and concisely using the study materials above. "
-        f"Do not invent facts or extrapolate beyond what is supported. "
-        f"Write in clean, natural paragraphs. After each claim, cite the page it came from "
-        f"using the exact token [doc p.N], where N is the page attribute of the supporting "
-        f"document_chunk. Only cite pages that appear in the study materials above."
-    )
-
-    # 6. Call smart model
+    # 5. Call smart model
     llm_res = await gateway.chat_completion(
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
+        messages=messages,
         role="smart",
         temperature=0.2,
     )
@@ -449,24 +548,14 @@ def guard_out_node(state: TutorState) -> dict[str, Any]:
     else:
         raw_reply = state.get("raw_response", "")
         chunks = state.get("retrieved_chunks", [])
-        guard_res = check_output_guardrails(raw_reply, chunks)
-        final_reply = guard_res.clean_reply
-        clean_answer = guard_res.clean_answer
-        citations = guard_res.citations
-        sources = guard_res.sources
-        grounding_status = "grounded" if guard_res.is_grounded else "unverified"
-        records.extend(guard_res.audit_records)
-        if is_model_decline(clean_answer):
-            # The model said the notes don't cover the question: a decline must not
-            # carry citations or a Sources list, and is recorded as insufficient.
-            final_reply = clean_answer
-            citations = []
-            sources = []
-            grounding_status = "insufficient"
-            sufficient_override = False
-            records.append(
-                GuardrailAuditRecord(layer="output", rule="model_decline", action="refusal")
-            )
+        final = finalize_answer(raw_reply, chunks)
+        final_reply = final["final_reply"]
+        clean_answer = final["clean_answer"]
+        citations = final["citations"]
+        sources = final["sources"]
+        grounding_status = final["grounding_status"]
+        sufficient_override = final.get("is_sufficient")
+        records.extend(final["audit_records"])
 
     # Persist all audit events without text
     for r in records:

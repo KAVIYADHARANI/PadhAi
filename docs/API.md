@@ -93,7 +93,7 @@ When the backend runs locally, interactive docs are at `http://127.0.0.1:8000/do
 | `citations` | For example `["[doc p.3]"]` |
 | `tone` | The chosen tone |
 | `is_sufficient` | `false` for refusals and model declines |
-| `grounding_status` | One of `grounded`, `unverified`, `insufficient`, `blocked` |
+| `grounding_status` | One of `grounded`, `unverified`, `insufficient`, `blocked`, `fallback` (labelled general-knowledge answer, only with `FALLBACK_ENABLED=true`). In chat history it is `null` for user messages and for replies saved before migration `011` |
 | `agent`, `route_source`, `route_confidence` | Which helper answered, and how it was chosen |
 | `confirmation_chip`, `follow_up_chip`, `follow_up_agent`, `pending_action`, `action_result` | Confirmation and follow-up data for write actions |
 
