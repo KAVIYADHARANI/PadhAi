@@ -35,7 +35,17 @@ Write-Host "============================================================" -Foreg
 # 1. Pre-flight Checks
 if (-not (Test-Path $backendVenvPy)) {
     Write-Warning "Backend virtual environment not found at: $backendVenvPy"
-    Write-Warning "Please create it using: cd backend; uv venv --python 3.11; uv pip install -e '.[dev]'"
+    Write-Warning "Please create it using (see README step 9):"
+    Write-Warning "  cd backend; uv venv --python 3.11"
+    Write-Warning "  uv pip install --index-url https://download.pytorch.org/whl/cpu torch"
+    Write-Warning "  uv pip install -e '.[dev,local-embeddings]'"
+}
+
+# 1b. Root .env file (read by both backend and frontend)
+$envFile = Join-Path $rootDir ".env"
+if (-not (Test-Path $envFile)) {
+    Write-Error "Missing $envFile. Copy .env.example to .env and fill it in (see docs/SETUP_FOR_FRIENDS.md)."
+    exit 1
 }
 
 if (-not (Test-Path (Join-Path $frontendDir "node_modules"))) {

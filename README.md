@@ -167,56 +167,78 @@ PadhAi/
 
 ## 9. Installation Instructions
 
+New to the project? Follow [`docs/SETUP_FOR_FRIENDS.md`](docs/SETUP_FOR_FRIENDS.md): it walks through every step on Windows and macOS, including Firebase and common errors.
+
+**Prerequisites:** Git, Python 3.11, [`uv`](https://docs.astral.sh/uv/), Node.js 20+, Docker Desktop (runs Postgres + pgvector), about 10 GB free disk and 8 GB RAM (the local embedding model uses ~3 GB).
+
+**Windows (PowerShell):**
 ```powershell
-# 1. Backend virtual environment & dependencies (Python 3.11+)
+# 1. Backend: virtual environment, dependencies and local embeddings (CPU-only torch)
 cd backend
 uv venv --python 3.11
-uv pip install -e ".[dev]"
+uv pip install --index-url https://download.pytorch.org/whl/cpu torch
+uv pip install -e ".[dev,local-embeddings]"
 cd ..
 
-# 2. Frontend dependencies (Node.js 20+)
+# 2. Frontend
 cd frontend
 npm install
 cd ..
 ```
 
-See [`docs/DEVELOPMENT_SETUP.md`](docs/DEVELOPMENT_SETUP.md) for non-`uv` setup, optional packages (`indra-ocr`, `sentry-sdk`), and Windows troubleshooting.
+**macOS (Terminal):**
+```bash
+cd backend
+uv venv --python 3.11
+uv pip install -e ".[dev,local-embeddings]"   # macOS torch wheels are CPU builds already
+cd ../frontend
+npm install
+cd ..
+```
+
+`npm install` on npm 11 may print `allow-scripts` warnings for `esbuild` and `protobufjs`; they are harmless (the build does not need those install scripts).
+
+See [`docs/DEVELOPMENT_SETUP.md`](docs/DEVELOPMENT_SETUP.md) for non-`uv` setup and optional packages (`indra-ocr`, `sentry-sdk`).
 
 ---
 
 ## 10. Environment Configuration
 
-Copy `.env.example` to `.env` in the **repository root**. Both FastAPI (`pydantic-settings`) and Vite (`envDir: ".."`) read this single file automatically. Never commit `.env` or Firebase service-account JSONs.
+Copy `.env.example` to `.env` in the **repository root** (`copy .env.example .env` on Windows, `cp .env.example .env` on macOS). Both FastAPI (`pydantic-settings`) and Vite (`envDir: ".."`) read this single file. Every key in `.env.example` has a comment saying whether it is required and where to get it. Never commit `.env` or Firebase service-account JSONs.
 
-- **Database:** `DATABASE_URL=postgresql+psycopg://padhai:padhai@localhost:5433/padhai`
-- **Auth:** Configure real Firebase (`FIREBASE_PROJECT_ID`, `GOOGLE_APPLICATION_CREDENTIALS`, `VITE_FIREBASE_*`) **or** Emulator (`FIREBASE_AUTH_EMULATOR_HOST=localhost:9099`, `VITE_FIREBASE_AUTH_EMULATOR_HOST=localhost:9099`).
-- **LLM Gateway:** `LLM_CHAIN=groq,openrouter,google,cerebras` + at least one provider API key (`GROQ_API_KEY`, `OPENROUTER_API_KEY`, `GOOGLE_API_KEY`, `CEREBRAS_API_KEY`).
-- **Embeddings (development default: local, CPU):** `EMBED_PROVIDER=local`, `EMBED_MODEL=BAAI/bge-m3`, `EMBED_MODEL_REVISION=5617a9f61b028005a4858fdac845db406aefb181` (pinned), `EMBED_DIM=1024`, `USE_HALFVEC=true`. Install the optional extra with CPU-only torch:
+- **Database:** `DATABASE_URL=postgresql+psycopg://padhai:padhai@localhost:5433/padhai` (matches `docker-compose.yml`).
+- **Auth, choose one:**
+  - *Emulator (easiest, no Firebase account):* `docker compose up -d firebase-emulator`, then set `FIREBASE_PROJECT_ID=demo-padhai`, `FIREBASE_AUTH_EMULATOR_HOST=localhost:9099`, `VITE_FIREBASE_PROJECT_ID=demo-padhai`, `VITE_FIREBASE_AUTH_EMULATOR_HOST=localhost:9099`. Sign up with any email and password in the app; accounts are local and reset when the container is recreated.
+  - *Real Firebase:* `FIREBASE_PROJECT_ID`, `GOOGLE_APPLICATION_CREDENTIALS` (service-account JSON stored outside the repo) and the six `VITE_FIREBASE_*` web-app values. See the setup guide.
+- **LLM Gateway:** at least one of `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `GOOGLE_API_KEY`, `CEREBRAS_API_KEY` (free tiers exist). Without one, the app starts and uploads work, but chat, quizzes and flashcards fail.
+- **Embeddings (development default: local, CPU):** `EMBED_PROVIDER=local`, `EMBED_MODEL=BAAI/bge-m3`, `EMBED_MODEL_REVISION=5617a9f61b028005a4858fdac845db406aefb181` (pinned), `EMBED_DIM=1024`, `USE_HALFVEC=true`. Needs the `local-embeddings` extra from step 9; without it the backend refuses to start with a message saying so. Check it with:
   ```powershell
-  cd backend
-  uv pip install --python .venv\Scripts\python.exe --index-url https://download.pytorch.org/whl/cpu torch
-  uv pip install --python .venv\Scripts\python.exe -e ".[local-embeddings]"
-  ..\backend\.venv\Scripts\python.exe ..\scripts\check_embeddings.py   # 1024 dims + similarity sanity check
+  backend\.venv\Scripts\python.exe scripts\check_embeddings.py     # macOS: backend/.venv/bin/python scripts/check_embeddings.py
   ```
-  The first run downloads about 2.3 GB; the process peaks near 3 GB RAM. `torch` and `sentence-transformers` are **not** required dependencies.
+  The first run downloads about 2.3 GB; the process peaks near 3 GB RAM. `torch` and `sentence-transformers` are **not** required dependencies of the package.
 - **Embeddings (hosted, for deployment):** `EMBED_PROVIDER=huggingface` + `HF_TOKEN` (Hugging Face Inference; needs a plan with inference credits, an exhausted account returns HTTP 402). Providers are never switched automatically; a misconfigured provider stops the backend at startup.
 
 ---
 
 ## 11. Running the Frontend and Backend
 
-**Option A — Unified Windows Launcher:**
+**Option A — Windows launcher** (starts Docker Desktop if needed, Postgres, migrations, backend and frontend):
 ```powershell
 .\start_dev.ps1
 ```
 
-**Option B — Manual Two-Terminal Startup:**
-```powershell
-docker compose up -d postgres
-cd backend; .\.venv\Scripts\python.exe -m alembic upgrade head; .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+**Option B — Manual (Windows or macOS), three steps:**
+```bash
+docker compose up -d postgres            # add firebase-emulator if you use the emulator
+cd backend
+.venv/Scripts/python -m alembic upgrade head      # macOS: .venv/bin/python -m alembic upgrade head
+.venv/Scripts/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 # In a second terminal:
-cd frontend; npm run dev
+cd frontend
+npm run dev
 ```
+
+The backend takes 20 to 60 seconds to start the first time (it loads PyTorch); wait for `Application startup complete`.
 
 | Service | URL |
 |---|---|
