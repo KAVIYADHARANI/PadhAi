@@ -184,7 +184,7 @@ Tests use SQLite with replacement column types, so no Postgres is needed to run 
 7. **The camera stays in the browser.** Frames are processed in a Web Worker and closed. Only numbers reach the server ([PROJECT_CONTEXT.md §6](PROJECT_CONTEXT.md#6-privacy)).
 8. **There is no silent fallback for embeddings.**
    - The backend refuses to start without a working embedder, and it never switches provider by itself.
-   - Local BGE-M3 on CPU is an approved exception to the "no local models" rule (`.agent/rules/00-project.md`). No local LLMs are used.
+   - Local BGE-M3 on CPU is the one approved exception to the "no local models" rule. No local LLMs are used.
 9. **Free-tier friendly.**
    - All AI calls go through `LLMGateway`, which handles failover across providers, retries and a circuit breaker.
    - Per-user limits are stored in Postgres so they hold across workers.

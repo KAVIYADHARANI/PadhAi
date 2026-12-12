@@ -2,12 +2,11 @@
 
 SECURITY & BRAND RULE:
 Ensures platform and mascot brand strings ('PadhAI', 'Parama') do NOT appear
-outside the allowed files specified in .agent/rules/20-brand-persona.md:
+outside the allowed files (brand rule in CLAUDE.md):
 - frontend/src/brand.ts
 - backend/app/core/config.py
 - backend/app/persona/**
-- the docs: README.md, CLAUDE.md and the seven files in docs/
-- .agent/rules/**
+- the docs: README.md, CLAUDE.md and the files in docs/
 - .env.example
 - docker-compose.yml
 - backend/tests/**
@@ -30,7 +29,6 @@ ALLOWED_EXACT_FILES = {
     "docs/setup.md",
     "docs/operations.md",
     "docs/evaluation.md",
-    "docs/end_to_end_validation_report.md",
     "readme.md",
     "claude.md",
     ".env.example",
@@ -42,7 +40,6 @@ ALLOWED_EXACT_FILES = {
 ALLOWED_DIR_PREFIXES = (
     "backend/app/persona/",
     "backend/tests/",
-    ".agent/rules/",
 )
 
 IGNORED_DIR_PARTS = {

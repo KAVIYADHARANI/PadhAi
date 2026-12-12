@@ -9,7 +9,6 @@ For what PadhAI is and how it works, read [docs/PROJECT_CONTEXT.md](docs/PROJECT
 - `frontend/`: React + Vite + TypeScript app (`src/`).
 - `scripts/`: evaluation, load-test, re-embed and embedding-check scripts.
 - `eval/`: evaluation datasets; `eval/results/` is gitignored.
-- `.agent/rules/`: project rules for agents. Keep them; they still apply.
 - Docs: [README.md](README.md) and the seven files in [docs/](docs/). Each fact lives in one doc; link to it instead of copying it.
 - Code comments that cite "README Section N" or `BUILD_PLAYBOOK.md` mean the original design docs, now only in git history: see [ARCHITECTURE.md §6](docs/ARCHITECTURE.md#6-old-references-in-code-comments).
 
@@ -54,9 +53,18 @@ npm run build       # tsc && vite build
 **Design rules the code depends on**
 - Code decides; the LLM writes. Mastery, weak topics, SM-2, the plan, tone and focus scores are computed in code. The LLM only writes text from those results.
 - Show real errors. Do not add silent fallbacks. In particular, there is no silent fallback to the fake embedder: it needs `ALLOW_FAKE_EMBEDDER=true`.
-- Every database query is scoped by `user_id`.
-- Uploaded document text is untrusted. It goes through the injection scan and is never treated as instructions.
-- Brand: product names `PadhAI` and `Parama-AI` only. `backend/tests/test_brand_lint.py` fails the build on retired names outside its allowlist.
+- The user ID comes only from the verified Firebase token (`get_current_user`). Never take it from the request body, query parameters or model output.
+- Every database query on user data filters by `user_id` (and `course_id` where relevant) in SQL.
+- Uploaded document text is untrusted. It goes through the injection scan, is wrapped in data tags in prompts, and is never treated as instructions.
+- Never log message text or document text (`backend/app/core/logging.py` enforces this). Logs carry IDs, model, provider, timing, tokens and guardrail results.
+- Model output shown to users has external URLs, images and HTML stripped. Only `[doc p.N]` citations stay.
+- Fail closed: if validation fails or the budget runs out, return a clear "could not verify" reply, never an unchecked answer.
+- Camera frames never leave the browser. Only derived numbers are sent or stored.
+- All LLM calls go through `LLMGateway`. All embeddings go through `get_embedder()`. No local LLMs; local BGE-M3 on CPU is the only local model, and `torch` stays in the optional `[local-embeddings]` extra.
+- Read new model names, limits and provider URLs from config; do not hard-code them.
+- Persona changes wording, never facts. Tone is chosen by code rules, never by the LLM. Buddy lines come from the reviewed line bank (`lines.json`) and never diagnose ("you might be getting tired", not "you are sleepy").
+- Brand: the product is `PadhAI` and the mascot is `Parama-AI`. The names may appear only in `frontend/src/brand.ts`, the backend settings (`PRODUCT_NAME`, `MASCOT_NAME`), `backend/app/persona/`, tests, the docs and a few config files. Everywhere else, import them. `backend/tests/test_brand_lint.py` enforces this.
+- Before using a library API you are not sure about, read its official docs. Never invent function names or parameters.
 - Changing `EMBED_MODEL` or `EMBED_MODEL_REVISION` changes the vectors, and there is no script that re-embeds every chunk for a model change: documents must be uploaded again. `scripts/reembed_chunks.py` only replaces fake or missing vectors. It is a dry run by default; run `--apply --yes` only with the user's yes.
 
 **Safety with the user's environment**
