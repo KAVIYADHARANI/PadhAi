@@ -221,6 +221,7 @@ Add one line for every run, including dry runs. Dry runs are never results.
 | 2026-12-12 19:41 UTC | `8c48ee1` | Dry run | Same as above (current gate), after the citation and query-rewrite fixes and with "xenophytes" corrected to "xerophytes" | `20261212T194120Z_hybrid_k6_english_gate-current_rewrite-on_with-retrieval` |
 | 2026-12-12 19:42 UTC | `8c48ee1` | Dry run | Same as above (hand-set dense gate 0.6, fallback on with scope 0.4), after the citation and query-rewrite fixes and with "xenophytes" corrected to "xerophytes" | `20261212T194215Z_hybrid_k6_english_gate-calibrated-dense_rewrite-on_with-retrieval_fallback` |
 | 2026-12-12 19:46 UTC | `85d304f` | Dry run | Same as above, with the course and topic names given to the fallback | `20261212T194646Z_hybrid_k6_english_gate-calibrated-dense_rewrite-on_with-retrieval_fallback` |
+| 2026-12-12 20:07 and 20:12 UTC | `cb58813` | App check, not data | 8 throwaway questions **written by an AI** on the 44-page "Introduction to AI" PDF, to see that the new course works. Current gate: 7 of 8 rows. Dense gate 0.6 with fallback at scope 0.4 (hand-set): stopped after 4 of 8, before any fallback. OpenRouter ran out of credits. These questions must not go into the dataset | Not saved, on purpose |
 
 Before the first run, the scripts were checked on 2026-12-12 with placeholder questions, a **scripted fake AI model**, the real BGE-M3 and a throwaway Postgres database. That shows the code runs. Its numbers mean nothing and were not kept.
 
