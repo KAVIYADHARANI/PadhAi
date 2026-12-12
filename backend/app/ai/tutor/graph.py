@@ -413,6 +413,7 @@ async def _fallback_reply(
     threshold = settings.FALLBACK_SCOPE_THRESHOLD
     if similarity is None or threshold is None or similarity < threshold:
         return None
+    state["db"].commit()  # give the connection back while the AI answers
     response, tone = await answer_from_general_knowledge(
         gateway,
         state["message"],
@@ -470,6 +471,7 @@ async def tutor_node(state: TutorState) -> dict[str, Any]:
         # 2. If insufficient, attempt 1 query rewrite with fast model
         if not sufficiency.is_sufficient:
             try:
+                db.commit()  # give the connection back while the AI answers
                 rewritten_query = await rewrite_query(gateway, message)
                 if rewritten_query:
                     vectors_r2 = await embedder.embed_texts([rewritten_query])
@@ -525,6 +527,7 @@ async def tutor_node(state: TutorState) -> dict[str, Any]:
     )
 
     # 5. Call smart model
+    db.commit()  # give the connection back while the AI answers
     llm_res = await gateway.chat_completion(
         messages=messages,
         role="smart",

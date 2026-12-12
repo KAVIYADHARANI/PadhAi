@@ -202,6 +202,7 @@ async def generate_insights_summary(
         f"Keep it motivating and concise."
     )
 
+    db.commit()  # give the connection back while the AI answers
     try:
         response = await llm_gw.chat_completion(
             messages=[

@@ -251,6 +251,7 @@ async def generate_lesson_for_task(
     web_provider = get_web_search_provider()
     yt_provider = get_youtube_provider()
 
+    db.commit()  # give the connection back during the web and AI calls
     web_resources = await web_provider.search(
         query=task_desc,
         topic=topic_name,

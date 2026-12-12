@@ -346,6 +346,7 @@ async def generate_course_roadmap(
     )
 
     # 7. Use ONE MODEL_FAST call to write wording
+    db.commit()  # give the connection back while the AI answers
     wording_days = await _generate_wording_for_schedule(
         planned_days=planned_days,
         course=course,
@@ -441,6 +442,7 @@ async def replan_course_roadmap(
 
     # Generate wording only for newly planned uncompleted days
     if uncompleted_days:
+        db.commit()  # give the connection back while the AI answers
         wording_days = await _generate_wording_for_schedule(
             planned_days=uncompleted_days,
             course=course,

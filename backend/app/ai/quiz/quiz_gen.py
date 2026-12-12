@@ -223,6 +223,7 @@ async def generate_quiz(
     max_retries = 2
     saved_questions: list[Question] = list(existing) if not force_fresh else []
 
+    db.commit()  # give the connection back while the AI answers
     for attempt in range(max_retries + 1):
         try:
             result = await structured_caller.execute(

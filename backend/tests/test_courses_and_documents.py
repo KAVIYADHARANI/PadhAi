@@ -243,11 +243,15 @@ def test_upload_failure_cleans_up_file(
     monkeypatch.setattr(LocalStorageBackend, "save", tracking_save)
     monkeypatch.setattr(LocalStorageBackend, "delete", tracking_delete)
 
-    # Simulate database error on commit
-    def failing_commit(*args, **kwargs):
-        raise RuntimeError("Simulated DB failure")
-
     from sqlalchemy.orm import Session
+
+    orig_commit = Session.commit
+
+    # Simulate database error on the commit that saves the document row
+    def failing_commit(self):
+        if saved_uris:
+            raise RuntimeError("Simulated DB failure")
+        orig_commit(self)
 
     monkeypatch.setattr(Session, "commit", failing_commit)
 

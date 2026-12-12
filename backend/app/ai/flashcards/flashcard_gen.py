@@ -240,6 +240,7 @@ async def generate_flashcards_for_topic(
     ]
 
     structured_call = StructuredCall(gateway)
+    db.commit()  # give the connection back while the AI answers
     deck: FlashcardDeck = await structured_call.execute(
         schema=FlashcardDeck,
         messages=messages,

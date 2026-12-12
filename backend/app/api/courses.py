@@ -362,6 +362,7 @@ async def reprocess_course_topics(
         return []
 
     gateway = LLMGateway()
+    db.commit()  # give the connection back while the AI answers
     updated_topics = await group_chunks_into_topics(
         course_id=course_id,
         chunks=chunks,
@@ -437,6 +438,7 @@ async def upload_document(
             detail=f"Unsupported MIME type '{content_type}'. Allowed: {', '.join(sorted(ALLOWED_MIME_TYPES))}",
         )
 
+    db.commit()  # give the connection back while the upload is read
     # Read and check size
     file_bytes = await file.read()
     max_bytes = settings.MAX_UPLOAD_MB * 1024 * 1024

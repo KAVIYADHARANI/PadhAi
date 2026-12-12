@@ -185,32 +185,7 @@ async def chat_with_tutor(
             detail="Course not found",
         )
 
-    # 2. Find or create persistent chat thread
-    thread = (
-        db.query(ChatThread)
-        .filter(ChatThread.course_id == course_id, ChatThread.user_id == current_user.id)
-        .first()
-    )
-    if not thread:
-        thread = ChatThread(course_id=course_id, user_id=current_user.id)
-        db.add(thread)
-        db.flush()
-
-    # 3. Persist user message record
-    user_msg_record = ChatMessageRecord(
-        thread_id=thread.id,
-        user_id=current_user.id,
-        course_id=course_id,
-        role="user",
-        content=payload.message,
-        citations=[],
-        tone=None,
-        is_sufficient=True,
-    )
-    db.add(user_msg_record)
-    db.flush()
-
-    # 4. Build ToneContext from payload
+    # 2. Build ToneContext from payload
     tone_ctx = ToneContext(
         minutes_since_last_session=payload.minutes_since_last_session,
         recent_miss_count=payload.recent_miss_count,
@@ -221,20 +196,20 @@ async def chat_with_tutor(
         user_tone_setting=payload.user_tone_setting,
     )
 
-    # 5. Extract short conversation history (at most 3 previous messages, no document text)
-    recent_history: list[dict[str, str]] = []
-    if thread:
-        prior_messages = (
-            db.query(ChatMessageRecord)
-            .filter(ChatMessageRecord.thread_id == thread.id, ChatMessageRecord.id != user_msg_record.id)
-            .order_by(ChatMessageRecord.created_at.desc())
-            .limit(3)
-            .all()
+    # 3. Extract short conversation history (at most 3 previous messages, no document text)
+    prior_messages = (
+        db.query(ChatMessageRecord)
+        .filter(
+            ChatMessageRecord.course_id == course_id, ChatMessageRecord.user_id == current_user.id
         )
-        for m in reversed(prior_messages):
-            recent_history.append({"role": m.role, "content": m.content})
+        .order_by(ChatMessageRecord.created_at.desc())
+        .limit(3)
+        .all()
+    )
+    recent_history = [{"role": m.role, "content": m.content} for m in reversed(prior_messages)]
 
-    # 6. Invoke LangGraph
+    # 4. Invoke LangGraph
+    asked_at = datetime.now(UTC)
     initial_state = {
         "db": db,
         "user_id": current_user.id,
@@ -247,6 +222,7 @@ async def chat_with_tutor(
         "confirm_action": payload.action.model_dump() if payload.action else None,
     }
 
+    db.commit()  # give the connection back while the AI answers
     try:
         result = await tutor_app.ainvoke(initial_state)
     except AuthenticationError as exc:
@@ -278,7 +254,28 @@ async def chat_with_tutor(
     tone_str = result.get("tone", "patient")
     is_sufficient_bool = result.get("is_sufficient", True)
 
-    # 7. Persist assistant response record
+    # 5. Persist the question and the answer together, so a failed answer saves neither
+    thread = (
+        db.query(ChatThread)
+        .filter(ChatThread.course_id == course_id, ChatThread.user_id == current_user.id)
+        .first()
+    )
+    if not thread:
+        thread = ChatThread(course_id=course_id, user_id=current_user.id)
+        db.add(thread)
+        db.flush()
+    user_msg_record = ChatMessageRecord(
+        thread_id=thread.id,
+        user_id=current_user.id,
+        course_id=course_id,
+        role="user",
+        content=payload.message,
+        citations=[],
+        tone=None,
+        is_sufficient=True,
+        created_at=asked_at,
+    )
+    db.add(user_msg_record)
     assistant_msg_record = ChatMessageRecord(
         thread_id=thread.id,
         user_id=current_user.id,
@@ -294,7 +291,7 @@ async def chat_with_tutor(
     thread.updated_at = datetime.now(UTC)
     db.commit()
 
-    # 8. Check if client requested SSE streaming
+    # 6. Check if client requested SSE streaming
     is_stream = payload.stream or ("text/event-stream" in request.headers.get("accept", ""))
     if is_stream:
         async def event_generator() -> AsyncGenerator[str, None]:

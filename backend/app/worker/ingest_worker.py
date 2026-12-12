@@ -62,7 +62,6 @@ async def process_document(
     document.status = "processing"
     document.error = None
     db.commit()
-    db.refresh(document)
 
     storage_backend = storage or get_storage()
 
@@ -71,60 +70,61 @@ async def process_document(
         # error instead of leaving it stuck in "processing".
         embedder_engine = embedder or get_embedder()
         t_start = time.perf_counter()
+        # 2. Resolve file path
+        file_path: Path | str
+        if hasattr(storage_backend, "get_path"):
+            file_path = storage_backend.get_path(document.file_uri)
+        else:
+            file_path = document.file_uri
+
+        # 3. Load and extract pages (with text-layer check and OCR fallback)
+        pages = load_document_pages(
+            file_path=file_path,
+            ocr_mode=settings.OCR_MODE,
+            min_line_conf=settings.OCR_MIN_LINE_CONF,
+            max_pages=settings.MAX_PAGES_PER_DOC,
+            ocr_engine=ocr_engine,
+        )
+
+        total_pages = len(pages)
+        t_extracted = time.perf_counter()
+        ocr_pages_list = [p for p in pages if p.is_ocr]
+        total_ocr_pages = len(ocr_pages_list)
+
+        if total_ocr_pages > 0:
+            avg_conf = sum(p.avg_confidence for p in ocr_pages_list) / total_ocr_pages
+        else:
+            avg_conf = 1.0
+
+        # 4. Heading-aware chunking
+        chunk_data_items = chunk_document(
+            pages=pages,
+            target_min_tokens=400,
+            target_max_tokens=800,
+        )
+
+        if not chunk_data_items:
+            document.pages = total_pages
+            document.pages_ocr = total_ocr_pages
+            document.ocr_avg_conf = round(avg_conf, 4)
+            document.status = "failed"
+            document.error = "Document produced 0 readable text chunks. Ensure the document contains extractable text or clear scans."
+            db.commit()
+            db.refresh(document)
+            logger.warning("Document %d failed: 0 chunks extracted", document.id)
+            return document
+
+        # 5. Generate embeddings for all chunks
+        chunk_texts = [item.text for item in chunk_data_items]
+        t_embed = time.perf_counter()
+        embeddings = await embedder_engine.embed_texts(chunk_texts)
+        embed_s = time.perf_counter() - t_embed
+
+        # Writes start here, so no database connection is held during extraction and embedding.
         with db.begin_nested():
-            # 2. Resolve file path
-            file_path: Path | str
-            if hasattr(storage_backend, "get_path"):
-                file_path = storage_backend.get_path(document.file_uri)
-            else:
-                file_path = document.file_uri
-
-            # 3. Load and extract pages (with text-layer check and OCR fallback)
-            pages = load_document_pages(
-                file_path=file_path,
-                ocr_mode=settings.OCR_MODE,
-                min_line_conf=settings.OCR_MIN_LINE_CONF,
-                max_pages=settings.MAX_PAGES_PER_DOC,
-                ocr_engine=ocr_engine,
-            )
-
-            total_pages = len(pages)
-            t_extracted = time.perf_counter()
-            ocr_pages_list = [p for p in pages if p.is_ocr]
-            total_ocr_pages = len(ocr_pages_list)
-
-            if total_ocr_pages > 0:
-                avg_conf = sum(p.avg_confidence for p in ocr_pages_list) / total_ocr_pages
-            else:
-                avg_conf = 1.0
-
-            # 4. Heading-aware chunking
-            chunk_data_items = chunk_document(
-                pages=pages,
-                target_min_tokens=400,
-                target_max_tokens=800,
-            )
-
-            if not chunk_data_items:
-                document.pages = total_pages
-                document.pages_ocr = total_ocr_pages
-                document.ocr_avg_conf = round(avg_conf, 4)
-                document.status = "failed"
-                document.error = "Document produced 0 readable text chunks. Ensure the document contains extractable text or clear scans."
-                db.commit()
-                db.refresh(document)
-                logger.warning("Document %d failed: 0 chunks extracted", document.id)
-                return document
-
             # Clean up any existing chunks from previous runs for idempotent reprocessing
             db.query(Chunk).filter(Chunk.document_id == document.id).delete()
             db.flush()
-
-            # 5. Generate embeddings for all chunks
-            chunk_texts = [item.text for item in chunk_data_items]
-            t_embed = time.perf_counter()
-            embeddings = await embedder_engine.embed_texts(chunk_texts)
-            embed_s = time.perf_counter() - t_embed
 
             # 6. Scan for prompt injection and persist chunks with vectors
             created_chunks: list[Chunk] = []

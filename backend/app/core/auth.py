@@ -178,4 +178,6 @@ def get_current_user(
         db.refresh(user)
         logger.info("Created new user record. uid=%s", firebase_uid)
 
+    # End the transaction: the endpoint may need a second connection (rate limits, usage rows).
+    db.commit()
     return user
