@@ -1,6 +1,7 @@
 """Comprehensive tests for courses, documents, upload validation, and cross-user isolation."""
 
 import io
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -233,6 +234,28 @@ def test_restart_marks_interrupted_documents_as_failed(client, auth_headers_user
 
     assert [d.status for d in docs] == ["failed", "failed", "ready"]
     assert "Reprocess" in docs[0].error and docs[2].error is None
+
+
+def test_reprocess_is_refused_while_a_run_is_active(client, auth_headers_user1, db_session):
+    """Parallel runs stored every chunk several times."""
+    from app.db.models import Course, Document
+
+    course_id = client.post(
+        "/api/courses", headers=auth_headers_user1, json={"name": "Reprocess"}
+    ).json()["id"]
+    doc = Document(
+        course_id=course_id,
+        user_id=db_session.get(Course, course_id).user_id,
+        file_uri="a.pdf",
+        status="failed",
+    )
+    db_session.add(doc)
+    db_session.commit()
+    url = f"/api/courses/{course_id}/documents/{doc.id}/reprocess"
+    with patch("app.api.courses._run_ingestion_background") as run:
+        codes = [client.post(url, headers=auth_headers_user1).status_code for _ in range(2)]
+    assert codes == [200, 409]
+    assert run.call_count == 1
 
 
 def test_upload_failure_cleans_up_file(

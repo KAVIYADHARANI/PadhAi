@@ -316,7 +316,11 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
                   {renderStatusBadge(doc)}
                   <button
                     onClick={() => handleReprocess(doc.id)}
-                    disabled={reprocessingId === doc.id || doc.status === "processing"}
+                    disabled={
+                      reprocessingId === doc.id ||
+                      doc.status === "queued" ||
+                      doc.status === "processing"
+                    }
                     title="Reprocess document"
                     className="p-1.5 rounded-lg text-muted hover:text-heading hover:bg-codeblock transition disabled:opacity-40 text-xs font-semibold min-h-[44px]"
                   >

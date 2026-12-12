@@ -294,6 +294,7 @@ def reprocess_document(
     db: Session = Depends(get_db),
 ) -> DocumentResponse:
     """Safely re-extracts, chunks, embeds, and updates topics for an existing document."""
+    check_rate_limit(db, current_user.id, "upload")
     doc = (
         db.query(Document)
         .filter(
@@ -309,9 +310,18 @@ def reprocess_document(
             detail="Document not found in this course",
         )
 
-    doc.status = "queued"
-    doc.error = None
+    # One UPDATE decides, so two clicks at the same time cannot both start a run.
+    started = (
+        db.query(Document)
+        .filter(Document.id == doc.id, Document.status.not_in(("queued", "processing")))
+        .update({"status": "queued", "error": None}, synchronize_session=False)
+    )
     db.commit()
+    if not started:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This document is already being processed.",
+        )
     db.refresh(doc)
 
     background_tasks.add_task(_run_ingestion_background, doc.id)
@@ -342,6 +352,9 @@ async def reprocess_course_topics(
     from app.ai.harness.gateway import LLMGateway
     from app.ai.topics.topic_grouping import group_chunks_into_topics
     from app.db.models import Chunk
+
+    check_rate_limit(db, current_user.id, "generate")
+    check_daily_llm_quota(db, current_user.id)
 
     course = (
         db.query(Course).filter(Course.id == course_id, Course.user_id == current_user.id).first()

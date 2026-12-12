@@ -46,7 +46,7 @@ When the backend runs locally, interactive docs are at `http://127.0.0.1:8000/do
 | GET | `/api/courses/{course_id}/documents` | List documents with `status`, `pages`, `pages_ocr`, `ocr_avg_conf`, `chunks_count`, `is_indexed` |
 | GET | `/api/documents/{document_id}` | One document's status (`queued`, `processing`, `ready`, `failed` with `error`). The UI polls this. |
 | DELETE | `/api/courses/{course_id}/documents/{document_id}` | Delete a document, its file, chunks and topic links → `204` |
-| POST | `/api/courses/{course_id}/documents/{document_id}/reprocess` | Process a stored document again (needs the original file on disk) |
+| POST | `/api/courses/{course_id}/documents/{document_id}/reprocess` | Process a stored document again (needs the original file on disk). `409` while a run is active |
 | GET | `/api/courses/{course_id}/topics` | Topics with `module_name`, `description`, `learning_objective`, `chunks_count`, `pages`, `grouping_method` (`llm` or `heuristic`) |
 | POST | `/api/courses/{course_id}/reprocess-topics` | Run topic grouping again over the course's chunks |
 | GET | `/api/courses/{course_id}/recap` | Weekly recap: numbers (`stats`, `has_activity`) plus a short summary. There is no AI call when there was no activity. |
