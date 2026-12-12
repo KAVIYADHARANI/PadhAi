@@ -146,6 +146,14 @@ class Settings(BaseSettings):
         default="https://router.huggingface.co/hf-inference/models/{model}/pipeline/feature-extraction",
         description="Hosted feature-extraction endpoint; {model} is replaced by EMBED_MODEL",
     )
+    EMBED_MODEL_REVISION: str = Field(
+        default="5617a9f61b028005a4858fdac845db406aefb181",
+        description="Pinned Hugging Face commit of EMBED_MODEL for local loading (BAAI/bge-m3, 2024-07-03)",
+    )
+    EMBED_LOCAL_BATCH_SIZE: int = Field(
+        default=8, description="Texts per forward pass for the local embedder (keeps CPU RAM bounded)"
+    )
+    EMBED_LOCAL_DEVICE: str = Field(default="cpu", description="torch device for the local embedder")
     ALLOW_FAKE_EMBEDDER: bool = Field(
         default=False,
         description="Permit EMBED_PROVIDER=fake (hash vectors, not semantic). Tests/offline evals only.",

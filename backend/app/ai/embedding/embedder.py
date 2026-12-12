@@ -11,6 +11,7 @@ import hashlib
 import logging
 import math
 import struct
+import threading
 from typing import Any, Protocol
 
 import httpx
@@ -246,11 +247,18 @@ class BGEEmbedder:
         return [vec for vec in results if vec is not None]
 
 
-_HF_MODEL_CACHE: dict[str, Any] = {}
+_HF_MODEL_CACHE: dict[tuple[str, str, str], Any] = {}
+_HF_MODEL_LOCK = threading.Lock()
 
 
 class HuggingFaceBGEEmbedder:
-    """Local Hugging Face BGE-M3 embedder via sentence-transformers with caching and 1024-dim validation."""
+    """Local BGE-M3 via sentence-transformers (EMBED_PROVIDER=local).
+
+    - Pinned revision (EMBED_MODEL_REVISION); device from EMBED_LOCAL_DEVICE (default cpu).
+    - The model is loaded once per process (guarded by a lock) and shared by all instances.
+    - Texts are encoded in small batches (EMBED_LOCAL_BATCH_SIZE) to bound peak RAM.
+    - No fallback: load or inference errors raise EmbeddingProviderError.
+    """
 
     def __init__(
         self,
@@ -258,50 +266,53 @@ class HuggingFaceBGEEmbedder:
         expected_dim: int | None = None,
         cache: CacheInterface | None = None,
         device: str | None = None,
-        batch_size: int = 32,
+        batch_size: int | None = None,
+        revision: str | None = None,
     ) -> None:
         self.model_name = model_name or settings.effective_embed_model
         self.expected_dim = expected_dim or settings.effective_embed_dim
         self.cache = cache or InMemoryCache()
-        self.batch_size = batch_size
-        self._device = device
+        self.batch_size = batch_size or settings.EMBED_LOCAL_BATCH_SIZE
+        self.device = device or settings.EMBED_LOCAL_DEVICE or "cpu"
+        self.revision = revision if revision is not None else settings.EMBED_MODEL_REVISION
 
-    def _resolve_device(self) -> str:
-        """Autodetect CUDA/GPU availability and fall back safely to CPU."""
-        if self._device:
-            return self._device
-        try:
-            import torch
-
-            if torch.cuda.is_available():
-                return "cuda"
-        except (ImportError, Exception):
-            pass
-        return "cpu"
+    def _cache_key_model(self) -> str:
+        return f"{self.model_name}@{self.revision or 'main'}"
 
     def _get_model(self) -> Any:
-        """Load and cache the SentenceTransformer model instance on startup/first call."""
-        global _HF_MODEL_CACHE
-        if self.model_name in _HF_MODEL_CACHE:
-            return _HF_MODEL_CACHE[self.model_name]
-
-        device = self._resolve_device()
-        logger.info(
-            "Loading local Hugging Face embedding model '%s' on device '%s'...",
-            self.model_name,
-            device,
-        )
-        try:
-            from sentence_transformers import SentenceTransformer
-
-            model = SentenceTransformer(self.model_name, device=device)
-            _HF_MODEL_CACHE[self.model_name] = model
+        """Return the process-wide model, loading it on first use (thread-safe)."""
+        key = (self.model_name, self.revision, self.device)
+        model = _HF_MODEL_CACHE.get(key)
+        if model is not None:
             return model
-        except Exception as exc:
-            logger.error("Failed to load SentenceTransformer for '%s': %s", self.model_name, exc)
-            raise EmbeddingProviderError(
-                f"Failed to load local Hugging Face model '{self.model_name}': {exc}"
-            ) from exc
+        with _HF_MODEL_LOCK:
+            model = _HF_MODEL_CACHE.get(key)
+            if model is not None:
+                return model
+            logger.info(
+                "Loading local embedding model '%s' (revision %s) on '%s'...",
+                self.model_name,
+                self.revision or "main",
+                self.device,
+            )
+            try:
+                from sentence_transformers import SentenceTransformer
+            except ImportError as exc:
+                raise EmbeddingConfigError(
+                    "EMBED_PROVIDER=local needs the optional extra: "
+                    'install with  uv pip install -e ".[local-embeddings]"  (CPU torch is enough).'
+                ) from exc
+            try:
+                model = SentenceTransformer(
+                    self.model_name, device=self.device, revision=self.revision or None
+                )
+            except Exception as exc:
+                raise EmbeddingProviderError(
+                    f"Failed to load local embedding model '{self.model_name}' "
+                    f"(revision {self.revision or 'main'}): {exc}"
+                ) from exc
+            _HF_MODEL_CACHE[key] = model
+            return model
 
     async def embed_texts(self, texts: list[str]) -> list[list[float]]:
         """Embeds texts in batches using local BGE-M3, checking cache and validating 1024-dim output."""
@@ -314,7 +325,7 @@ class HuggingFaceBGEEmbedder:
 
         # 1. Check cache
         for idx, text in enumerate(texts):
-            cache_key = make_embedding_cache_key(text, "huggingface", self.model_name)
+            cache_key = make_embedding_cache_key(text, "local", self._cache_key_model())
             cached_vec = self.cache.get(cache_key)
             if cached_vec is not None:
                 if len(cached_vec) != self.expected_dim:
@@ -330,22 +341,35 @@ class HuggingFaceBGEEmbedder:
         if not uncached_texts:
             return [vec for vec in results if vec is not None]
 
-        # 2. Local model inference in thread pool to avoid blocking async loop
-        model = self._get_model()
+        # 2. Load (first call only) and run inference off the event loop, in small batches.
         import asyncio
 
-        def _encode_batch(batch: list[str]) -> list[list[float]]:
-            embeddings = model.encode(
-                batch,
-                batch_size=self.batch_size,
-                normalize_embeddings=True,
-                show_progress_bar=False,
-            )
+        model = await asyncio.to_thread(self._get_model)
+
+        def _encode(batch: list[str]) -> list[list[float]]:
+            try:
+                embeddings = model.encode(
+                    batch,
+                    batch_size=self.batch_size,
+                    normalize_embeddings=True,
+                    show_progress_bar=False,
+                    convert_to_numpy=True,
+                )
+            except Exception as exc:
+                raise EmbeddingProviderError(f"Local embedding inference failed: {exc}") from exc
             if hasattr(embeddings, "tolist"):
                 return embeddings.tolist()
             return [list(map(float, row)) for row in embeddings]
 
-        raw_vectors = await asyncio.to_thread(_encode_batch, uncached_texts)
+        raw_vectors: list[list[float]] = []
+        for start in range(0, len(uncached_texts), self.batch_size):
+            raw_vectors.extend(
+                await asyncio.to_thread(_encode, uncached_texts[start : start + self.batch_size])
+            )
+        if len(raw_vectors) != len(uncached_texts):
+            raise EmbeddingProviderError(
+                f"Local embedder returned {len(raw_vectors)} vectors for {len(uncached_texts)} texts"
+            )
 
         # 3. Validate dimension and populate cache
         for text_str, orig_idx, vec in zip(
@@ -357,7 +381,7 @@ class HuggingFaceBGEEmbedder:
                     f"expected {self.expected_dim}, got {len(vec)}"
                 )
             results[orig_idx] = vec
-            cache_key = make_embedding_cache_key(text_str, "huggingface", self.model_name)
+            cache_key = make_embedding_cache_key(text_str, "local", self._cache_key_model())
             self.cache.set(cache_key, vec)
 
         return [vec for vec in results if vec is not None]

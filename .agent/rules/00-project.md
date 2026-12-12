@@ -16,7 +16,8 @@ You are building PadhAI. The design source of truth is /README.md. If a task con
 - Backend: Python 3.11+, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2, LangGraph.
 - Frontend: React 18, Vite, TypeScript, Tailwind, Recharts.
 - DB: Postgres + pgvector (halfvec 1024). Embeddings: BGE-M3, dense only; lexical via tsvector.
-- No local models, no Ollama, no GPU. All LLM and embedding calls go through LLMGateway.
+- No local models, no Ollama, no GPU. All LLM calls go through LLMGateway; embeddings go through `get_embedder()` (app/ai/embedding/embedder.py).
+- Approved exception (2026-12-12): local BGE-M3 embeddings (`EMBED_PROVIDER=local`, `BAAI/bge-m3` pinned to revision `5617a9f61b028005a4858fdac845db406aefb181`), CPU only. `torch` and `sentence-transformers` stay in the optional `[local-embeddings]` extra, never in required dependencies. The hosted provider (`EMBED_PROVIDER=huggingface`) stays supported for deployment; never switch providers automatically or fall back silently. No local LLMs.
 
 ## Libraries and APIs
 - Before using Indra OCR, Rive, MediaPipe, LangGraph, Firebase Admin, or any library you are not certain about, read its official documentation or package README first. Never invent function names or parameters. If you cannot verify an API, say so and ask.

@@ -77,7 +77,7 @@ Students studying from dense textbooks, lecture slides, and scanned notes often 
 - **Backend:** Python 3.11+, FastAPI, Uvicorn, SQLAlchemy 2, Alembic (`001`–`008`), Pydantic v2 (`pydantic-settings`), LangGraph, `pypdf`, optional `indra-ocr`
 - **Database:** PostgreSQL 16 + `pgvector` (`halfvec(1024)` HNSW + `tsvector` GIN); SQLite column variants for offline tests
 - **Authentication:** Firebase Authentication (Email/Password + Google) verified server-side with `firebase-admin` + Auth Emulator support
-- **AI & Search:** `LLMGateway` (Groq, OpenRouter, Google AI Studio, Cerebras), `BAAI/bge-m3` (`sentence-transformers` local or OpenRouter/Groq API), DuckDuckGo / Tavily, YouTube Data API v3
+- **AI & Search:** `LLMGateway` (Groq, OpenRouter, Google AI Studio, Cerebras), `BAAI/bge-m3` (local `sentence-transformers` on CPU by default; hosted Hugging Face Inference or OpenRouter/Groq optional), DuckDuckGo / Tavily, YouTube Data API v3
 
 ---
 
@@ -191,7 +191,15 @@ Copy `.env.example` to `.env` in the **repository root**. Both FastAPI (`pydanti
 - **Database:** `DATABASE_URL=postgresql+psycopg://padhai:padhai@localhost:5433/padhai`
 - **Auth:** Configure real Firebase (`FIREBASE_PROJECT_ID`, `GOOGLE_APPLICATION_CREDENTIALS`, `VITE_FIREBASE_*`) **or** Emulator (`FIREBASE_AUTH_EMULATOR_HOST=localhost:9099`, `VITE_FIREBASE_AUTH_EMULATOR_HOST=localhost:9099`).
 - **LLM Gateway:** `LLM_CHAIN=groq,openrouter,google,cerebras` + at least one provider API key (`GROQ_API_KEY`, `OPENROUTER_API_KEY`, `GOOGLE_API_KEY`, `CEREBRAS_API_KEY`).
-- **Embeddings:** `EMBED_PROVIDER=huggingface`, `EMBED_MODEL=BAAI/bge-m3`, `EMBED_DIM=1024`, `USE_HALFVEC=true`.
+- **Embeddings (development default: local, CPU):** `EMBED_PROVIDER=local`, `EMBED_MODEL=BAAI/bge-m3`, `EMBED_MODEL_REVISION=5617a9f61b028005a4858fdac845db406aefb181` (pinned), `EMBED_DIM=1024`, `USE_HALFVEC=true`. Install the optional extra with CPU-only torch:
+  ```powershell
+  cd backend
+  uv pip install --python .venv\Scripts\python.exe --index-url https://download.pytorch.org/whl/cpu torch
+  uv pip install --python .venv\Scripts\python.exe -e ".[local-embeddings]"
+  ..\backend\.venv\Scripts\python.exe ..\scripts\check_embeddings.py   # 1024 dims + similarity sanity check
+  ```
+  The first run downloads about 2.3 GB; the process peaks near 3 GB RAM. `torch` and `sentence-transformers` are **not** required dependencies.
+- **Embeddings (hosted, for deployment):** `EMBED_PROVIDER=huggingface` + `HF_TOKEN` (Hugging Face Inference; needs a plan with inference credits, an exhausted account returns HTTP 402). Providers are never switched automatically; a misconfigured provider stops the backend at startup.
 
 ---
 

@@ -26,7 +26,7 @@ Key settings in `.env`:
    - *Option A (Real Firebase):* Set `FIREBASE_PROJECT_ID`, `GOOGLE_APPLICATION_CREDENTIALS` (absolute path outside the repo), and `VITE_FIREBASE_*` keys; leave `FIREBASE_AUTH_EMULATOR_HOST` and `VITE_FIREBASE_AUTH_EMULATOR_HOST` empty.
    - *Option B (Auth Emulator):* Set `FIREBASE_AUTH_EMULATOR_HOST=localhost:9099` and `VITE_FIREBASE_AUTH_EMULATOR_HOST=localhost:9099`, and run `firebase emulators:start --only auth`.
 3. **LLM Providers:** Set at least one of `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `GOOGLE_API_KEY`, or `CEREBRAS_API_KEY` matching `LLM_CHAIN`.
-4. **Embeddings:** Defaults to local Hugging Face `BAAI/bge-m3` (`EMBED_PROVIDER=huggingface`, `EMBED_MODEL=BAAI/bge-m3`, `EMBED_DIM=1024`). Set `EMBED_PROVIDER=openrouter` (or `groq`) for hosted embeddings, or `fake` for offline testing.
+4. **Embeddings:** Development uses local `BAAI/bge-m3` on CPU (`EMBED_PROVIDER=local`, revision pinned by `EMBED_MODEL_REVISION`, `EMBED_DIM=1024`). Install CPU torch then the extra: `uv pip install --index-url https://download.pytorch.org/whl/cpu torch` and `uv pip install -e ".[local-embeddings]"`; verify with `scripts/check_embeddings.py`. `EMBED_PROVIDER=huggingface` (+ `HF_TOKEN`) uses hosted Hugging Face Inference. `fake` is refused unless `ALLOW_FAKE_EMBEDDER=true` (tests only); the backend will not start without a working embedding configuration.
 
 ---
 
