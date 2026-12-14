@@ -49,9 +49,9 @@ class BGEEmbedder:
         timeout_s: float = 30.0,
         batch_size: int = 32,
     ) -> None:
-        self.provider = provider or settings.EMBED_PROVIDER or "default"
-        self.model = model or settings.EMBED_MODEL
-        self.expected_dim = expected_dim or settings.EMBED_DIM
+        self.provider = provider or settings.effective_embed_provider or "default"
+        self.model = model or settings.effective_embed_model
+        self.expected_dim = expected_dim or settings.effective_embed_dim
         self.cache = cache or InMemoryCache()
         self.timeout_s = timeout_s
         self.batch_size = batch_size

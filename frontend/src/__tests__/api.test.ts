@@ -20,8 +20,7 @@ describe("API Service Client", () => {
 
   it("exports upload limits and extensions conforming to backend specification", () => {
     expect(MAX_UPLOAD_MB).toBe(25);
-    expect(ALLOWED_EXTENSIONS).toContain(".pdf");
-    expect(ALLOWED_EXTENSIONS).toContain(".txt");
+    expect(ALLOWED_EXTENSIONS).toEqual([".pdf", ".png", ".jpg", ".jpeg", ".tiff"]);
   });
 
   it("attaches Firebase Bearer token when user is authenticated", async () => {
@@ -247,5 +246,80 @@ describe("API Service Client", () => {
     expect(docs[0].id).toBe(1);
     expect(docs[0].status).toBe("ready");
     expect(docs[0].filename).toBe("syllabus.pdf");
+  });
+
+  it("posts break telemetry to /api/sessions/{id}/breaks", async () => {
+    vi.mocked(firebaseService.getAuthToken).mockResolvedValueOnce("token");
+
+    let requestedUrl = "";
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      requestedUrl = url;
+      return Promise.resolve({
+        ok: true,
+        status: 201,
+        json: () =>
+          Promise.resolve({
+            id: 7,
+            session_id: 12,
+            user_id: 1,
+            break_type: "pomodoro_break",
+            outcome: "accepted",
+            cooldown_at_time_s: 900,
+            created_at: "2026-10-24T00:00:00Z",
+          }),
+      });
+    });
+
+    const res = await api.recordBreakEvent(12, {
+      break_type: "pomodoro_break",
+      outcome: "accepted",
+      cooldown_at_time_s: 900,
+    });
+
+    expect(requestedUrl).toBe("/api/sessions/12/breaks");
+    expect(res.outcome).toBe("accepted");
+  });
+
+  it("parses SSE route_source (source), replace (reply), and invokes onDone once", async () => {
+    vi.mocked(firebaseService.getAuthToken).mockResolvedValueOnce("token");
+
+    const sseBody = [
+      'event: agent\ndata: {"agent":"tutor","confidence":1.0}\n\n',
+      'event: route_source\ndata: {"source":"rule"}\n\n',
+      'event: token\ndata: {"token":"Draft "}\n\n',
+      'event: replace\ndata: {"reply":"I could not verify this from your uploaded course documents."}\n\n',
+      'event: citations\ndata: {"citations":[],"sources":[]}\n\n',
+      'event: done\ndata: {"status":"completed"}\n\n',
+    ].join("");
+
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(sseBody));
+        controller.close();
+      },
+    });
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: stream,
+    });
+
+    const onRouteSource = vi.fn();
+    const onReplace = vi.fn();
+    const onDone = vi.fn();
+
+    await api.streamChatMessage(
+      1,
+      { message: "Explain caches" },
+      { onRouteSource, onReplace, onDone }
+    );
+
+    expect(onRouteSource).toHaveBeenCalledWith("rule");
+    expect(onReplace).toHaveBeenCalledWith(
+      "I could not verify this from your uploaded course documents."
+    );
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 });

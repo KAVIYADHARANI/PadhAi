@@ -78,7 +78,7 @@ def compute_weekly_aggregates(
         .all()
     )
     quizzes_taken = len(attempts)
-    correct_count = sum(1 for a in attempts if a.is_correct)
+    correct_count = sum(1 for a in attempts if a.correct)
     accuracy_pct = round((correct_count / quizzes_taken) * 100, 1) if quizzes_taken > 0 else 0.0
 
     # 3. Flashcards reviewed

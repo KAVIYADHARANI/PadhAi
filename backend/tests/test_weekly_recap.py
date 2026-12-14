@@ -10,7 +10,7 @@ from app.ai.recap.recap_gen import (
     deterministic_recap_fallback,
     generate_weekly_recap,
 )
-from app.db.models import Course, StudySession, User
+from app.db.models import Attempt, Course, Question, StudySession, Topic, User
 
 
 def test_compute_weekly_aggregates_empty(db_session):
@@ -28,6 +28,63 @@ def test_compute_weekly_aggregates_empty(db_session):
     assert aggs["total_minutes"] == 0.0
     assert aggs["quizzes_taken"] == 0
     assert aggs["accuracy_pct"] == 0.0
+
+
+def test_compute_weekly_aggregates_with_attempts(db_session):
+    """Real Attempt rows use Attempt.correct and compute accurate quiz percentage."""
+    user = User(email="recap_att@example.com", firebase_uid="uid_recap_att")
+    db_session.add(user)
+    db_session.commit()
+
+    course = Course(user_id=user.id, name="Recap Attempts Course")
+    db_session.add(course)
+    db_session.commit()
+
+    topic = Topic(course_id=course.id, name="Pipelines")
+    db_session.add(topic)
+    db_session.commit()
+
+    question = Question(
+        course_id=course.id,
+        topic_id=topic.id,
+        stem="What is IF?",
+        question_type="mcq",
+        options=["Instruction Fetch", "Integer Flag"],
+        answer="Instruction Fetch",
+        explanation="IF stands for Instruction Fetch.",
+        source_chunk_ids=[1],
+        difficulty=1.0,
+    )
+    db_session.add(question)
+    db_session.commit()
+
+    db_session.add_all(
+        [
+            Attempt(
+                user_id=user.id,
+                question_id=question.id,
+                course_id=course.id,
+                topic_id=topic.id,
+                selected_answer="Instruction Fetch",
+                correct=True,
+                time_ms=1200,
+            ),
+            Attempt(
+                user_id=user.id,
+                question_id=question.id,
+                course_id=course.id,
+                topic_id=topic.id,
+                selected_answer="Integer Flag",
+                correct=False,
+                time_ms=900,
+            ),
+        ]
+    )
+    db_session.commit()
+
+    aggs = compute_weekly_aggregates(course.id, user.id, db_session)
+    assert aggs["quizzes_taken"] == 2
+    assert aggs["accuracy_pct"] == 50.0
 
 
 def test_deterministic_recap_fallback():

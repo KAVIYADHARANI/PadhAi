@@ -106,9 +106,11 @@ def test_chat_streaming_success(client: TestClient, streaming_user: User, stream
             assert "citations" in event_types
             assert "done" in event_types
 
-            # Verify token text concatenation matches
+            # Verify token text concatenation matches and route_source uses 'source'
             tokens = [e[1] for e in events if e[0] == "token"]
             assert len(tokens) > 0
+            route_payload = [e[1] for e in events if e[0] == "route_source"][0]
+            assert '"source": "rule"' in route_payload
     finally:
         app.dependency_overrides.pop(get_current_user, None)
 
@@ -146,6 +148,7 @@ def test_chat_streaming_replace_event_on_grounding_failure(
 
             assert "replace" in event_types
             replace_payload = [e[1] for e in events if e[0] == "replace"][0]
+            assert '"reply"' in replace_payload
             assert "could not verify" in replace_payload
     finally:
         app.dependency_overrides.pop(get_current_user, None)

@@ -27,7 +27,7 @@ import { api } from "../services/api";
 import { useTheme } from "../contexts/ThemeContext";
 import { CourseCard } from "../components/CourseCard";
 import { CreateCourseModal } from "../components/CreateCourseModal";
-import { MascotPlaceholder } from "../components/MascotPlaceholder";
+import { MascotPlaceholder } from "../components/buddy/MascotPlaceholder";
 
 interface DashboardPageProps {
   onSelectCourse: (course: Course) => void;

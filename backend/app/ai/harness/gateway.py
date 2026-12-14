@@ -266,7 +266,7 @@ class LLMGateway:
                     cb.record_failure()
                     break  # Fail over to next provider
 
-                except (TimeoutError, TimeoutError, httpx.TimeoutException) as te:
+                except (TimeoutError, httpx.TimeoutException) as te:
                     last_error = te
                     logger.warning(
                         "Provider '%s' timeout on attempt %d: %s",
