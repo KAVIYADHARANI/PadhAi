@@ -11,10 +11,16 @@ export default defineConfig({
     preserveSymlinks: true,
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      // Single source of buddy dialogue lines: the backend persona packs (N3).
+      "@persona": path.resolve(__dirname, "../backend/app/persona"),
     },
   },
   server: {
     port: 5173,
+    fs: {
+      // Allow the dev server to serve the persona JSON that lives outside frontend/.
+      allow: [".", path.resolve(__dirname, "../backend/app/persona")],
+    },
     proxy: {
       "/api": {
         target: "http://127.0.0.1:8000",

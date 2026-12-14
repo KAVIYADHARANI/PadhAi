@@ -18,17 +18,67 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from app.ai.guardrails.input_guard import GuardrailAuditRecord
+from app.core.config import settings
 
 if TYPE_CHECKING:
     from app.retrieval.search import SearchResult
 
-CITATION_PATTERN = re.compile(r"\[(?:doc\s+)?p\.?\s*(\d+)\]", re.IGNORECASE)
+# One page tag: [doc p.3], and the ranges and lists models write: [doc p.1-2], [doc p.1, doc p.2].
+# gpt-oss also writes the brackets as 【doc p.3】 and the hyphen as U+2011.
+_PAGE = r"(?:doc\s+)?(?:(?:pages?|pp?)\b\.?\s*|pp?)"
+CITATION_PATTERN = re.compile(
+    rf"[\[【]\s*{_PAGE}\d+(?:\s*(?:[-‑–—,;&]|and\b|to\b)\s*(?:{_PAGE})?\d+)*\s*[\]】]", re.IGNORECASE
+)
+_PAGE_RANGE_PATTERN = re.compile(
+    rf"(\d+)(?:\s*(?:[-‑–—]|to\b)\s*(?:{_PAGE})?(\d+))?", re.IGNORECASE
+)
 MD_IMAGE_PATTERN = re.compile(r"!\[.*?\]\(.*?\)")
 MD_LINK_PATTERN = re.compile(r"\[(.*?)\]\((https?://[^\s)]+)\)")
 RAW_URL_PATTERN = re.compile(r"https?://[^\s<>\"'()]+")
 HTML_TAG_PATTERN = re.compile(r"<[^>]+>")
+# "Sources:", a bare "Sources" heading line, or "Source:" followed by a page or document.
+# Not prose such as "Source code is ..." or a definition such as "Source: the terminal ...".
+SOURCES_SECTION_PATTERN = re.compile(
+    r"\n\s*(?:#{1,6}\s*)?\*{0,2}"
+    r"(?:Sources\*{0,2}(?::|\s*?(?:\n|$))"
+    r"|Source\*{0,2}:\*{0,2}\s*(?:[-*•]\s*)?[\[`(]*(?:doc(?:ument)?|pages?|pp?)\b[\s.]*(?:pp?\W*)?\d)"
+    r"[\s\S]*$",
+    re.IGNORECASE,
+)
 
 SAFE_VERIFY_FALLBACK = "I could not verify this answer against the source documents."
+EXCERPT_MAX_CHARS = 280
+
+
+def cited_pages(text: str) -> set[int]:
+    """Every page number named in the text's page tags; a range counts each page in it."""
+    pages: set[int] = set()
+    for tag in CITATION_PATTERN.findall(text):
+        for first, last in _PAGE_RANGE_PATTERN.findall(tag):
+            low, high = int(first), int(last or first)
+            # Capped, so a tag such as [p.1-999999999] cannot fill the memory.
+            pages.update({low, high}, range(low, min(high, low + settings.MAX_PAGES_PER_DOC)))
+    return pages
+
+
+def sanitize_markup(text: str) -> str:
+    """Strip Markdown images, external URLs and HTML from model output (link text is kept)."""
+    text = MD_IMAGE_PATTERN.sub("", text)
+    text = MD_LINK_PATTERN.sub(r"\1", text)
+    text = RAW_URL_PATTERN.sub("", text)
+    return HTML_TAG_PATTERN.sub("", text)
+
+
+def make_excerpt(text: str | None, max_chars: int = EXCERPT_MAX_CHARS) -> str | None:
+    """Short, sanitized preview of a source chunk for the citation modal (no HTML/URLs)."""
+    if not text:
+        return None
+    cleaned = HTML_TAG_PATTERN.sub("", RAW_URL_PATTERN.sub("", MD_IMAGE_PATTERN.sub("", text)))
+    cleaned = " ".join(cleaned.split())
+    if len(cleaned) <= max_chars:
+        return cleaned or None
+    cut = cleaned[:max_chars].rsplit(" ", 1)[0]
+    return f"{cut}…"
 
 
 @dataclass
@@ -69,10 +119,7 @@ def check_output_guardrails(
 
     # 1. Sanitize Markdown images, HTML, and external URLs
     original_text = reply
-    sanitized = MD_IMAGE_PATTERN.sub("", original_text)
-    sanitized = MD_LINK_PATTERN.sub(r"\1", sanitized)  # Keep anchor text, remove URL
-    sanitized = RAW_URL_PATTERN.sub("", sanitized)
-    sanitized = HTML_TAG_PATTERN.sub("", sanitized)
+    sanitized = sanitize_markup(original_text)
 
     if sanitized != original_text:
         audit_records.append(
@@ -84,8 +131,7 @@ def check_output_guardrails(
         )
 
     # 2. Extract and validate citations
-    citation_matches = CITATION_PATTERN.findall(sanitized)
-    unique_pages = {int(p) for p in citation_matches}
+    unique_pages = cited_pages(sanitized)
     retrieved_pages = {chunk.page for chunk in retrieved_chunks if chunk.page is not None}
 
     valid_pages = unique_pages.intersection(retrieved_pages)
@@ -122,11 +168,11 @@ def check_output_guardrails(
 
     # 3. Separate answer body from citations: remove inline citation brackets
     # Remove any pre-existing Sources section in the raw LLM output to avoid duplicates
-    clean_body = re.sub(
-        r"(?:\n|\r\n)\s*\*{0,2}Sources?:?\*{0,2}[\s\S]*$", "", sanitized, flags=re.IGNORECASE
-    ).strip()
-    # Strip inline citation markers like [doc p.3] or [p. 3] from the body
-    clean_body = CITATION_PATTERN.sub("", clean_body)
+    clean_body = SOURCES_SECTION_PATTERN.sub("", sanitized).strip()
+    # Strip inline citation markers like [doc p.3] or [p. 3] from the body, with the commas
+    # inside a list of them ("[doc p.1], [doc p.2]")
+    marker = CITATION_PATTERN.pattern
+    clean_body = re.sub(rf"{marker}(?:[\s,;]*{marker})*", "", clean_body, flags=re.IGNORECASE)
     # Clean up double spaces or spaces before punctuation created by stripping inline citations
     clean_body = re.sub(r"\s+([,\.\?\!])", r"\1", clean_body)
     clean_body = re.sub(r"[ \t]{2,}", " ", clean_body).strip()
@@ -153,6 +199,7 @@ def check_output_guardrails(
                         "page": p,
                         "chunk_id": c.chunk_id,
                         "heading": c.heading_path,
+                        "excerpt": make_excerpt(c.text),
                     }
                 )
 

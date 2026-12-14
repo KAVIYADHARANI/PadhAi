@@ -1,88 +1,204 @@
-# PadhAI — System Architecture
+# PadhAI: architecture
 
-## 1. Architectural Style
-
-PadhAI is implemented as a **modular monolith** with a React 18 SPA frontend, a FastAPI backend API, an in-process background ingestion pipeline (`ingest_worker.py` triggered via FastAPI `BackgroundTasks` or standalone CLI), and PostgreSQL 16 + `pgvector`.
-
-Core design principles:
-1. **Code decides, the LLM writes.** Mastery scoring, weak-topic ranking, SM-2 spaced repetition, deterministic roadmap scheduling, sufficiency gating, and break/attention policies are deterministic Python or TypeScript code.
-2. **Bounded agentic tutor.** Only the RAG tutor performs multi-step retrieval (at most one query-rewrite second round); quiz, flashcard, roadmap, lesson, and recap generators use single structured calls with Pydantic validation and DB persistence.
-3. **UI intent beats routing.** Explicit intents bypass LLM routing; deterministic regex rules run before `MODEL_FAST` routing.
-4. **Documents are untrusted data.** Document chunks are scanned for prompt-injection phrases during ingestion and wrapped in `<study_material>` / `<document_chunk untrusted="...">` delimiters in prompts.
-5. **Strict user isolation.** `user_id` is derived exclusively from the verified Firebase ID token in `get_current_user` (`backend/app/core/auth.py`) and enforced in SQL queries.
-6. **Client-side privacy for webcam monitoring.** Camera frames are processed locally inside a Web Worker (`face-signals.worker.ts`) using vendored MediaPipe WASM and closed immediately; only numeric session aggregates (`focus_avg`, `drowsy_minutes`, `pomodoros`, break outcomes) are sent to the backend.
+How the parts of PadhAI fit together: the components, how data moves on upload and in chat, the database, and the main design decisions.
+The methods inside each part (formulas, thresholds) are explained once in [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md#4-methods-in-detail); this file links there.
 
 ---
 
-## 2. High-Level Architecture
+## 1. Components
 
-```text
-Browser (React 18 + Vite 5 + Tailwind CSS + Firebase JS SDK)
-├── Pages: LoginPage · DashboardPage · CoursePage · PrivacyPage
-├── Course Views: DocumentUpload · RoadmapView · LessonView · ChatView · QuizView · FlashcardsView · ProgressView
-└── Study Buddy & Monitoring Bot (Client-Side)
-    ├── UI: Buddy · PlaceholderMascot · MascotPlaceholder · CompanionChat · CameraMonitor · ScreenNotificationBanner
-    ├── Worker: face-signals.worker.ts (MediaPipe FaceLandmarker WASM -> EAR, blendshapes, Euler pose)
-    └── Rule Stack: SignalManager -> SessionCalibrator -> QualityGate -> Drowsiness/Attention -> FocusEvaluator -> BuddyEngine + RestTimerService
-        │
-        │ REST / SSE (Authorization: Bearer <Firebase ID token>, Vite dev proxy /api -> 127.0.0.1:8000)
-        ▼
-FastAPI Backend (backend/app/main.py)
-├── Auth & Core: get_current_user (Firebase Admin SDK) · quota/rate-limits · Structured Logging · Sentry hook
-├── 12 API Routers + /health: me · courses · documents · chat · quizzes · progress · roadmap (+alias) · lessons · flashcards · sessions · buddy
-├── Agent Harness (backend/app/ai/harness/): LLMGateway · StructuredCall · RequestBudget/DailyUserBudget · InMemoryCache · Tracer · GuardrailHooks · FakeLLM
-├── LangGraph Orchestrator (backend/app/ai/tutor/graph.py):
-│     START -> guard_in -> router -> {tutor | insights | quiz_gen | flashcards | roadmap | confirm_chip} -> guard_out -> END
-├── Domain Generators: quiz_gen · flashcard_gen · roadmap_gen · lesson_gen · topic_grouping · insights_gen · recap_gen
-├── Research Adapters: web_search (DuckDuckGo / Tavily / Mock) · youtube (YouTube Data API v3 / Direct fallback)
-├── Learning Engine (backend/app/learning/): mastery · weak_topics · srs (SM-2) · planner
-├── Persona & Tone: loader · prompt_builder · buddy/tone.py · persona/{tanglish,english}
-└── Ingestion & Retrieval: pypdf / Indra OCR · chunker · injection_scan · BGE-M3 embedder · hybrid RRF search · sufficiency gate
-        │
-        ▼
-PostgreSQL 16 + pgvector (halfvec(1024) + tsvector GIN + HNSW) · Local/S3 File Storage
+PadhAI is one backend service (a "modular monolith") plus a single-page web app and a Postgres database.
+
+```mermaid
+flowchart TB
+    subgraph Browser["Browser (React 18 + Vite + TypeScript)"]
+        UI["Pages: Login, Dashboard, Course, Privacy<br/>Course tabs: Materials, Chat, Quiz, Flashcards, Roadmap, Progress"]
+        Buddy["Study buddy: mascot, Pomodoro, rule engine"]
+        Worker["Web Worker: MediaPipe face landmarks<br/>(frames never leave the browser)"]
+        Worker -->|numbers only| Buddy
+    end
+
+    Firebase["Firebase Authentication"]
+    UI -->|sign in| Firebase
+    UI -->|"REST + SSE, Bearer ID token<br/>(Vite proxies /api to :8000 in development)"| API
+
+    subgraph Backend["FastAPI backend (backend/app)"]
+        API["13 routers + /health<br/>auth, rate limits, request timing log"]
+        Graph["LangGraph chat graph<br/>guard_in → router → helper → guard_out"]
+        Gen["Generators: quiz, flashcards, roadmap,<br/>lesson, topics, insights, recap"]
+        Learn["Learning engine (no AI):<br/>mastery, weak topics, SM-2, planner"]
+        Ingest["Ingestion (background task):<br/>pypdf / OCR → chunker → injection scan → embed → topics"]
+        Retr["Retrieval: hybrid search + sufficiency check"]
+        GW["LLMGateway: provider failover,<br/>retries, circuit breaker, usage accounting"]
+        Emb["Embedder: BGE-M3<br/>(local CPU or hosted)"]
+        API --> Graph & Gen & Learn & Ingest
+        Graph --> Retr
+        Graph --> GW
+        Gen --> GW
+        Ingest --> Emb
+        Retr --> Emb
+    end
+
+    GW -->|HTTPS| LLMs["LLM providers:<br/>OpenRouter, Groq, Cerebras, Google AI Studio"]
+    Gen -.->|lessons only| Web["DuckDuckGo / Tavily, YouTube Data API"]
+    Backend --> DB[("PostgreSQL 16 + pgvector<br/>21 tables")]
+    Ingest --> Disk[("Local file storage<br/>STORAGE_LOCAL_DIR")]
 ```
 
----
+### Backend packages (`backend/app/`)
 
-## 3. Backend Module Map (`backend/app/`)
-
-| Package | Key Files | Responsibility |
+| Package | Responsibility | Key files |
 |---|---|---|
-| `core/` | `config.py`, `auth.py`, `logging.py`, `observability.py`, `quota.py`, `storage.py` | Root `.env` settings (`pydantic-settings`), Firebase token verification, secret-redacting JSON logs, Sentry PII scrubbing, per-user RPM rate limits & daily call quota check, `LocalStorageBackend` (`S3StorageBackend` stubbed) |
-| `db/` | `session.py`, `models.py` | SQLAlchemy 2 engine/session and 20 ORM models (plus SQLite variant types for offline tests) |
-| `api/` | `me.py`, `courses.py`, `documents.py`, `chat.py`, `quizzes.py`, `progress.py`, `roadmap.py`, `lessons.py`, `flashcards.py`, `sessions.py`, `buddy.py`, `schemas.py` | FastAPI routers and Pydantic v2 request/response contracts |
-| `ingestion/` | `loader.py`, `chunker.py`, `injection_scan.py` | Native PDF text extraction (`pypdf`), optional `indra-ocr` page conversion, heading-aware chunking (400–800 tokens), prompt-injection flagging |
-| `worker/` | `ingest_worker.py` | Async/sync pipeline (`queued -> processing -> ready/failed`): load -> chunk -> embed -> injection scan -> `group_chunks_into_topics` |
-| `retrieval/` | `search.py`, `sufficiency.py` | Hybrid search (pgvector cosine + Postgres `tsvector` with SQLite fallback), Reciprocal Rank Fusion (`k=60`), broad-query sampling, deterministic sufficiency gate |
-| `ai/harness/` | `gateway.py`, `structured.py`, `budget.py`, `cache.py`, `tracer.py`, `guardrails.py`, `models.py`, `exceptions.py`, `fake.py` | OpenAI-compatible multi-provider failover (`LLMGateway`), circuit breaker, retry/backoff, Pydantic `StructuredCall`, in-memory cache, text-free `Tracer` |
-| `ai/guardrails/` | `input_guard.py`, `output_guard.py`, `integrity_guard.py`, `wellbeing_copy.md` | Length limits, distress/self-harm routing, injection detection, `[doc p.N]` citation verification, URL/HTML/image stripping, academic integrity directive |
-| `ai/router/` | `router.py`, `rules.py`, `schemas.py` | UI intent -> deterministic regex rules -> cache -> `MODEL_FAST` structured classifier + write-agent confirmation chips |
-| `ai/tutor/` | `graph.py` | Compiled LangGraph `StateGraph` (`tutor_app`) wiring `guard_in`, `router`, specialist nodes, and `guard_out` |
-| `ai/` (generators) | `embedding/embedder.py`, `topics/topic_grouping.py`, `quiz/quiz_gen.py`, `flashcards/flashcard_gen.py`, `roadmap/roadmap_gen.py`, `lesson/lesson_gen.py`, `insights/insights_gen.py`, `recap/recap_gen.py`, `research/{web_search,youtube}.py` | BGE-M3 embeddings (`HuggingFaceBGEEmbedder`, `BGEEmbedder`, `FakeEmbedder`) and domain generators |
-| `learning/` | `mastery.py`, `weak_topics.py`, `srs.py`, `planner.py` | Exponential-decay mastery scoring, weak-topic urgency ranking, SM-2 scheduling, deterministic roadmap planner & re-planner |
-| `buddy/` & `persona/` | `buddy/tone.py`, `persona/loader.py`, `persona/prompt_builder.py`, `persona/{tanglish,english}/` | Deterministic tone selector (`playful`, `patient`, `serious`, `hype`, `checkin`, `off`), persona style blocks (`{{mascot_name}}`, `{{address_term}}`), reviewed line banks (`lines.json`) |
+| `core/` | Settings from the root `.env`, Firebase token check, rate limits and daily quota, logging, Sentry hook, file storage | `config.py`, `auth.py`, `quota.py`, `logging.py`, `observability.py`, `storage.py` |
+| `api/` | HTTP routes and request/response schemas ([API.md](API.md)) | `courses.py`, `chat.py`, `quizzes.py`, `dashboard.py`, `schemas.py`, … |
+| `worker/` | Document processing pipeline | `ingest_worker.py` |
+| `ingestion/` | PDF reading, chunking, injection scan | `loader.py`, `chunker.py`, `injection_scan.py` |
+| `retrieval/` | Hybrid search, sufficiency check | `search.py`, `sufficiency.py` |
+| `ai/harness/` | `LLMGateway`, structured (JSON) calls, budgets, cache, tracer, fake LLM for tests | `gateway.py`, `structured.py`, `budget.py`, `fake.py` |
+| `ai/tutor/` | The chat graph | `graph.py` |
+| `ai/router/` | Chat routing rules and classifier | `router.py`, `rules.py` |
+| `ai/guardrails/` | Input checks, output and citation checks, academic integrity, distress text | `input_guard.py`, `output_guard.py`, `integrity_guard.py`, `wellbeing_copy.md` |
+| `ai/embedding/` | Embedders | `embedder.py` |
+| `ai/` (other) | Generators | `topics/`, `quiz/`, `flashcards/`, `roadmap/`, `lesson/`, `research/`, `insights/`, `recap/` |
+| `learning/` | Rules with no AI | `mastery.py`, `weak_topics.py`, `srs.py`, `planner.py` |
+| `buddy/`, `persona/` | Tone rules, persona packs (Tanglish, English) | `buddy/tone.py`, `persona/loader.py`, `persona/*/lines.json` |
+| `db/` | SQLAlchemy models and session | `models.py`, `session.py` |
+
+### Frontend (`frontend/src/`)
+
+| Folder | Responsibility |
+|---|---|
+| `pages/` | `LoginPage`, `DashboardPage`, `CoursePage`, `PrivacyPage` |
+| `components/` | Course tab views (chat, quiz, flashcards, roadmap, lesson, progress, upload) and `buddy/` UI |
+| `buddy/` | Buddy rule engine, Pomodoro, focus and drowsiness logic ([PROJECT_CONTEXT.md §4.11](PROJECT_CONTEXT.md#411-focus-and-drowsiness-detection)) |
+| `workers/` | `face-signals.worker.ts` (MediaPipe) |
+| `services/` | `api.ts` (all backend calls, SSE parsing), `firebase.ts`, `voice.ts` |
+| `hooks/` | `useBuddyEngine.ts`, `useStudySessionSync.ts` |
+| `brand.ts` | Product and mascot names (see [§5](#5-key-decisions)) |
 
 ---
 
-## 4. Database Schema (21 Tables, Alembic `001`–`008`)
+## 2. Upload flow
 
-Defined in [`backend/app/db/models.py`](../backend/app/db/models.py) and migrated via `backend/alembic/versions/`:
+```mermaid
+sequenceDiagram
+    actor S as Student
+    participant FE as Browser
+    participant API as FastAPI (courses.py)
+    participant W as Ingest worker (background task)
+    participant E as Embedder (BGE-M3)
+    participant L as LLM (fast)
+    participant DB as Postgres
 
-- **Identity & Courses:** `users`, `courses`
-- **Documents & RAG:** `documents`, `chunks` (`embedding halfvec(1024)` HNSW, `tsv tsvector` GIN, `low_conf`, `injection_flag`), `topics`, `chunk_topics`
-- **Assessment & Mastery:** `questions`, `attempts`, `mastery`, `flashcards`
-- **Roadmap & Lessons:** `roadmap_items`, `lessons`, `lesson_progress`
-- **Chat & Companion:** `chat_threads`, `chat_messages`, `study_sessions`, `break_events`, `buddy_state`
-- **Governance & Accounting:** `llm_usage`, `guardrail_events` (no message/document text), `alembic_version`
+    S->>FE: choose PDF
+    FE->>API: POST /api/courses/{id}/documents (multipart)
+    API->>API: check auth, upload rate limit, type, size (≤ 25 MB)
+    API->>DB: documents row, status "queued"
+    API-->>FE: 201 Created
+    API->>W: start background task
+    W->>DB: status "processing"
+    W->>W: read pages (pypdf; OCR only for scanned pages)
+    W->>W: chunk per page, scan for injection
+    W->>E: embed chunks (batches of 8)
+    E-->>W: 1024-dim vectors
+    W->>DB: chunks (text, page, heading, vector, flags)
+    W->>L: group chunks into topics
+    L-->>W: topics (or heuristic fallback)
+    W->>DB: topics, chunk_topics, status "ready" (or "failed" + error)
+    loop every few seconds
+        FE->>API: GET /api/documents/{id}
+        API-->>FE: status
+    end
+```
+
+The worker logs stage timings, for example `extract 0.14s, embed 9.82s = 3.27s/page … topics 1.52s`. Method details: [PROJECT_CONTEXT.md §4.1–4.3](PROJECT_CONTEXT.md#41-reading-and-chunking-documents).
 
 ---
 
-## 5. Known Disconnected / Partial Subsystem Wiring
+## 3. Chat flow
 
-During the repository audit, the following wiring gaps were verified and left unimplemented as out-of-scope feature work (see [Audit Report](REPOSITORY_AUDIT.md)):
-1. **Chat specialist nodes (`quiz_gen_node`, `flashcards_node`, `roadmap_node`)** in `graph.py` return static UI tab-redirect prompts rather than invoking `quiz_gen`, `flashcard_gen`, or `roadmap_gen` in-chat.
-2. **`DailyUserBudget.record_usage`** is defined in `budget.py` and checked via `check_daily_llm_quota` in `quota.py`, but live `LLMGateway` / API paths do not yet write rows to `llm_usage`.
-3. **`DashboardPage.tsx`** displays static demo arrays for the 7-day Focus/Fatigue trend, topic mastery chart, streak badge, and focus average.
-4. **`S3StorageBackend`** in `storage.py` is a `NotImplementedError` stub.
-5. **Image uploads** (`.png`, `.jpg`, `.jpeg`, `.tiff`) are accepted by `courses.py` and the frontend dropzone, while `loader.py` currently opens files with `pypdf.PdfReader`.
+```mermaid
+flowchart TD
+    A["POST /api/courses/{id}/chat"] --> B["Rate limit (chat) + daily AI quota<br/>save the student's message"]
+    B --> C["guard_in: length, distress, injection,<br/>academic-integrity hint"]
+    C -->|distress or blocked| Z["Fixed reply<br/>(no AI call)"]
+    C --> D{"router: UI intent → rules →<br/>cache → fast LLM"}
+    D -->|tutor| E["Embed question<br/>hybrid search (top 6)"]
+    D -->|insights| I["SQL numbers + fast LLM tip"]
+    D -->|"quiz / flashcards / roadmap<br/>(not yet confirmed)"| K["Confirmation chip<br/>'Generate a quiz on X?'"]
+    D -->|"intent = confirm"| G["Run the real generator,<br/>return a link to its tab"]
+    E --> F{"Sufficiency check"}
+    F -->|"not sufficient"| R["Fast LLM rewrites to keywords,<br/>search once more"]
+    R -->|"still not sufficient"| Y["Fixed refusal<br/>(no smart-model call)"]
+    R -->|sufficient| H
+    F -->|sufficient| H["Smart LLM answers from the chunks,<br/>asked to cite [doc p.N]"]
+    H --> O["guard_out: strip links/HTML, check cited pages,<br/>build Sources; model decline → no sources"]
+    I --> O
+    K --> O
+    G --> O
+    Y --> O
+    Z --> O
+    O --> P["Save reply → JSON, or SSE events:<br/>agent, route_source, chip, token…, replace, citations, action_result, done"]
+```
+
+Notes:
+
+- The answer is made in full before streaming starts. "Streaming" sends it word by word.
+- The sufficiency check almost never fails in practice. See [PROJECT_CONTEXT.md §4.5](PROJECT_CONTEXT.md#45-sufficiency-check).
+- Citation checking: [PROJECT_CONTEXT.md §4.6](PROJECT_CONTEXT.md#46-citation-checking).
+- Lesson chat (`POST …/lesson/chat`) runs the same graph, with the lesson title and section added to the question.
+
+---
+
+## 4. Database
+
+PostgreSQL 16 with the `vector` extension. **21 application tables** plus `alembic_version`, created by Alembic migrations `001` to `013` (`backend/alembic/versions/`). Models: `backend/app/db/models.py`.
+
+| Group | Tables | Notes |
+|---|---|---|
+| Users and courses | `users`, `courses` | `users.firebase_uid` links to Firebase. A course holds `goal_days`, `hours_per_day`, `level`. |
+| Documents and search | `documents`, `chunks`, `topics`, `chunk_topics` | `chunks.embedding` is `halfvec(1024)` with an HNSW cosine index; `chunks.tsv` is a `tsvector` with a GIN index that Postgres generates from the heading and text; `chunks.page` is exact (one page per chunk); `topics.grouping_method` is `llm` or `heuristic`. |
+| Practice | `questions`, `attempts`, `mastery`, `flashcards` | `questions.source_chunk_ids` links each question to its chunks; `flashcards` hold SM-2 state (`reps`, `interval_days`, `ease_factor`, `due_date`). |
+| Plans and lessons | `roadmap_items`, `lessons`, `lesson_progress` | One `roadmap_items` row per day, with its tasks as JSON. |
+| Chat and buddy | `chat_threads`, `chat_messages`, `study_sessions`, `break_events`, `buddy_state` | `chat_messages` store full message text and citations; `study_sessions` store only numbers. |
+| Accounting and safety | `llm_usage`, `rate_limit_events`, `guardrail_events` | No message or document text in any of these. |
+
+Every query that reads course data filters by **both** `user_id` and `course_id`. Deleting a course or a user cascades to all linked rows and stored files.
+
+Tests use SQLite with replacement column types, so no Postgres is needed to run them.
+
+---
+
+## 5. Key decisions
+
+1. **Code decides, the LLM writes.**
+   - Mastery, weak topics, SM-2, the study planner, the sufficiency check, tone selection and break rules are plain code.
+   - The AI only writes wording, or answers inside limits that code checks afterwards (JSON schemas, citation checks).
+2. **One bounded agent.**
+   - Only the tutor does multi-step work (search, at most one rewrite, answer).
+   - Every generator is a single structured call validated with Pydantic.
+3. **UI intent beats routing.** An explicit intent from the UI skips the router. Fixed rules run before the AI classifier.
+4. **Write actions need confirmation.** Chat never creates a quiz, flashcards or a plan without the student confirming first.
+5. **Documents are untrusted.** Chunks are scanned for injection phrases and wrapped in `<study_material>` / `<document_chunk untrusted="…">` tags in every prompt.
+6. **The user ID comes only from the token.** It is taken from the verified Firebase ID token (`get_current_user`), never from the request body or the AI.
+7. **The camera stays in the browser.** Frames are processed in a Web Worker and closed. Only numbers reach the server ([PROJECT_CONTEXT.md §6](PROJECT_CONTEXT.md#6-privacy)).
+8. **There is no silent fallback for embeddings.**
+   - The backend refuses to start without a working embedder, and it never switches provider by itself.
+   - Local BGE-M3 on CPU is the one approved exception to the "no local models" rule. No local LLMs are used.
+9. **Free-tier friendly.**
+   - All AI calls go through `LLMGateway`, which handles failover across providers, retries and a circuit breaker.
+   - Per-user limits are stored in Postgres so they hold across workers.
+10. **Brand names in one place.**
+    - The names "PadhAI" and "Parama-AI" may appear only in `frontend/src/brand.ts`, the backend settings (`PRODUCT_NAME`, `MASCOT_NAME`), `backend/app/persona/**`, the docs, the tests and a few config files.
+    - `backend/tests/test_brand_lint.py` enforces this, so a rename stays a small change.
+
+---
+
+## 6. Old references in code comments
+
+Many code comments say "Follows README Section 9" or "BUILD_PLAYBOOK.md Phase 5 Task 5A". These point to the **original design documents**, not to the current README:
+
+- the design `Readme.md` (22 numbered sections, for example §6 Ingestion and RAG, §9 Orchestrator, §11 Study Buddy, §12 Learning Engine, §17 Configuration);
+- `BUILD_PLAYBOOK.md` (the build phases and tasks).
+
+Neither is in the working tree any more. Read them from git history: `git show 37f95ba^:Readme.md` and `git show 37f95ba^:BUILD_PLAYBOOK.md`. They describe the plan, not the current code. Where they differ, the code and these docs are correct.

@@ -110,3 +110,48 @@ def test_chat_persistence_and_history_lifecycle(client, chat_user, other_chat_us
 
     finally:
         app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_no_database_transaction_is_open_while_the_ai_answers(client, db_session, chat_course):
+    """A held connection per waiting chat froze the server at about 20 chats at once."""
+    from sqlalchemy import event
+
+    open_transaction = False
+
+    def began(*_):
+        nonlocal open_transaction
+        open_transaction = True
+
+    def committed(*_):
+        nonlocal open_transaction
+        open_transaction = False
+
+    event.listen(db_session, "after_begin", began)
+    event.listen(db_session, "after_commit", committed)
+    seen = []
+
+    async def answer(state):
+        seen.append(open_transaction)
+        return {"final_reply": "ok"}
+
+    user = db_session.get(User, chat_course.user_id)
+    app.dependency_overrides[get_current_user] = lambda: user
+    try:
+        with patch("app.api.chat.tutor_app.ainvoke", side_effect=answer):
+            url = f"/api/courses/{chat_course.id}/chat"
+            assert client.post(url, json={"message": "hi"}).status_code == 200
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+    assert seen == [False]
+
+
+def test_failed_answer_saves_nothing(client, chat_user, chat_course):
+    """The student sends the question again, so saving it on failure would store it twice."""
+    app.dependency_overrides[get_current_user] = lambda: chat_user
+    try:
+        url = f"/api/courses/{chat_course.id}/chat"
+        with patch("app.api.chat.tutor_app.ainvoke", side_effect=RuntimeError("down")):
+            assert client.post(url, json={"message": "hi"}).status_code == 502
+        assert client.get(f"{url}/history").json()["messages"] == []
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)

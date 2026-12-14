@@ -165,13 +165,13 @@ class LLMGateway:
         slug: str | None = None
 
         default_smart = {
-            "groq": "llama-3.3-70b-versatile",
+            "groq": "openai/gpt-oss-120b",
             "openrouter": "meta-llama/llama-3.3-70b-instruct",
             "google": "gemini-1.5-pro",
             "cerebras": "llama3.3-70b",
         }
         default_fast = {
-            "groq": "llama-3.1-8b-instant",
+            "groq": "openai/gpt-oss-20b",
             "openrouter": "meta-llama/llama-3.1-8b-instruct",
             "google": "gemini-1.5-flash",
             "cerebras": "llama3.1-8b",
@@ -192,6 +192,13 @@ class LLMGateway:
 
     async def complete(self, request: LLMRequest) -> LLMResponse:
         """Execute request across the ordered provider failover chain with retries and circuit breakers."""
+        from app.ai.harness.usage import current_usage_scope, record_llm_call
+
+        # Fails closed at REQUEST_MAX_LLM_CALLS calls within one HTTP request
+        scope = current_usage_scope()
+        if scope is not None:
+            scope.budget.consume(calls=1)
+
         last_error: Exception | None = None
         overall_retries = 0
 
@@ -247,6 +254,9 @@ class LLMGateway:
                     # Success!
                     cb.record_success()
                     response.retries = overall_retries
+                    # Exactly one usage row per served call, attributed to the provider
+                    # that actually answered (after any failover/retries).
+                    record_llm_call(request, response)
                     return response
 
                 except RateLimitExceededError as rle:

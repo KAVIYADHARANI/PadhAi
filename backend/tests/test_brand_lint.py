@@ -2,14 +2,11 @@
 
 SECURITY & BRAND RULE:
 Ensures platform and mascot brand strings ('PadhAI', 'Parama') do NOT appear
-outside the allowed files specified in .agent/rules/20-brand-persona.md:
+outside the allowed files (brand rule in CLAUDE.md):
 - frontend/src/brand.ts
 - backend/app/core/config.py
 - backend/app/persona/**
-- docs/BRAND.md
-- README.md / Readme.md
-- BUILD_PLAYBOOK.md
-- .agent/rules/**
+- the docs: README.md, CLAUDE.md and the files in docs/
 - .env.example
 - docker-compose.yml
 - backend/tests/**
@@ -26,16 +23,15 @@ BRAND_PATTERNS = [
 ALLOWED_EXACT_FILES = {
     "frontend/src/brand.ts",
     "backend/app/core/config.py",
-    "docs/brand.md",
+    "docs/project_context.md",
     "docs/architecture.md",
-    "docs/api_documentation.md",
-    "docs/development_setup.md",
-    "docs/deployment.md",
-    "docs/research_overview.md",
-    "docs/repository_audit.md",
-    "docs/refactoring_report.md",
-    "docs/archive/build_playbook.md",
+    "docs/api.md",
+    "docs/setup.md",
+    "docs/operations.md",
+    "docs/evaluation.md",
+    "docs/paper 1 plan should the tutor answer.md",
     "readme.md",
+    "claude.md",
     ".env.example",
     "docker-compose.yml",
     "start_dev.ps1",
@@ -45,7 +41,6 @@ ALLOWED_EXACT_FILES = {
 ALLOWED_DIR_PREFIXES = (
     "backend/app/persona/",
     "backend/tests/",
-    ".agent/rules/",
 )
 
 IGNORED_DIR_PARTS = {
@@ -63,6 +58,7 @@ IGNORED_DIR_PARTS = {
     "storage",
     "test_storage",
     "results",
+    "paper1_results",  # verbatim model replies, which may contain the mascot name
 }
 
 

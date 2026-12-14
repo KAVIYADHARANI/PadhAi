@@ -23,6 +23,7 @@ from app.api.schemas import (
     QuizResponse,
 )
 from app.core.auth import get_current_user
+from app.core.quota import check_daily_llm_quota, check_rate_limit
 from app.db.models import Attempt, Course, Question, Topic, User
 from app.db.models import Mastery as MasteryModel
 from app.db.session import get_db
@@ -74,7 +75,11 @@ async def get_or_generate_quiz(
             detail="Topic not found in course.",
         )
 
-    # 3. Generate or retrieve questions
+    # 3. Rate limit + daily LLM quota before any generation
+    check_rate_limit(db, current_user.id, "generate")
+    check_daily_llm_quota(db, current_user.id)
+
+    # 4. Generate or retrieve questions
     try:
         questions = await generate_quiz(
             db=db,

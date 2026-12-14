@@ -1,7 +1,9 @@
 """Comprehensive tests for courses, documents, upload validation, and cross-user isolation."""
 
 import io
+from unittest.mock import patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
@@ -211,6 +213,51 @@ def test_list_course_documents_and_isolation(
     assert res_cross_list.json()["detail"] == "Course not found"
 
 
+def test_restart_marks_interrupted_documents_as_failed(client, auth_headers_user1, db_session):
+    """They stayed "queued" for ever, which also blocked Reprocess and the roadmap."""
+    from app.db.models import Course, Document
+    from app.main import fail_interrupted_documents
+
+    course_id = client.post(
+        "/api/courses", headers=auth_headers_user1, json={"name": "Restart"}
+    ).json()["id"]
+    user_id = db_session.get(Course, course_id).user_id
+    states = ("queued", "processing", "ready")
+    docs = [
+        Document(course_id=course_id, user_id=user_id, file_uri="a.pdf", status=s) for s in states
+    ]
+    db_session.add_all(docs)
+    db_session.commit()
+
+    fail_interrupted_documents(db_session.connection())
+    db_session.expire_all()
+
+    assert [d.status for d in docs] == ["failed", "failed", "ready"]
+    assert "Reprocess" in docs[0].error and docs[2].error is None
+
+
+def test_reprocess_is_refused_while_a_run_is_active(client, auth_headers_user1, db_session):
+    """Parallel runs stored every chunk several times."""
+    from app.db.models import Course, Document
+
+    course_id = client.post(
+        "/api/courses", headers=auth_headers_user1, json={"name": "Reprocess"}
+    ).json()["id"]
+    doc = Document(
+        course_id=course_id,
+        user_id=db_session.get(Course, course_id).user_id,
+        file_uri="a.pdf",
+        status="failed",
+    )
+    db_session.add(doc)
+    db_session.commit()
+    url = f"/api/courses/{course_id}/documents/{doc.id}/reprocess"
+    with patch("app.api.courses._run_ingestion_background") as run:
+        codes = [client.post(url, headers=auth_headers_user1).status_code for _ in range(2)]
+    assert codes == [200, 409]
+    assert run.call_count == 1
+
+
 def test_upload_failure_cleans_up_file(
     client: TestClient,
     auth_headers_user1: dict,
@@ -242,11 +289,15 @@ def test_upload_failure_cleans_up_file(
     monkeypatch.setattr(LocalStorageBackend, "save", tracking_save)
     monkeypatch.setattr(LocalStorageBackend, "delete", tracking_delete)
 
-    # Simulate database error on commit
-    def failing_commit(*args, **kwargs):
-        raise RuntimeError("Simulated DB failure")
-
     from sqlalchemy.orm import Session
+
+    orig_commit = Session.commit
+
+    # Simulate database error on the commit that saves the document row
+    def failing_commit(self):
+        if saved_uris:
+            raise RuntimeError("Simulated DB failure")
+        orig_commit(self)
 
     monkeypatch.setattr(Session, "commit", failing_commit)
 
@@ -261,3 +312,66 @@ def test_upload_failure_cleans_up_file(
     assert len(saved_uris) == 1
     assert len(deleted_uris) == 1
     assert saved_uris[0] == deleted_uris[0]
+
+
+@pytest.mark.parametrize(
+    "name,mime",
+    [
+        ("scan.png", "image/png"),
+        ("notes.jpg", "image/jpeg"),
+        ("notes.jpeg", "image/jpeg"),
+        ("page.tiff", "image/tiff"),
+        ("renamed.pdf", "image/png"),
+    ],
+)
+def test_image_uploads_rejected_with_clear_message(client: TestClient, auth_headers_user1, name, mime):
+    """Regression (I1): images are rejected at upload (415) instead of failing in the worker."""
+    course = client.post(
+        "/api/courses", headers=auth_headers_user1, json={"name": "Image Reject"}
+    ).json()
+    res = client.post(
+        f"/api/courses/{course['id']}/documents",
+        headers=auth_headers_user1,
+        files={"file": (name, io.BytesIO(b"\x89PNG fake"), mime)},
+    )
+    assert res.status_code == 415
+    assert "Please upload a PDF" in res.json()["detail"]
+    docs = client.get(f"/api/courses/{course['id']}/documents", headers=auth_headers_user1)
+    assert docs.json() == []
+
+
+def test_loader_rejects_non_pdf_clearly(tmp_path):
+    """Regression (I1): the loader never hands an image to PdfReader."""
+    from app.ingestion.loader import DocumentLoadError, load_document_pages
+
+    img = tmp_path / "scan.png"
+    img.write_bytes(b"\x89PNG\r\n")
+    with pytest.raises(DocumentLoadError, match="only PDF files"):
+        load_document_pages(img)
+
+
+def test_document_and_topic_counts_do_not_load_the_chunks(client, auth_headers_user1, db_session):
+    from sqlalchemy import event
+
+    from app.db.models import Chunk, Course, Document, Topic
+
+    course_id = client.post(
+        "/api/courses", headers=auth_headers_user1, json={"name": "Counts"}
+    ).json()["id"]
+    owner = {"course_id": course_id, "user_id": db_session.get(Course, course_id).user_id}
+    chunks = [Chunk(page=p, text="t", **owner) for p in (2, 1, 2)]
+    doc = Document(file_uri="a.pdf", status="ready", chunks=chunks, **owner)
+    db_session.add_all([doc, Topic(course_id=course_id, name="Paging", chunks=chunks)])
+    db_session.commit()
+    db_session.expire_all()
+
+    loaded = []
+    event.listen(Chunk, "load", lambda chunk, _context: loaded.append(chunk))
+    listed = client.get(f"/api/courses/{course_id}/documents", headers=auth_headers_user1).json()
+    single = client.get(f"/api/documents/{doc.id}", headers=auth_headers_user1).json()
+    topics = client.get(f"/api/courses/{course_id}/topics", headers=auth_headers_user1).json()
+
+    for document in (listed[0], single):
+        assert (document["chunks_count"], document["is_indexed"]) == (3, True)
+    assert (topics[0]["chunks_count"], topics[0]["pages"]) == (3, [1, 2])
+    assert loaded == []

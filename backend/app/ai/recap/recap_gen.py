@@ -22,12 +22,43 @@ from app.db.models import Attempt, Flashcard, Mastery, StudySession
 logger = logging.getLogger(__name__)
 
 
+class WeeklyRecapStats(BaseModel):
+    """The measured 7-day numbers the recap text is based on (shown as-is in the UI)."""
+
+    days: int = 7
+    session_count: int = 0
+    total_minutes: float = 0.0
+    avg_focus: float | None = None
+    drowsy_minutes: float = 0.0
+    quizzes_taken: int = 0
+    accuracy_pct: float | None = None
+    flashcards_reviewed: int = 0
+    mastered_topics: int = 0
+
+
 class WeeklyRecapData(BaseModel):
     headline: str = Field(description="Inspiring, energetic 1-sentence weekly headline.")
     summary: str = Field(description="2-sentence encouraging summary of time and effort invested.")
     focus_highlight: str = Field(description="Specific highlight of study discipline and attention.")
     next_week_goal: str = Field(description="Actionable suggestion for the upcoming week.")
     is_fallback: bool = Field(default=False, description="True if generated from deterministic fallback.")
+    has_activity: bool = Field(default=True, description="False when nothing was recorded in the window.")
+    stats: WeeklyRecapStats | None = Field(default=None, description="Measured aggregates behind the text.")
+
+
+def has_recorded_activity(aggregates: dict[str, Any]) -> bool:
+    return bool(
+        aggregates.get("session_count")
+        or aggregates.get("quizzes_taken")
+        or aggregates.get("flashcards_reviewed")
+    )
+
+
+def _stats(aggregates: dict[str, Any]) -> WeeklyRecapStats:
+    stats = WeeklyRecapStats(**{k: v for k, v in aggregates.items() if k in WeeklyRecapStats.model_fields})
+    if not aggregates.get("quizzes_taken"):
+        stats.accuracy_pct = None  # no attempts: accuracy is unknown, not 0%
+    return stats
 
 
 def compute_weekly_aggregates(
@@ -58,11 +89,11 @@ def compute_weekly_aggregates(
         if s.ended_at and s.started_at:
             total_minutes += max(0.0, (s.ended_at - s.started_at).total_seconds() / 60.0)
         else:
-            total_minutes += (s.pomodoros or 1) * 25.0
+            total_minutes += (s.pomodoros or 0) * 25.0  # unclosed session: only completed pomodoros count
     total_minutes = round(total_minutes, 1)
 
     focus_scores = [s.focus_avg for s in sessions if s.focus_avg is not None]
-    avg_focus = round(sum(focus_scores) / len(focus_scores), 2) if focus_scores else 0.85
+    avg_focus = round(sum(focus_scores) / len(focus_scores), 2) if focus_scores else None
 
     drowsy_minutes_list = [s.drowsy_minutes for s in sessions if s.drowsy_minutes is not None]
     total_drowsy_minutes = round(sum(drowsy_minutes_list), 1)
@@ -122,7 +153,7 @@ def deterministic_recap_fallback(aggregates: dict[str, Any]) -> WeeklyRecapData:
     """Deterministic fallback copy for weekly recap when LLM is unavailable or offline."""
     total_min = aggregates.get("total_minutes", 0)
     quizzes = aggregates.get("quizzes_taken", 0)
-    focus = aggregates.get("avg_focus", 0.85)
+    focus = aggregates.get("avg_focus")
 
     if total_min == 0 and quizzes == 0:
         return WeeklyRecapData(
@@ -131,16 +162,24 @@ def deterministic_recap_fallback(aggregates: dict[str, Any]) -> WeeklyRecapData:
             focus_highlight="Every study session builds your neural pathways.",
             next_week_goal="Complete one 25-minute Pomodoro session to kick off your streak.",
             is_fallback=True,
+            has_activity=has_recorded_activity(aggregates),
+            stats=_stats(aggregates),
         )
 
-    focus_pct = int(focus * 100) if focus <= 1.0 else int(focus)
+    if focus is None:
+        focus_line = "Focus data was not recorded this week; turn on the focus monitor to see it next time."
+    else:
+        focus_pct = int(focus * 100) if focus <= 1.0 else int(focus)
+        focus_line = f"Maintained an average focus rating of {focus_pct}%, staying sharp during study intervals."
 
     return WeeklyRecapData(
         headline=f"Solid progress: {total_min} minutes logged this week!",
         summary=f"You completed {aggregates.get('session_count', 1)} study sessions and {quizzes} quiz questions with good dedication.",
-        focus_highlight=f"Maintained an average focus rating of {focus_pct}%, staying sharp during study intervals.",
+        focus_highlight=focus_line,
         next_week_goal="Aim to review your due flashcards daily and tackle one tricky topic quiz.",
         is_fallback=True,
+        has_activity=has_recorded_activity(aggregates),
+        stats=_stats(aggregates),
     )
 
 
@@ -153,13 +192,14 @@ async def generate_weekly_recap(
     """Generates weekly recap using ONE MODEL_FAST call over strictly numeric aggregates."""
     aggregates = compute_weekly_aggregates(course_id, user_id, db)
 
-    if not gateway:
+    # No gateway, or nothing recorded: don't spend an LLM call writing about zero activity.
+    if not gateway or not has_recorded_activity(aggregates):
         return deterministic_recap_fallback(aggregates)
 
     prompt = f"""You are a warm, supportive study recap generator for students.
 Create an inspiring, concise weekly study recap using ONLY the following numeric aggregates:
 - Total Study Time: {aggregates['total_minutes']} minutes across {aggregates['session_count']} sessions
-- Average Focus Score: {aggregates['avg_focus']}
+- Average Focus Score: {aggregates['avg_focus'] if aggregates['avg_focus'] is not None else 'not recorded'}
 - Fatigue / Drowsy Minutes: {aggregates['drowsy_minutes']} minutes
 - Quiz Questions Practiced: {aggregates['quizzes_taken']} (Accuracy: {aggregates['accuracy_pct']}%)
 - Flashcards Reviewed: {aggregates['flashcards_reviewed']}
@@ -184,8 +224,8 @@ Never include diagnoses or guilt-tripping. Output raw JSON only."""
                 ChatMessage(role="user", content=prompt),
             ],
             temperature=0.2,
-            max_tokens=300,
         )
+        db.commit()  # give the connection back while the AI answers
         call_result = await gateway.complete(request)
 
         import json
@@ -200,6 +240,8 @@ Never include diagnoses or guilt-tripping. Output raw JSON only."""
             focus_highlight=data.get("focus_highlight", f"Maintained good focus with {aggregates['total_minutes']} minutes studied."),
             next_week_goal=data.get("next_week_goal", "Keep your momentum going with daily review."),
             is_fallback=False,
+            has_activity=True,
+            stats=_stats(aggregates),
         )
     except Exception as exc:
         logger.warning("Weekly recap LLM generation failed, using deterministic fallback: %s", exc)

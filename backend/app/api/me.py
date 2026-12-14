@@ -28,7 +28,7 @@ def delete_account(
     Completely purges all courses, files, documents, chats, flashcards, buddy state, and the user.
     """
     from app.api.courses import delete_course
-    from app.db.models import BuddyState, Course, GuardrailEvent, LLMUsage
+    from app.db.models import BuddyState, Course, GuardrailEvent, LLMUsage, RateLimitEvent
 
     # 1. Cascade delete every course owned by the user
     courses = db.query(Course).filter(Course.user_id == current_user.id).all()
@@ -39,6 +39,7 @@ def delete_account(
     db.query(BuddyState).filter(BuddyState.user_id == current_user.id).delete(synchronize_session=False)
     db.query(LLMUsage).filter(LLMUsage.user_id == current_user.id).delete(synchronize_session=False)
     db.query(GuardrailEvent).filter(GuardrailEvent.user_id == current_user.id).delete(synchronize_session=False)
+    db.query(RateLimitEvent).filter(RateLimitEvent.user_id == current_user.id).delete(synchronize_session=False)
 
     # 3. Delete user row
     db.delete(current_user)

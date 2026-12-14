@@ -13,12 +13,15 @@ import asyncio
 import concurrent.futures
 import logging
 import sys
+import time
 from pathlib import Path
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.ai.embedding.embedder import Embedder, get_embedder
 from app.ai.harness.gateway import LLMGateway
+from app.ai.harness.usage import bind_usage_scope
 from app.ai.topics.topic_grouping import group_chunks_into_topics
 from app.core.config import settings
 from app.core.storage import StorageBackend, get_storage
@@ -26,9 +29,23 @@ from app.db.models import Chunk, Course, Document
 from app.db.session import SessionLocal
 from app.ingestion.chunker import chunk_document
 from app.ingestion.injection_scan import scan_prompt_injection
-from app.ingestion.loader import OCREngine, PageLimitExceededError, load_document_pages
+from app.ingestion.loader import (
+    LoadedPage,
+    OCREngine,
+    PageLimitExceededError,
+    load_document_pages,
+)
 
 logger = logging.getLogger(__name__)
+
+
+def _unreadable_pages_note(pages: list[LoadedPage]) -> str | None:
+    """Tell the student which pages gave no text, so a gap in the notes is not a surprise."""
+    empty = [str(p.page_number) for p in pages if not p.text.strip()]
+    if not empty:
+        return None
+    listed = ", ".join(empty[:10]) + (", …" if len(empty) > 10 else "")
+    return f"{len(empty)} of {len(pages)} pages had no readable text (blank or scanned): {listed}"
 
 
 async def process_document(
@@ -60,63 +77,69 @@ async def process_document(
     document.status = "processing"
     document.error = None
     db.commit()
-    db.refresh(document)
 
     storage_backend = storage or get_storage()
-    embedder_engine = embedder or get_embedder()
 
     try:
+        # Inside try: a misconfigured embedder marks the document failed with a clear
+        # error instead of leaving it stuck in "processing".
+        embedder_engine = embedder or get_embedder()
+        t_start = time.perf_counter()
+        # 2. Resolve file path
+        file_path: Path | str
+        if hasattr(storage_backend, "get_path"):
+            file_path = storage_backend.get_path(document.file_uri)
+        else:
+            file_path = document.file_uri
+
+        # 3. Load and extract pages (with text-layer check and OCR fallback)
+        pages = load_document_pages(
+            file_path=file_path,
+            ocr_mode=settings.OCR_MODE,
+            min_line_conf=settings.OCR_MIN_LINE_CONF,
+            max_pages=settings.MAX_PAGES_PER_DOC,
+            ocr_engine=ocr_engine,
+        )
+
+        total_pages = len(pages)
+        t_extracted = time.perf_counter()
+        ocr_pages_list = [p for p in pages if p.is_ocr]
+        total_ocr_pages = len(ocr_pages_list)
+
+        if total_ocr_pages > 0:
+            avg_conf = sum(p.avg_confidence for p in ocr_pages_list) / total_ocr_pages
+        else:
+            avg_conf = 1.0
+
+        # 4. Heading-aware chunking
+        chunk_data_items = chunk_document(
+            pages=pages,
+            target_min_tokens=400,
+            target_max_tokens=800,
+        )
+
+        if not chunk_data_items:
+            document.pages = total_pages
+            document.pages_ocr = total_ocr_pages
+            document.ocr_avg_conf = round(avg_conf, 4)
+            document.status = "failed"
+            document.error = "Document produced 0 readable text chunks. Ensure the document contains extractable text or clear scans."
+            db.commit()
+            db.refresh(document)
+            logger.warning("Document %d failed: 0 chunks extracted", document.id)
+            return document
+
+        # 5. Generate embeddings for all chunks
+        chunk_texts = [item.text for item in chunk_data_items]
+        t_embed = time.perf_counter()
+        embeddings = await embedder_engine.embed_texts(chunk_texts)
+        embed_s = time.perf_counter() - t_embed
+
+        # Writes start here, so no database connection is held during extraction and embedding.
         with db.begin_nested():
-            # 2. Resolve file path
-            file_path: Path | str
-            if hasattr(storage_backend, "get_path"):
-                file_path = storage_backend.get_path(document.file_uri)
-            else:
-                file_path = document.file_uri
-
-            # 3. Load and extract pages (with text-layer check and OCR fallback)
-            pages = load_document_pages(
-                file_path=file_path,
-                ocr_mode=settings.OCR_MODE,
-                min_line_conf=settings.OCR_MIN_LINE_CONF,
-                max_pages=settings.MAX_PAGES_PER_DOC,
-                ocr_engine=ocr_engine,
-            )
-
-            total_pages = len(pages)
-            ocr_pages_list = [p for p in pages if p.is_ocr]
-            total_ocr_pages = len(ocr_pages_list)
-
-            if total_ocr_pages > 0:
-                avg_conf = sum(p.avg_confidence for p in ocr_pages_list) / total_ocr_pages
-            else:
-                avg_conf = 1.0
-
-            # 4. Heading-aware chunking
-            chunk_data_items = chunk_document(
-                pages=pages,
-                target_min_tokens=400,
-                target_max_tokens=800,
-            )
-
-            if not chunk_data_items:
-                document.pages = total_pages
-                document.pages_ocr = total_ocr_pages
-                document.ocr_avg_conf = round(avg_conf, 4)
-                document.status = "failed"
-                document.error = "Document produced 0 readable text chunks. Ensure the document contains extractable text or clear scans."
-                db.commit()
-                db.refresh(document)
-                logger.warning("Document %d failed: 0 chunks extracted", document.id)
-                return document
-
             # Clean up any existing chunks from previous runs for idempotent reprocessing
             db.query(Chunk).filter(Chunk.document_id == document.id).delete()
             db.flush()
-
-            # 5. Generate embeddings for all chunks
-            chunk_texts = [item.text for item in chunk_data_items]
-            embeddings = await embedder_engine.embed_texts(chunk_texts)
 
             # 6. Scan for prompt injection and persist chunks with vectors
             created_chunks: list[Chunk] = []
@@ -139,36 +162,48 @@ async def process_document(
             db.flush()
 
             # 7. Group chunks into topics
+            t_topics = time.perf_counter()
             course = db.query(Course).filter(Course.id == document.course_id).first()
             course_name = course.name if course else "Course Material"
             llm_gw = gateway or LLMGateway()
             try:
-                await group_chunks_into_topics(
-                    course_id=document.course_id,
-                    chunks=created_chunks,
-                    gateway=llm_gw,
-                    db=db,
-                    course_name=course_name,
-                )
+                # Background work has no request scope: attribute LLM usage explicitly.
+                with bind_usage_scope(document.user_id, db):
+                    await group_chunks_into_topics(
+                        course_id=document.course_id,
+                        chunks=created_chunks,
+                        gateway=llm_gw,
+                        db=db,
+                        course_name=course_name,
+                    )
             except Exception as exc:
                 logging.getLogger("app.worker.ingest").warning(
                     "Topic grouping skipped or failed: %s", exc
                 )
 
+            topics_s = time.perf_counter() - t_topics
             # 8. Update document metrics and ready status
             document.pages = total_pages
             document.pages_ocr = total_ocr_pages
             document.ocr_avg_conf = round(avg_conf, 4)
             document.status = "ready"
-            document.error = None
+            document.error = _unreadable_pages_note(pages)
 
         db.commit()
         db.refresh(document)
+        total_s = time.perf_counter() - t_start
         logger.info(
-            "Document %d processed successfully: %d pages, %d chunks, status ready",
+            "Document %d processed successfully: %d pages, %d chunks, status ready "
+            "(extract %.2fs, embed %.2fs = %.2fs/page with %s, topics %.2fs, total %.2fs)",
             document.id,
             total_pages,
             len(chunk_data_items),
+            t_extracted - t_start,
+            embed_s,
+            embed_s / max(total_pages, 1),
+            type(embedder_engine).__name__,
+            topics_s,
+            total_s,
         )
         return document
 
@@ -183,7 +218,12 @@ async def process_document(
     except Exception as err:
         logger.error("Document %d processing failed: %s", document_id, err, exc_info=True)
         document.status = "failed"
-        document.error = str(err)
+        # The SQL of a database error means nothing to the student.
+        document.error = (
+            "The file could not be saved because of a database error. Please try again."
+            if isinstance(err, SQLAlchemyError)
+            else str(err)
+        )
         try:
             db.commit()
             db.refresh(document)

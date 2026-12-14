@@ -61,6 +61,7 @@ class TopicResponse(BaseModel):
     module_name: str | None = None
     description: str | None = None
     learning_objective: str | None = None
+    grouping_method: str | None = None  # "llm" | "heuristic" | None (unknown, pre-010)
     chunks_count: int = 0
     pages: list[int] = Field(default_factory=list)
 
@@ -91,7 +92,7 @@ class QuizResponse(BaseModel):
 
 class AttemptSubmitRequest(BaseModel):
     question_id: int
-    selected_answer: str
+    selected_answer: str = Field(..., max_length=2000)
     time_ms: int = Field(default=0, ge=0)
 
 
@@ -174,6 +175,7 @@ class SourceReference(BaseModel):
     page: int
     chunk_id: int | None = None
     heading: str | None = None
+    excerpt: str | None = None
 
 
 class ChatMessageItem(BaseModel):
@@ -186,7 +188,7 @@ class ChatMessageItem(BaseModel):
     sources: list[SourceReference] = Field(default_factory=list)
     tone: str | None = None
     is_sufficient: bool = True
-    grounding_status: str = "grounded"
+    grounding_status: str | None = None  # None: user message, or saved before 011
     created_at: datetime
 
 

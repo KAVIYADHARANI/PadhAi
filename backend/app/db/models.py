@@ -19,6 +19,7 @@ from sqlalchemy import (
     Column,
     Date,
     DateTime,
+    FetchedValue,
     Float,
     ForeignKey,
     Index,
@@ -26,9 +27,11 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    func,
+    select,
 )
 from sqlalchemy.dialects.postgresql import TSVECTOR
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import column_property, relationship
 from sqlalchemy.types import TypeDecorator
 
 from app.core.config import settings
@@ -192,8 +195,8 @@ class Document(Base):
         return None
 
     @property
-    def chunks_count(self) -> int:
-        return len(self.chunks) if self.chunks is not None else 0
+    def is_indexed(self) -> bool:
+        return self.status == "ready" and bool(self.chunks_count)
 
     __table_args__ = (Index("ix_documents_user_course", "user_id", "course_id"),)
 
@@ -218,6 +221,25 @@ class LLMUsage(Base):
     user = relationship("User", back_populates="llm_usage")
 
     __table_args__ = (Index("ix_llm_usage_user_day", "user_id", "day"),)
+
+
+class RateLimitEvent(Base):
+    """One row per rate-limited request; shared by all workers (sliding 60 s window).
+
+    Rows older than the window are pruned on each check, so the table stays small.
+    Timestamps are naive UTC for identical behaviour on PostgreSQL and SQLite.
+    """
+
+    __tablename__ = "rate_limit_events"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    bucket = Column(String(32), nullable=False)
+    created_at = Column(DateTime(timezone=False), nullable=False)
+
+    __table_args__ = (
+        Index("ix_rate_limit_events_user_bucket_time", "user_id", "bucket", "created_at"),
+    )
 
 
 class GuardrailEvent(Base):
@@ -275,7 +297,8 @@ class Chunk(Base):
     low_conf = Column(Boolean, default=False, nullable=False)
     injection_flag = Column(Boolean, default=False, nullable=False)
     embedding = Column(EmbeddingType, nullable=True)
-    tsv = Column(TSVectorType, nullable=True)
+    # Postgres generates this from heading_path and text (migration 012); never write it.
+    tsv = Column(TSVectorType, FetchedValue(), nullable=True)
 
     # Relationships
     document = relationship("Document", back_populates="chunks")
@@ -297,6 +320,15 @@ class Chunk(Base):
     )
 
 
+# Counted in SQL: loading the chunks would also load their text and vectors.
+Document.chunks_count = column_property(
+    select(func.count(Chunk.id))
+    .where(Chunk.document_id == Document.id)
+    .correlate_except(Chunk)
+    .scalar_subquery()
+)
+
+
 class Topic(Base):
     """Course topics for syllabus hierarchy and quiz/flashcard grouping."""
 
@@ -313,6 +345,9 @@ class Topic(Base):
     module_name = Column(String(255), nullable=True, index=True)
     description = Column(Text, nullable=True)
     learning_objective = Column(Text, nullable=True)
+    # How the topic was produced: "llm" (structured LLM grouping) or "heuristic"
+    # (deterministic fallback when the LLM was unavailable). NULL for rows created before 010.
+    grouping_method = Column(String(16), nullable=True)
 
     # Relationships
     course = relationship("Course", back_populates="topics")
@@ -342,7 +377,7 @@ class Question(Base):
     stem = Column(Text, nullable=False)
     question_type = Column(String(50), default="mcq", nullable=False)
     options = Column(JSON, nullable=False)
-    answer = Column(String(255), nullable=False)
+    answer = Column(Text, nullable=False)
     explanation = Column(Text, nullable=False)
     source_chunk_ids = Column(JSON, nullable=False)
     difficulty = Column(Float, default=1.0, nullable=False)
@@ -378,7 +413,7 @@ class Attempt(Base):
     topic_id = Column(
         Integer, ForeignKey("topics.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    selected_answer = Column(String(255), nullable=False)
+    selected_answer = Column(Text, nullable=False)
     correct = Column(Boolean, nullable=False)
     time_ms = Column(Integer, default=0, nullable=False)
     created_at = Column(
@@ -534,6 +569,9 @@ class ChatMessageRecord(Base):
     citations = Column(JSON, nullable=False, default=list)
     tone = Column(String(50), nullable=True)
     is_sufficient = Column(Boolean, default=True, nullable=False)
+    # Assistant replies only: grounded | unverified | insufficient | blocked | fallback.
+    # NULL for user messages and for rows created before 011.
+    grounding_status = Column(String(16), nullable=True)
     created_at = Column(
         DateTime(timezone=True),
         default=lambda: datetime.now(UTC),

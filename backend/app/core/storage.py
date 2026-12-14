@@ -1,7 +1,6 @@
 """Storage backend abstraction.
 
-Supports local filesystem storage in development and S3-compatible object storage
-(e.g., Cloudflare R2 / Supabase Storage) in production.
+Files are stored on the local filesystem; no other backend is implemented.
 """
 
 import uuid
@@ -84,29 +83,32 @@ class LocalStorageBackend(StorageBackend):
             return False
 
 
-class S3StorageBackend(StorageBackend):
-    """S3-compatible storage backend for Cloudflare R2 / Supabase Storage."""
+class StorageConfigError(RuntimeError):
+    """Raised when STORAGE_BACKEND names a backend that cannot be used."""
 
-    def __init__(self):
-        # Stub ready for boto3 integration in production
-        self.endpoint_url = settings.S3_ENDPOINT_URL
-        self.bucket = settings.S3_BUCKET_NAME
 
-    def save(self, file_bytes: bytes, original_filename: str, content_type: str) -> str:
-        raise NotImplementedError("S3 backend requires boto3 and configured S3 credentials.")
+SUPPORTED_STORAGE_BACKENDS = ("local",)
 
-    def get(self, file_uri: str) -> bytes:
-        raise NotImplementedError("S3 backend requires boto3 and configured S3 credentials.")
 
-    def delete(self, file_uri: str) -> bool:
-        raise NotImplementedError("S3 backend requires boto3 and configured S3 credentials.")
+def validate_storage_config() -> None:
+    """Fail fast at startup: only the local backend is implemented.
 
-    def exists(self, file_uri: str) -> bool:
-        raise NotImplementedError("S3 backend requires boto3 and configured S3 credentials.")
+    STORAGE_BACKEND=s3 must stop the app instead of silently
+    storing files locally or failing on the first upload.
+    """
+    backend = (settings.STORAGE_BACKEND or "").strip().lower()
+    if backend == "s3":
+        raise StorageConfigError(
+            "STORAGE_BACKEND=s3 is not implemented yet. "
+            "Use STORAGE_BACKEND=local."
+        )
+    if backend not in SUPPORTED_STORAGE_BACKENDS:
+        raise StorageConfigError(
+            f"Unknown STORAGE_BACKEND '{backend}'. Supported: {', '.join(SUPPORTED_STORAGE_BACKENDS)}."
+        )
 
 
 def get_storage() -> StorageBackend:
     """Factory dependency returning the active StorageBackend."""
-    if settings.STORAGE_BACKEND.lower() == "s3" and settings.S3_BUCKET_NAME:
-        return S3StorageBackend()
+    validate_storage_config()
     return LocalStorageBackend()

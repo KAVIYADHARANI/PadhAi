@@ -255,3 +255,63 @@ async def test_full_worker_pipeline_saves_embeddings_and_topics(
 
     chunk_links = db_session.query(ChunkTopic).all()
     assert len(chunk_links) >= len(chunks)
+
+
+def _topic_fixture(db_session: Session, uid: str):
+    user = User(firebase_uid=uid, email=f"{uid}@example.com")
+    db_session.add(user)
+    db_session.commit()
+    course = Course(user_id=user.id, name="Biology")
+    db_session.add(course)
+    db_session.commit()
+    doc = Document(course_id=course.id, user_id=user.id, file_uri="bio.pdf", status="processing")
+    db_session.add(doc)
+    db_session.commit()
+    chunks = [
+        Chunk(document_id=doc.id, course_id=course.id, user_id=user.id, page=1,
+              heading_path="Photosynthesis", text="Chlorophyll absorbs light in the thylakoid."),
+        Chunk(document_id=doc.id, course_id=course.id, user_id=user.id, page=2,
+              heading_path="Calvin cycle", text="RuBisCO fixes carbon dioxide in the stroma."),
+    ]
+    db_session.add_all(chunks)
+    db_session.commit()
+    return course, chunks
+
+
+async def test_topics_record_heuristic_when_llm_unavailable(db_session: Session):
+    """Regression: heuristic fallback is kept, but every topic it creates is marked 'heuristic'."""
+    course, chunks = _topic_fixture(db_session, "grouping_heuristic")
+
+    async def failing_caller(request, provider, model):
+        raise RuntimeError("No LLM provider API key configured")
+
+    gateway = LLMGateway(caller=failing_caller, base_backoff_s=0.0, max_backoff_s=0.0)
+    topics = await group_chunks_into_topics(course.id, chunks, gateway, db_session)
+
+    assert topics, "fallback must still produce topics"
+    assert {t.grouping_method for t in topics} == {"heuristic"}
+    assert len({link.chunk_id for link in db_session.query(ChunkTopic).all()}) == 2
+
+
+async def test_topics_record_llm_when_grouping_succeeds(db_session: Session):
+    course, chunks = _topic_fixture(db_session, "grouping_llm")
+    fake = FakeLLM(default_response=json.dumps({"topics": [
+        {"name": "Photosynthesis Light Reactions", "module_name": "Plant Biology",
+         "chunk_indices": [0, 1], "description": "d", "learning_objective": "o"}]}))
+    gateway = LLMGateway(caller=fake.complete, base_backoff_s=0.0)
+    topics = await group_chunks_into_topics(course.id, chunks, gateway, db_session)
+    assert {t.grouping_method for t in topics} == {"llm"}
+
+
+def test_topics_api_exposes_grouping_method(client, db_session):
+    user = User(firebase_uid="firebase_uid_1", email="gm@example.com")
+    db_session.add(user)
+    db_session.commit()
+    course = Course(user_id=user.id, name="C")
+    db_session.add(course)
+    db_session.commit()
+    db_session.add(Topic(course_id=course.id, name="Calvin Cycle", grouping_method="heuristic"))
+    db_session.commit()
+    res = client.get(f"/api/courses/{course.id}/topics", headers={"Authorization": "Bearer token_user_1"})
+    assert res.status_code == 200
+    assert res.json()[0]["grouping_method"] == "heuristic"

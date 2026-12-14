@@ -23,10 +23,20 @@ import { MASCOT_NAME } from "../brand";
 import { PlaceholderMascot } from "./buddy/PlaceholderMascot";
 import { speechService, useSpeechRecognition } from "../services/voice";
 import { api, ApiError } from "../services/api";
-import { ChatMessage, Course, SourceReference } from "../types";
+import { actionResultLinkLabel, ChatNavigate, tabForAgent } from "../services/chatNavigation";
+import {
+  ChatAction,
+  ChatActionResult,
+  ChatChipPayload,
+  ChatMessage,
+  Course,
+  SourceReference,
+} from "../types";
 
 interface ChatViewProps {
   course: Course;
+  /** Navigate to another course tab (follow-up chips, action result links). */
+  onNavigate?: ChatNavigate;
 }
 
 type ToneSetting = "balanced" | "serious" | "full" | "english_only";
@@ -37,7 +47,7 @@ interface CitationModalState {
   excerpt?: string | null;
 }
 
-export const ChatView: React.FC<ChatViewProps> = ({ course }) => {
+export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState<string>("");
   const [loadingHistory, setLoadingHistory] = useState<boolean>(true);
@@ -51,7 +61,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course }) => {
   const [streamingMeta, setStreamingMeta] = useState<{
     agent?: string;
     route_source?: string;
-    chip?: { confirmation_chip?: string | null; follow_up_chip?: string | null };
+    chip?: ChatChipPayload;
   }>({});
 
   // Citation modal popover
@@ -175,7 +185,21 @@ export const ChatView: React.FC<ChatViewProps> = ({ course }) => {
     scrollToBottom();
   }, [messages, sending, streamingContent]);
 
-  const handleSendMessage = async (customPrompt?: string, explicitIntent?: string) => {
+  // Follow-up chips navigate to the tab of their agent; tutor follow-ups stay in chat.
+  const handleFollowUpChip = (msg: ChatMessage) => {
+    const tab = tabForAgent(msg.follow_up_agent);
+    if (tab && tab !== "chat" && onNavigate) {
+      onNavigate(tab);
+      return;
+    }
+    setInputMessage(msg.follow_up_chip ?? "");
+  };
+
+  const handleSendMessage = async (
+    customPrompt?: string,
+    explicitIntent?: string,
+    action?: ChatAction | null
+  ) => {
     const textToSend = (customPrompt || inputMessage).trim();
     if (!textToSend || sending) return;
 
@@ -195,152 +219,99 @@ export const ChatView: React.FC<ChatViewProps> = ({ course }) => {
     setMessages((prev) => [...prev, userMsg]);
     setSending(true);
 
-    if (typeof api.streamChatMessage === "function") {
-      let accumulatedReply = "";
-      let currentAgent: string | undefined = undefined;
-      let currentRouteSource: string | undefined = undefined;
-      let currentChip: { confirmation_chip?: string | null; follow_up_chip?: string | null } | null = null;
-      let citations: string[] = [];
-      let sources: SourceReference[] | undefined = undefined;
+    let accumulatedReply = "";
+    let currentAgent: string | undefined = undefined;
+    let currentRouteSource: string | undefined = undefined;
+    let currentChip = null as ChatChipPayload | null;
+    let actionResult = null as ChatActionResult | null;
+    let citations: string[] = [];
+    let sources: SourceReference[] | undefined = undefined;
 
+    setStreamingContent("");
+    setStreamingMeta({});
+
+    try {
+      await api.streamChatMessage(
+        course.id,
+        {
+          message: textToSend,
+          user_tone_setting: toneSetting,
+          intent: explicitIntent,
+          academic_integrity: academicIntegrity,
+          action,
+        },
+        {
+          onActionResult: (result) => {
+            actionResult = result;
+          },
+          onAgent: (agent) => {
+            currentAgent = agent;
+            setStreamingMeta((prev) => ({ ...prev, agent }));
+          },
+          onRouteSource: (source) => {
+            currentRouteSource = source;
+            setStreamingMeta((prev) => ({ ...prev, route_source: source }));
+          },
+          onChip: (chipData) => {
+            currentChip = chipData;
+            setStreamingMeta((prev) => ({ ...prev, chip: chipData }));
+          },
+          onToken: (tok) => {
+            accumulatedReply += tok;
+            setStreamingContent(accumulatedReply);
+          },
+          onReplace: (replacementText) => {
+            accumulatedReply = replacementText;
+            setStreamingContent(accumulatedReply);
+          },
+          onCitations: (cites, srcs) => {
+            citations = cites;
+            sources = srcs;
+          },
+          onDone: () => {},
+          onError: (err) => {
+            throw err;
+          },
+        }
+      );
+
+      const assistantMsg: ChatMessage = {
+        role: "assistant",
+        content: accumulatedReply,
+        clean_answer: accumulatedReply,
+        sources: sources,
+        citations: citations,
+        tone: toneSetting,
+        is_sufficient:
+          !accumulatedReply.includes("do not contain sufficient evidence") &&
+          !accumulatedReply.includes("could not verify"),
+        agent: currentAgent,
+        route_source: currentRouteSource,
+        confirmation_chip: currentChip?.confirmation_chip ?? undefined,
+        follow_up_chip: currentChip?.follow_up_chip ?? undefined,
+        follow_up_agent: currentChip?.follow_up_agent ?? undefined,
+        pending_action: currentChip?.pending_action ?? undefined,
+        action_result: actionResult,
+        created_at: new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, assistantMsg]);
       setStreamingContent("");
       setStreamingMeta({});
 
-      try {
-        await api.streamChatMessage(
-          course.id,
-          {
-            message: textToSend,
-            user_tone_setting: toneSetting,
-            intent: explicitIntent,
-            academic_integrity: academicIntegrity,
-          },
-          {
-            onAgent: (agent) => {
-              currentAgent = agent;
-              setStreamingMeta((prev) => ({ ...prev, agent }));
-            },
-            onRouteSource: (source) => {
-              currentRouteSource = source;
-              setStreamingMeta((prev) => ({ ...prev, route_source: source }));
-            },
-            onChip: (chipData) => {
-              currentChip = chipData;
-              setStreamingMeta((prev) => ({ ...prev, chip: chipData }));
-            },
-            onToken: (tok) => {
-              accumulatedReply += tok;
-              setStreamingContent(accumulatedReply);
-            },
-            onReplace: (replacementText) => {
-              accumulatedReply = replacementText;
-              setStreamingContent(accumulatedReply);
-            },
-            onCitations: (cites, srcs) => {
-              citations = cites;
-              sources = srcs;
-            },
-            onDone: () => {},
-            onError: (err) => {
-              throw err;
-            },
-          }
-        );
-
-        const assistantMsg: ChatMessage = {
-          role: "assistant",
-          content: accumulatedReply,
-          clean_answer: accumulatedReply,
-          sources: sources,
-          citations: citations,
-          tone: toneSetting,
-          is_sufficient:
-            !accumulatedReply.includes("do not contain sufficient evidence") &&
-            !accumulatedReply.includes("could not verify"),
-          agent: currentAgent,
-          route_source: currentRouteSource,
-          confirmation_chip: currentChip ? (currentChip as any).confirmation_chip : undefined,
-          follow_up_chip: currentChip ? (currentChip as any).follow_up_chip : undefined,
-          created_at: new Date().toISOString(),
-        };
-        setMessages((prev) => [...prev, assistantMsg]);
-        setStreamingContent("");
-        setStreamingMeta({});
-
-        if (autoReadReplies) {
-          speechService.speak(assistantMsg.clean_answer || assistantMsg.content);
-        }
-      } catch (err) {
-        // Fallback to sendChatMessage if streamChatMessage fails or is mocked to fail
-        if (typeof api.sendChatMessage === "function") {
-          try {
-            const reply = await api.sendChatMessage(course.id, textToSend, toneSetting, explicitIntent);
-            const assistantMsg: ChatMessage = {
-              role: "assistant",
-              content: reply.reply,
-              clean_answer: reply.clean_answer || reply.reply,
-              sources: reply.sources,
-              citations: reply.citations,
-              tone: reply.tone,
-              is_sufficient: reply.is_sufficient,
-              grounding_status: reply.grounding_status,
-              agent: reply.agent,
-              route_source: reply.route_source,
-              confirmation_chip: reply.confirmation_chip,
-              follow_up_chip: reply.follow_up_chip,
-              created_at: new Date().toISOString(),
-            };
-            setMessages((prev) => [...prev, assistantMsg]);
-            setStreamingContent("");
-
-            if (autoReadReplies) {
-              speechService.speak(assistantMsg.clean_answer || assistantMsg.content);
-            }
-            return;
-          } catch {
-            // let outer catch handle it
-          }
-        }
-        if (err instanceof ApiError) {
-          setError(err.message);
-        } else {
-          setError("Could not reach tutor service. Please check your connection or provider settings.");
-        }
-      } finally {
-        setSending(false);
+      if (autoReadReplies) {
+        speechService.speak(assistantMsg.clean_answer || assistantMsg.content);
       }
-    } else {
-      // Fallback path when streamChatMessage is not present
-      try {
-        const reply = await api.sendChatMessage(course.id, textToSend, toneSetting, explicitIntent);
-        const assistantMsg: ChatMessage = {
-          role: "assistant",
-          content: reply.reply,
-          clean_answer: reply.clean_answer || reply.reply,
-          sources: reply.sources,
-          citations: reply.citations,
-          tone: reply.tone,
-          is_sufficient: reply.is_sufficient,
-          grounding_status: reply.grounding_status,
-          agent: reply.agent,
-          route_source: reply.route_source,
-          confirmation_chip: reply.confirmation_chip,
-          follow_up_chip: reply.follow_up_chip,
-          created_at: new Date().toISOString(),
-        };
-        setMessages((prev) => [...prev, assistantMsg]);
-        if (autoReadReplies) {
-          speechService.speak(assistantMsg.clean_answer || assistantMsg.content);
-        }
-      } catch (err) {
-        if (err instanceof ApiError) {
-          setError(err.message);
-        } else {
-          setError("Could not reach tutor service. Please check your connection or provider settings.");
-        }
-      } finally {
-        setSending(false);
+    } catch (err) {
+      // Never resend by itself: the server may already have answered, saved and charged it.
+      setStreamingContent("");
+      setStreamingMeta({});
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError("Could not reach tutor service. Please check your connection or provider settings.");
       }
+    } finally {
+      setSending(false);
     }
   };
 
@@ -565,7 +536,8 @@ export const ChatView: React.FC<ChatViewProps> = ({ course }) => {
                 {!isUser && msg.confirmation_chip && (
                   <div className="pt-2">
                     <button
-                      onClick={() => handleSendMessage(msg.confirmation_chip!, "confirm")}
+                      onClick={() => handleSendMessage(msg.confirmation_chip!, "confirm", msg.pending_action)}
+                      disabled={sending || !msg.pending_action}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-white font-semibold text-xs shadow-sm transition cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
@@ -578,10 +550,25 @@ export const ChatView: React.FC<ChatViewProps> = ({ course }) => {
                 {!isUser && msg.follow_up_chip && !msg.confirmation_chip && (
                   <div className="pt-1">
                     <button
-                      onClick={() => handleSendMessage(msg.follow_up_chip!)}
+                      onClick={() => handleFollowUpChip(msg)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-subtle hover:bg-codeblock border border-line text-body hover:text-heading text-xs font-medium transition cursor-pointer"
                     >
                       <span>💡 {msg.follow_up_chip}</span>
+                    </button>
+                  </div>
+                )}
+
+                {/* Link to the result of a confirmed chat action */}
+                {!isUser && msg.action_result && (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNavigate?.(msg.action_result!.tab, { topicId: msg.action_result!.topic_id })
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-accent-light border border-accent/30 text-accent text-xs font-semibold transition cursor-pointer hover:bg-accent/10"
+                    >
+                      <span>{actionResultLinkLabel(msg.action_result)} →</span>
                     </button>
                   </div>
                 )}
@@ -736,7 +723,14 @@ export const ChatView: React.FC<ChatViewProps> = ({ course }) => {
               {streamingMeta.chip?.confirmation_chip && (
                 <div className="pt-2">
                   <button
-                    onClick={() => handleSendMessage(streamingMeta.chip!.confirmation_chip!, "confirm")}
+                    onClick={() =>
+                      handleSendMessage(
+                        streamingMeta.chip!.confirmation_chip!,
+                        "confirm",
+                        streamingMeta.chip!.pending_action
+                      )
+                    }
+                    disabled={sending}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-white font-semibold text-xs shadow-sm"
                   >
                     <Sparkles className="w-3.5 h-3.5" />

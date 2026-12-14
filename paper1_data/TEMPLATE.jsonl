@@ -1,0 +1,3 @@
+{"id": "EXAMPLE-A-en", "course_id": "EXAMPLE-COURSE", "lang": "en", "pair_id": "EXAMPLE-PAIR-1", "class": "A", "question": "EXAMPLE (fake): What is the Blue Widget Rule?", "gold_pages": [12], "unit": "Unit 1"}
+{"id": "EXAMPLE-A-ta", "course_id": "EXAMPLE-COURSE", "lang": "ta", "pair_id": "EXAMPLE-PAIR-1", "class": "A", "question": "EXAMPLE (fake): Blue Widget Rule na enna?", "gold_pages": [12], "unit": "Unit 1"}
+{"id": "EXAMPLE-G-en", "course_id": "EXAMPLE-COURSE", "lang": "en", "pair_id": null, "class": "G", "question": "EXAMPLE (fake): How does a Red Widget differ from a Blue Widget?", "gold_pages": [], "unit": "Unit 4 (not uploaded)"}

@@ -246,3 +246,28 @@ def test_emulator_mismatch_detection(monkeypatch):
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid or expired token"
+
+
+def test_second_request_of_a_first_login_gets_the_same_user(tmp_path):
+    """Two requests can both see "no user yet"; the slower insert must not become a 500."""
+    from fastapi.security import HTTPAuthorizationCredentials
+    from sqlalchemy import create_engine, event
+    from sqlalchemy.orm import Session
+
+    from app.core.auth import get_current_user
+    from app.db.models import User
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'race.db'}")
+    User.__table__.create(engine)
+    with Session(engine) as db:
+
+        @event.listens_for(db, "before_commit", once=True)
+        def other_request_wins(_session):
+            with Session(engine) as other:
+                other.add(User(firebase_uid="firebase_uid_1", display_name="first"))
+                other.commit()
+
+        token = HTTPAuthorizationCredentials(scheme="Bearer", credentials="token_user_1")
+        assert get_current_user(token, db).display_name == "first"
+        assert db.query(User).count() == 1
+    engine.dispose()

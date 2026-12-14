@@ -5,7 +5,7 @@
 
 import React, { useEffect, useState } from "react";
 import { MASCOT_NAME } from "../../brand";
-import { getBuddyLine } from "../../buddy/lines";
+import { getBuddyLine, PersonaPackName } from "../../buddy/lines";
 import { ActiveReminder, reminderManager } from "../../buddy/reminderManager";
 import { restTimer, RestTimerState } from "../../buddy/restTimer";
 import { BreakChoice, QuizEvent } from "../../buddy/types";
@@ -14,7 +14,7 @@ import { speechService } from "../../services/voice";
 import { api } from "../../services/api";
 import { RoadmapItem } from "../../types";
 import { PlaceholderMascot } from "./PlaceholderMascot";
-import { CameraMonitor } from "./CameraMonitor";
+import { useStudySessionSync } from "../../hooks/useStudySessionSync";
 import { CompanionChat } from "./CompanionChat";
 
 import {
@@ -67,11 +67,13 @@ export const Buddy: React.FC<BuddyProps> = ({
   // Settings & Interactive Companion State
   const [addressTerm, setAddressTerm] = useState("boss");
   const [personaMode, setPersonaMode] = useState<"full" | "balanced" | "serious" | "english_only">("balanced");
+  const linePack: PersonaPackName = personaMode === "english_only" ? "english" : "tanglish";
   const [showSettings, setShowSettings] = useState(false);
   const [showQuickMenu, setShowQuickMenu] = useState(false);
   const [dialogueLine, setDialogueLine] = useState<string>("");
   const [isTalking, setIsTalking] = useState(false);
-  const [currentSessionId, setCurrentSessionId] = useState<number | null>(null);
+  // One persisted study session per mounted course; aggregates synced, ended on unmount.
+  const currentSessionId = useStudySessionSync(courseId, snapshot);
   const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
   const [activeReminder, setActiveReminder] = useState<ActiveReminder | null>(null);
   const [restState, setRestState] = useState<RestTimerState>(restTimer.getState());
@@ -111,16 +113,6 @@ export const Buddy: React.FC<BuddyProps> = ({
         .catch(() => {});
     }
 
-    if (typeof api?.startStudySession === "function") {
-      api.startStudySession(courseId)
-        .then((session) => {
-          if (mounted && session?.id) {
-            setCurrentSessionId(session.id);
-          }
-        })
-        .catch(() => {});
-    }
-
     return () => {
       mounted = false;
       speechService.cancel();
@@ -132,20 +124,21 @@ export const Buddy: React.FC<BuddyProps> = ({
     if (lastQuizEvent) {
       sendQuizEvent(lastQuizEvent);
       if (lastQuizEvent.type === "miss") {
-        setDialogueLine(getBuddyLine("miss_topic", "serious", addressTerm));
+        setDialogueLine(getBuddyLine("struggling_topic", "patient", addressTerm, linePack));
         setIsTalking(true);
       } else if (lastQuizEvent.type === "streak") {
-        setDialogueLine(getBuddyLine("quiz_streak", "hype", addressTerm));
+        setDialogueLine(getBuddyLine("quiz_streak", "hype", addressTerm, linePack));
         setIsTalking(true);
       }
     }
-  }, [lastQuizEvent, addressTerm, sendQuizEvent]);
+  }, [lastQuizEvent, addressTerm, linePack, sendQuizEvent]);
 
   // Handle mascot tap interaction
   const handleMascotTap = () => {
     setIsCompanionChatOpen(true);
     const tone = snapshot.pomodoro_phase === "break" ? "friendly_checkin" : "balanced";
-    const line = getBuddyLine("welcome_ready", tone, addressTerm);
+    // No dedicated greeting line exists yet, so this uses the pack's reviewed fallback line.
+    const line = getBuddyLine("welcome_ready", tone, addressTerm, linePack);
     setDialogueLine(line);
     setIsTalking(true);
     if (!isMuted) {
@@ -329,10 +322,6 @@ export const Buddy: React.FC<BuddyProps> = ({
             </button>
           </div>
 
-          {/* Focus & Drowsiness Sensor Monitor */}
-          <div className="mt-2.5 w-full">
-            <CameraMonitor />
-          </div>
         </>
       )}
 

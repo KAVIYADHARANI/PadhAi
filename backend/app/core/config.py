@@ -13,7 +13,7 @@ Process-level environment variables always take precedence over the file.
 
 from pathlib import Path
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Project root is two levels up: backend/app/core/ → backend/app/ → backend/ → root
@@ -42,10 +42,7 @@ class Settings(BaseSettings):
         "FIREBASE_AUTH_EMULATOR_HOST",
         "MODEL_VISION",
         "RETRIEVAL_MIN_SCORE",
-        "S3_ENDPOINT_URL",
-        "S3_BUCKET_NAME",
-        "S3_ACCESS_KEY_ID",
-        "S3_SECRET_ACCESS_KEY",
+        "FALLBACK_SCOPE_THRESHOLD",
         "SENTRY_DSN",
         mode="before",
     )
@@ -94,7 +91,7 @@ class Settings(BaseSettings):
 
     # LLM Gateway
     LLM_CHAIN: str = Field(
-        default="openrouter,groq,cerebras,google",
+        default="groq,openrouter,cerebras,google",
         description="Ordered failover provider chain",
     )
     OPENROUTER_API_KEY: str = Field(default="", description="OpenRouter API Key")
@@ -108,14 +105,13 @@ class Settings(BaseSettings):
         default="duckduckgo", description="Web search provider: duckduckgo | tavily | mock"
     )
     TAVILY_API_KEY: str = Field(default="", description="Tavily Search API Key")
-    BRAVE_API_KEY: str = Field(default="", description="Brave Search API Key")
 
     MODEL_SMART: str = Field(
-        default="groq:llama-3.3-70b-versatile|openrouter:meta-llama/llama-3.3-70b-instruct|google:gemini-1.5-pro|cerebras:llama3.3-70b",
+        default="groq:openai/gpt-oss-120b|openrouter:meta-llama/llama-3.3-70b-instruct|google:gemini-1.5-pro|cerebras:llama3.3-70b",
         description="Smart model slug mappings per provider",
     )
     MODEL_FAST: str = Field(
-        default="groq:llama-3.1-8b-instant|openrouter:meta-llama/llama-3.1-8b-instruct|google:gemini-1.5-flash|cerebras:llama3.1-8b",
+        default="groq:openai/gpt-oss-20b|openrouter:meta-llama/llama-3.1-8b-instruct|google:gemini-1.5-flash|cerebras:llama3.1-8b",
         description="Fast model slug mappings per provider",
     )
     MODEL_VISION: str | None = Field(
@@ -139,6 +135,25 @@ class Settings(BaseSettings):
     )
     EMBEDDING_DIMENSION: int | None = Field(default=None, description="Embedding vector dimension")
     USE_HALFVEC: bool = Field(default=True, description="Use halfvec(1024) instead of vector(1024)")
+    HF_TOKEN: str = Field(
+        default="", description="Hugging Face access token for hosted BGE-M3 (EMBED_PROVIDER=huggingface)"
+    )
+    HF_INFERENCE_URL: str = Field(
+        default="https://router.huggingface.co/hf-inference/models/{model}/pipeline/feature-extraction",
+        description="Hosted feature-extraction endpoint; {model} is replaced by EMBED_MODEL",
+    )
+    EMBED_MODEL_REVISION: str = Field(
+        default="5617a9f61b028005a4858fdac845db406aefb181",
+        description="Pinned Hugging Face commit of EMBED_MODEL for local loading (BAAI/bge-m3, 2024-07-03)",
+    )
+    EMBED_LOCAL_BATCH_SIZE: int = Field(
+        default=8, description="Texts per forward pass for the local embedder (keeps CPU RAM bounded)"
+    )
+    EMBED_LOCAL_DEVICE: str = Field(default="cpu", description="torch device for the local embedder")
+    ALLOW_FAKE_EMBEDDER: bool = Field(
+        default=False,
+        description="Permit EMBED_PROVIDER=fake (hash vectors, not semantic). Tests/offline evals only.",
+    )
 
     @property
     def effective_embed_provider(self) -> str:
@@ -153,17 +168,11 @@ class Settings(BaseSettings):
         return self.EMBEDDING_DIMENSION or self.EMBED_DIM or 1024
 
     # OCR (Indra)
-    OCR_BACKEND: str = Field(default="indra", description="OCR backend engine")
     INDRA_OCR_MODEL_DIR: str = Field(
         default="/models/indra-ocr", description="Local path for baked Indra weights"
     )
     OCR_MODE: str = Field(default="auto", description="auto | ocr | text")
-    OCR_THREADS: int = Field(default=2, description="Worker thread count for OCR")
-    OCR_MATH: bool = Field(default=False, description="Enable slower math OCR mode")
     OCR_MIN_LINE_CONF: float = Field(default=0.80, description="Minimum line confidence threshold")
-    OCR_VLM_FALLBACK: bool = Field(
-        default=False, description="Fallback to vision LLM on low confidence"
-    )
     MAX_UPLOAD_MB: int = Field(default=25, description="Max upload size in megabytes")
     MAX_PAGES_PER_DOC: int = Field(default=300, description="Max pages per document")
 
@@ -178,23 +187,35 @@ class Settings(BaseSettings):
     RETRIEVAL_MIN_SCORE: float | None = Field(
         default=None, description="Retrieval sufficiency gate score threshold"
     )
+    FALLBACK_ENABLED: bool = Field(
+        default=False,
+        description="Answer in-course questions the notes do not cover from general knowledge, labelled",
+    )
+    FALLBACK_SCOPE_THRESHOLD: float | None = Field(
+        default=None,
+        description="Min cosine(question, course topic) to count as in-course; required if FALLBACK_ENABLED",
+    )
+
+    @model_validator(mode="after")
+    def _fallback_needs_threshold(self) -> "Settings":
+        if self.FALLBACK_ENABLED and self.FALLBACK_SCOPE_THRESHOLD is None:
+            raise ValueError(
+                "FALLBACK_ENABLED=true needs FALLBACK_SCOPE_THRESHOLD. There is no default: "
+                "the threshold has to be tuned on labelled questions."
+            )
+        return self
 
     # Persona
     PERSONA_PACK: str = Field(
         default="tanglish", description="Active persona pack: tanglish | english"
     )
-    PERSONA_DEFAULT_TONE: str = Field(default="balanced", description="Default tone setting")
     PERSONA_ADDRESS_TERM: str = Field(default="boss", description="Default address term")
 
     # Storage Backend
-    STORAGE_BACKEND: str = Field(default="local", description="Storage backend: local | s3")
+    STORAGE_BACKEND: str = Field(default="local", description="Storage backend: only local is implemented")
     STORAGE_LOCAL_DIR: str = Field(
         default="./storage", description="Local file storage root directory"
     )
-    S3_ENDPOINT_URL: str | None = Field(default=None, description="S3 / R2 endpoint URL")
-    S3_BUCKET_NAME: str | None = Field(default=None, description="S3 bucket name")
-    S3_ACCESS_KEY_ID: str | None = Field(default=None, description="S3 access key")
-    S3_SECRET_ACCESS_KEY: str | None = Field(default=None, description="S3 secret key")
 
     # Observability & Error Monitoring
     SENTRY_DSN: str | None = Field(default=None, description="Sentry DSN for error monitoring")
@@ -204,6 +225,9 @@ class Settings(BaseSettings):
     RATE_LIMIT_CHAT_RPM: int = Field(default=20, description="Chat requests per minute per user")
     RATE_LIMIT_UPLOAD_RPM: int = Field(default=5, description="Document uploads per minute per user")
     RATE_LIMIT_BUDDY_RPM: int = Field(default=60, description="Buddy requests per minute per user")
+    RATE_LIMIT_GENERATE_RPM: int = Field(
+        default=10, description="AI generation requests (quiz, flashcards, roadmap, lessons) per minute per user"
+    )
 
 
 settings = Settings()

@@ -104,7 +104,10 @@ export interface BuddyEngineSnapshot {
   recent_streak_count: number;
   drowsiness_score: number;
   attention_score: number;
-  focus_avg: number;
+  /** Mean focus 0..1 over measured study ticks; null until something was measured. */
+  focus_avg: number | null;
+  /** Number of study ticks that contributed to focus_avg. */
+  focus_samples: number;
   drowsy_minutes: number;
   quality_gate_passed: boolean;
   quality_gate_message: string | null;

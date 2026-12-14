@@ -100,7 +100,8 @@ def test_seed_lines_bank_loaded():
     """Verify seed lines are loaded and conform to README 11.5 schema."""
     pack = load_persona_pack("tanglish")
     assert pack.name == "tanglish"
-    assert len(pack.lines) == 4
+    assert len(pack.lines) == 7
+    assert len({line.id for line in pack.lines}) == len(pack.lines)
 
     for line in pack.lines:
         assert line.id
@@ -109,8 +110,11 @@ def test_seed_lines_bank_loaded():
             "low_quiz_score",
             "mastery_gained",
             "long_unbroken_study",
+            "quiz_streak",
+            "break_prompt",
+            "fallback",
         }
-        assert line.tone in {"patient", "hype", "friendly_checkin"}
+        assert line.tone in {"patient", "hype", "friendly_checkin", "friendly"}
         assert line.reviewed_by == "pending"
         assert line.text
 
@@ -150,3 +154,43 @@ def test_mascot_name_swap_changes_only_name():
 
     # Verify that replacing BetaBot with AlphaBot produces identical text
     assert prompt_b.replace("BetaBot", "AlphaBot") == prompt_a
+
+
+def test_unknown_trigger_gets_pack_fallback_not_unrelated_line():
+    """Regression (N3): an unknown trigger must not return the first line of another trigger."""
+    from app.persona.loader import select_line
+
+    for pack_name in ("tanglish", "english"):
+        pack = load_persona_pack(pack_name)
+        chosen = select_line(pack, "no_such_trigger")
+        assert chosen is not None
+        assert chosen.trigger == "fallback"
+        assert chosen.reviewed_by == "pending"
+
+    pack = load_persona_pack("tanglish")
+    assert select_line(pack, "quiz_streak", "hype").id == "quiz_streak_01"
+    # Unknown tone for a known trigger still returns that trigger's line.
+    assert select_line(pack, "quiz_streak", "serious").trigger == "quiz_streak"
+
+
+def test_buddy_line_endpoint_unknown_trigger(client, db_session):
+    from app.db.models import User
+
+    db_session.add(User(email="n3@example.com", firebase_uid="firebase_uid_1"))
+    db_session.commit()
+    res = client.get(
+        "/api/buddy/line?trigger=welcome_ready", headers={"Authorization": "Bearer token_user_1"}
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["id"].startswith("fallback")
+    assert body["trigger"] == "welcome_ready"
+    assert "{{" not in body["line"]
+
+
+def test_all_line_ids_unique_and_pending_review():
+    """Every line in every pack has a unique id and stays pending until a human reviews it."""
+    for pack_name in ("tanglish", "english"):
+        pack = load_persona_pack(pack_name)
+        assert len({line.id for line in pack.lines}) == len(pack.lines)
+        assert all(line.reviewed_by == "pending" for line in pack.lines)

@@ -11,21 +11,22 @@ from app.core.config import settings
 from app.core.logging import get_logger
 from app.core.quota import check_daily_llm_quota, check_rate_limit
 from app.core.storage import StorageBackend, get_storage
-from app.db.models import Course, Document, Topic, User
+from app.db.models import Chunk, ChunkTopic, Course, Document, Topic, User
 from app.db.session import get_db
 
 logger = get_logger(__name__)
 
 router = APIRouter(prefix="/api/courses", tags=["courses"])
 
-ALLOWED_MIME_TYPES = {
-    "application/pdf",
-    "image/png",
-    "image/jpeg",
-    "image/tiff",
-}
-
-ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".tiff"}
+# Only PDFs are ingested: the loader reads documents with pypdf and the optional OCR engine
+# only runs on pages of a PDF. Images are rejected up front with a clear message instead of
+# being accepted and then failing in the worker.
+ALLOWED_MIME_TYPES = {"application/pdf"}
+ALLOWED_EXTENSIONS = {".pdf"}
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".tif", ".tiff"}
+IMAGE_UPLOAD_MESSAGE = (
+    "Image uploads (PNG, JPG, JPEG, TIFF) are not supported yet. Please upload a PDF; you can save or scan images to PDF first."
+)
 
 
 @router.post("", response_model=CourseResponse, status_code=status.HTTP_201_CREATED)
@@ -74,8 +75,6 @@ def delete_course(
         BreakEvent,
         ChatMessageRecord,
         ChatThread,
-        Chunk,
-        ChunkTopic,
         Flashcard,
         Lesson,
         LessonProgress,
@@ -161,8 +160,6 @@ def delete_document(
     storage: StorageBackend = Depends(get_storage),
 ) -> None:
     """Deletes an individual document, its physical file, and all associated chunks (no orphans)."""
-    from app.db.models import Chunk, ChunkTopic
-
     doc = (
         db.query(Document)
         .filter(
@@ -227,25 +224,33 @@ def list_course_documents(
         .order_by(Document.created_at.desc())
         .all()
     )
-    responses: list[DocumentResponse] = []
-    for doc in docs:
-        c_count = len(doc.chunks) if doc.chunks else 0
-        resp = DocumentResponse(
-            id=doc.id,
-            course_id=doc.course_id,
-            filename=doc.filename,
-            size_bytes=doc.size_bytes,
-            pages=doc.pages,
-            pages_ocr=doc.pages_ocr,
-            ocr_avg_conf=doc.ocr_avg_conf,
-            status=doc.status,
-            error=doc.error,
-            chunks_count=c_count,
-            is_indexed=(doc.status == "ready" and c_count > 0),
-            created_at=doc.created_at,
+    return [DocumentResponse.model_validate(doc) for doc in docs]
+
+
+def _topic_responses(db: Session, topics: list[Topic]) -> list[TopicResponse]:
+    """Topics with their chunk count and pages, read without loading chunk text and vectors."""
+    pages: dict[int, list[int]] = {t.id: [] for t in topics}
+    for topic_id, page in (
+        db.query(ChunkTopic.topic_id, Chunk.page)
+        .join(Chunk, Chunk.id == ChunkTopic.chunk_id)
+        .filter(ChunkTopic.topic_id.in_(pages))
+    ):
+        pages[topic_id].append(page)
+    return [
+        TopicResponse(
+            id=t.id,
+            course_id=t.course_id,
+            name=t.name,
+            parent_id=t.parent_id,
+            module_name=t.module_name or "General Concepts",
+            description=t.description,
+            learning_objective=t.learning_objective,
+            grouping_method=t.grouping_method,
+            chunks_count=len(pages[t.id]),
+            pages=sorted({p for p in pages[t.id] if p}),
         )
-        responses.append(resp)
-    return responses
+        for t in topics
+    ]
 
 
 @router.get("/{course_id}/topics", response_model=list[TopicResponse])
@@ -264,23 +269,7 @@ def list_course_topics(
             detail="Course not found",
         )
     topics = db.query(Topic).filter(Topic.course_id == course_id).all()
-    responses: list[TopicResponse] = []
-    for t in topics:
-        chunk_pages = sorted(list({c.page for c in t.chunks if c.page}))
-        responses.append(
-            TopicResponse(
-                id=t.id,
-                course_id=t.course_id,
-                name=t.name,
-                parent_id=t.parent_id,
-                module_name=t.module_name or "General Concepts",
-                description=t.description,
-                learning_objective=t.learning_objective,
-                chunks_count=len(t.chunks),
-                pages=chunk_pages,
-            )
-        )
-    return responses
+    return _topic_responses(db, topics)
 
 
 @router.post("/{course_id}/documents/{document_id}/reprocess", response_model=DocumentResponse)
@@ -292,6 +281,7 @@ def reprocess_document(
     db: Session = Depends(get_db),
 ) -> DocumentResponse:
     """Safely re-extracts, chunks, embeds, and updates topics for an existing document."""
+    check_rate_limit(db, current_user.id, "upload")
     doc = (
         db.query(Document)
         .filter(
@@ -307,9 +297,18 @@ def reprocess_document(
             detail="Document not found in this course",
         )
 
-    doc.status = "queued"
-    doc.error = None
+    # One UPDATE decides, so two clicks at the same time cannot both start a run.
+    started = (
+        db.query(Document)
+        .filter(Document.id == doc.id, Document.status.not_in(("queued", "processing")))
+        .update({"status": "queued", "error": None}, synchronize_session=False)
+    )
     db.commit()
+    if not started:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This document is already being processed.",
+        )
     db.refresh(doc)
 
     background_tasks.add_task(_run_ingestion_background, doc.id)
@@ -339,7 +338,9 @@ async def reprocess_course_topics(
     """Re-extracts and normalizes syllabus topics across all existing course chunks."""
     from app.ai.harness.gateway import LLMGateway
     from app.ai.topics.topic_grouping import group_chunks_into_topics
-    from app.db.models import Chunk
+
+    check_rate_limit(db, current_user.id, "generate")
+    check_daily_llm_quota(db, current_user.id)
 
     course = (
         db.query(Course).filter(Course.id == course_id, Course.user_id == current_user.id).first()
@@ -360,6 +361,7 @@ async def reprocess_course_topics(
         return []
 
     gateway = LLMGateway()
+    db.commit()  # give the connection back while the AI answers
     updated_topics = await group_chunks_into_topics(
         course_id=course_id,
         chunks=chunks,
@@ -368,23 +370,7 @@ async def reprocess_course_topics(
         course_name=course.name,
     )
 
-    responses: list[TopicResponse] = []
-    for t in updated_topics:
-        chunk_pages = sorted(list({c.page for c in t.chunks if c.page}))
-        responses.append(
-            TopicResponse(
-                id=t.id,
-                course_id=t.course_id,
-                name=t.name,
-                parent_id=t.parent_id,
-                module_name=t.module_name or "General Concepts",
-                description=t.description,
-                learning_objective=t.learning_objective,
-                chunks_count=len(t.chunks),
-                pages=chunk_pages,
-            )
-        )
-    return responses
+    return _topic_responses(db, updated_topics)
 
 
 @router.post(
@@ -400,7 +386,7 @@ async def upload_document(
 ) -> DocumentResponse:
     """Validates and uploads a document to a user's course, creating a queued document row."""
     # Enforce upload rate limit
-    check_rate_limit(current_user.id, "upload")
+    check_rate_limit(db, current_user.id, "upload")
 
     # Strict ownership check on course
     course = (
@@ -415,6 +401,12 @@ async def upload_document(
     filename = file.filename or "uploaded_file"
     ext = Path(filename).suffix.lower()
 
+    if ext in IMAGE_EXTENSIONS or (file.content_type or "").startswith("image/"):
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=IMAGE_UPLOAD_MESSAGE,
+        )
+
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -428,6 +420,7 @@ async def upload_document(
             detail=f"Unsupported MIME type '{content_type}'. Allowed: {', '.join(sorted(ALLOWED_MIME_TYPES))}",
         )
 
+    db.commit()  # give the connection back while the upload is read
     # Read and check size
     file_bytes = await file.read()
     max_bytes = settings.MAX_UPLOAD_MB * 1024 * 1024

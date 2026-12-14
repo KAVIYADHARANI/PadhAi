@@ -38,6 +38,24 @@ class PersonaPack:
         return rendered
 
 
+FALLBACK_TRIGGER = "fallback"
+
+
+def select_line(pack: PersonaPack, trigger: str, tone: str | None = None) -> LineBankEntry | None:
+    """Pick a line for a trigger (preferring the tone); unknown triggers get the pack's fallback line.
+
+    Never returns an unrelated line for a different trigger.
+    """
+    matching = [line for line in pack.lines if line.trigger == trigger]
+    if not matching:
+        matching = [line for line in pack.lines if line.trigger == FALLBACK_TRIGGER]
+    if tone:
+        with_tone = [line for line in matching if line.tone == tone]
+        if with_tone:
+            matching = with_tone
+    return matching[0] if matching else None
+
+
 def load_persona_pack(pack_name: str = "tanglish") -> PersonaPack:
     """Load a persona pack by directory name.
 

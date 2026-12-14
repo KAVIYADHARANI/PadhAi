@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { QuizEvent } from "../buddy/types";
 import {
   AlertCircle,
   ArrowRight,
@@ -19,13 +20,18 @@ interface QuizViewProps {
   courseId: number;
   initialTopicId?: number | null;
   onViewProgress?: () => void;
+  /** Reports quiz activity to the study companion (question start, answers, misses, streaks). */
+  onQuizEvent?: (event: QuizEvent) => void;
 }
 
 export const QuizView: React.FC<QuizViewProps> = ({
   courseId,
   initialTopicId = null,
   onViewProgress,
+  onQuizEvent,
 }) => {
+  // Consecutive correct / missed answers in the current quiz.
+  const streakRef = useRef({ correct: 0, missed: 0 });
   const [topics, setTopics] = useState<Topic[]>([]);
   const [selectedTopicId, setSelectedTopicId] = useState<number | null>(initialTopicId);
   const [loadingTopics, setLoadingTopics] = useState(true);
@@ -118,6 +124,8 @@ export const QuizView: React.FC<QuizViewProps> = ({
       }
       setQuestions(res.questions);
       setQuestionStartTime(Date.now());
+      streakRef.current = { correct: 0, missed: 0 };
+      onQuizEvent?.({ type: "question_started", timestamp: Date.now() });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to start quiz.");
     } finally {
@@ -142,6 +150,23 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
       setCurrentResult(result);
       setHistory((prev) => [...prev, result]);
+
+      if (onQuizEvent) {
+        const now = Date.now();
+        const topicName = topics.find((t) => t.id === selectedTopicId)?.name;
+        onQuizEvent({ type: "answer_submitted", topic_name: topicName, timestamp: now });
+        if (result.correct) {
+          const streak = streakRef.current.correct + 1;
+          streakRef.current = { correct: streak, missed: 0 };
+          if (streak >= 3) {
+            onQuizEvent({ type: "streak", streak_count: streak, topic_name: topicName, timestamp: now });
+          }
+        } else {
+          const misses = streakRef.current.missed + 1;
+          streakRef.current = { correct: 0, missed: misses };
+          onQuizEvent({ type: "miss", miss_count: misses, topic_name: topicName, timestamp: now });
+        }
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to submit answer.");
     } finally {
@@ -155,6 +180,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
       setSelectedOption(null);
       setCurrentResult(null);
       setQuestionStartTime(Date.now());
+      onQuizEvent?.({ type: "question_started", timestamp: Date.now() });
     } else {
       setQuizComplete(true);
     }
@@ -286,6 +312,21 @@ export const QuizView: React.FC<QuizViewProps> = ({
             <span>Re-extract Topics</span>
           </button>
         </div>
+
+        {topics.some((t) => t.grouping_method === "heuristic") && (
+          <div
+            role="status"
+            data-testid="heuristic-topics-notice"
+            className="flex items-start gap-2.5 p-3.5 rounded-xl bg-warning-light border border-warning/25 text-xs text-body"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 text-warning mt-0.5" />
+            <span>
+              Some topics were grouped by a simple keyword rule because the AI was unavailable
+              when your document was processed, so names and grouping may be rough. Use{" "}
+              <strong>Re-extract Topics</strong> once an AI key is working to regroup them.
+            </span>
+          </div>
+        )}
 
         {error && (
           <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-error-light border border-error/25 text-error text-xs">

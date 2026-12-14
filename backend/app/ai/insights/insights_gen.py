@@ -202,6 +202,7 @@ async def generate_insights_summary(
         f"Keep it motivating and concise."
     )
 
+    db.commit()  # give the connection back while the AI answers
     try:
         response = await llm_gw.chat_completion(
             messages=[
@@ -210,7 +211,6 @@ async def generate_insights_summary(
             ],
             role=ModelRole.FAST,
             temperature=0.2,
-            max_tokens=100,
         )
         ai_recommendation = response.text.strip()
         full_report = f"{base_overview}\n\n**{settings.MASCOT_NAME}'s Tip:** {ai_recommendation}"

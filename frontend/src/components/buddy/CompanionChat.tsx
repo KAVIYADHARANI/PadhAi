@@ -20,7 +20,8 @@ import { MASCOT_NAME } from "../../brand";
 import { ActiveReminder, reminderManager } from "../../buddy/reminderManager";
 import { api, ApiError } from "../../services/api";
 import { speechService, useSpeechRecognition } from "../../services/voice";
-import { ChatMessage, RoadmapItem } from "../../types";
+import { actionResultLinkLabel, ChatNavigate, tabForAgent } from "../../services/chatNavigation";
+import { ChatAction, ChatMessage, RoadmapItem } from "../../types";
 import { PlaceholderMascot } from "./PlaceholderMascot";
 
 export interface CompanionChatProps {
@@ -32,6 +33,8 @@ export interface CompanionChatProps {
   onRequestBreak: () => void;
   onNavigateToQuiz?: () => void;
   onNavigateToFlashcards?: () => void;
+  /** Navigate to any course tab (follow-up chips and action result links). */
+  onNavigate?: ChatNavigate;
   className?: string;
 }
 
@@ -166,6 +169,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
   onRequestBreak,
   onNavigateToQuiz,
   onNavigateToFlashcards,
+  onNavigate,
   className = "",
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -360,8 +364,22 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
     }
   };
 
-  // Send message to Tutor API
-  const handleSendMessage = async (textToSend?: string) => {
+  // Send message to Tutor API. Wires every SSE callback the backend emits so the
+  // companion matches ChatView: guardrail `replace`, sources/citations, chips, agent.
+  const handleFollowUpChip = (msg: ChatMessage) => {
+    const tab = tabForAgent(msg.follow_up_agent);
+    if (tab && tab !== "chat" && onNavigate) {
+      onNavigate(tab);
+      return;
+    }
+    setInputMessage(msg.follow_up_chip ?? "");
+  };
+
+  const handleSendMessage = async (
+    textToSend?: string,
+    explicitIntent?: string,
+    action?: ChatAction | null
+  ) => {
     const text = (textToSend ?? inputMessage).trim();
     if (!text || sending) return;
 
@@ -376,57 +394,63 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
       created_at: new Date().toISOString(),
     };
 
-    setMessages((prev) => [...prev, userMessage]);
+    // Immutable update of the trailing assistant placeholder.
+    const patchLastAssistant = (patch: Partial<ChatMessage>) => {
+      setMessages((prev) => {
+        const lastIdx = prev.length - 1;
+        if (lastIdx < 0 || prev[lastIdx].role !== "assistant") return prev;
+        const next = prev.slice();
+        next[lastIdx] = { ...prev[lastIdx], ...patch };
+        return next;
+      });
+    };
+
+    setMessages((prev) => [
+      ...prev,
+      userMessage,
+      {
+        role: "assistant",
+        content: "",
+        clean_answer: "",
+        citations: [],
+        created_at: new Date().toISOString(),
+      },
+    ]);
     setSending(true);
 
     try {
       let accumulatedReply = "";
-      let accumulatedClean = "";
-      let accumulatedCitations: string[] = [];
-
-      // Add placeholder assistant message
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: "",
-          clean_answer: "",
-          citations: [],
-          created_at: new Date().toISOString(),
-        },
-      ]);
 
       await api.streamChatMessage(
         courseId,
         {
           message: text,
           user_tone_setting: "balanced",
+          intent: explicitIntent,
+          academic_integrity: true,
+          action,
         },
         {
+          onAgent: (agent) => patchLastAssistant({ agent }),
+          onRouteSource: (source) => patchLastAssistant({ route_source: source }),
+          onChip: (chip) =>
+            patchLastAssistant({
+              confirmation_chip: chip.confirmation_chip ?? null,
+              follow_up_chip: chip.follow_up_chip ?? null,
+              follow_up_agent: chip.follow_up_agent ?? null,
+              pending_action: chip.pending_action ?? null,
+            }),
+          onActionResult: (result) => patchLastAssistant({ action_result: result }),
           onToken: (token) => {
             accumulatedReply += token;
-            accumulatedClean += token;
-            setMessages((prev) => {
-              const next = [...prev];
-              const last = next[next.length - 1];
-              if (last && last.role === "assistant") {
-                last.content = accumulatedReply;
-                last.clean_answer = accumulatedClean;
-              }
-              return next;
-            });
+            patchLastAssistant({ content: accumulatedReply, clean_answer: accumulatedReply });
           },
-          onCitations: (citations) => {
-            accumulatedCitations = citations;
-            setMessages((prev) => {
-              const next = [...prev];
-              const last = next[next.length - 1];
-              if (last && last.role === "assistant") {
-                last.citations = accumulatedCitations;
-              }
-              return next;
-            });
+          // Guardrail rewrite: the verified/sanitized reply REPLACES the streamed tokens.
+          onReplace: (replacement) => {
+            accumulatedReply = replacement;
+            patchLastAssistant({ content: replacement, clean_answer: replacement });
           },
+          onCitations: (citations, sources) => patchLastAssistant({ citations, sources }),
           onError: (err) => {
             setError(err.message || "Failed to stream message");
           },
@@ -605,6 +629,44 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                         {cite}
                       </span>
                     ))}
+                  </div>
+                )}
+
+                {/* Confirmation / follow-up chips */}
+                {!isUser && msg.confirmation_chip && (
+                  <div className="pt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleSendMessage(msg.confirmation_chip!, "confirm", msg.pending_action)}
+                      disabled={sending || !msg.pending_action}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary hover:bg-primary-hover text-white font-semibold text-[11px] shadow-sm transition cursor-pointer disabled:opacity-50"
+                    >
+                      {msg.confirmation_chip}
+                    </button>
+                  </div>
+                )}
+                {!isUser && msg.follow_up_chip && !msg.confirmation_chip && (
+                  <div className="pt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleFollowUpChip(msg)}
+                      disabled={sending}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-subtle hover:bg-codeblock border border-line text-body text-[11px] font-medium transition cursor-pointer disabled:opacity-50"
+                    >
+                      {msg.follow_up_chip}
+                    </button>
+                  </div>
+                )}
+
+                {!isUser && msg.action_result && (
+                  <div className="pt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onNavigate?.(msg.action_result!.tab, { topicId: msg.action_result!.topic_id })}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-accent-light border border-accent/30 text-accent text-[11px] font-semibold transition cursor-pointer"
+                    >
+                      {actionResultLinkLabel(msg.action_result)} →
+                    </button>
                   </div>
                 )}
 

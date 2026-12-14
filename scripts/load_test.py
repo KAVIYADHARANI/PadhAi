@@ -81,12 +81,12 @@ async def run_load_test(
     endpoints = ["/health"]
     total_expected = concurrency * requests_per_worker
 
-    print(f"==================================================")
-    print(f" Free-Tier Load Test (Phase 8 Task 8B)")
+    print("==================================================")
+    print(" Free-Tier Load Test (Phase 8 Task 8B)")
     print(f" Target: {base_url}")
     print(f" Concurrency: {concurrency} workers")
     print(f" Total Requests: {total_expected}")
-    print(f"==================================================")
+    print("==================================================")
 
     results: list[RequestResult] = []
     start_time = time.perf_counter()

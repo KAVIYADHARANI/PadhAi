@@ -11,13 +11,14 @@ Follows BUILD_PLAYBOOK.md Phase 3 Task 3B:
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from app.ai.harness.exceptions import StructuredOutputError
+from app.ai.harness.exceptions import ProviderUnavailableError, StructuredOutputError
 from app.ai.harness.gateway import LLMGateway
 from app.ai.harness.models import LLMResponse
 from app.ai.quiz.quiz_gen import (
@@ -254,7 +255,7 @@ async def test_quiz_generator_success_and_caching(db_session, test_user, course_
         assert q.source_chunk_ids == [chunk.id]
         assert mock_complete.call_count == 1
 
-        # Second call with force_fresh=False should return cached question with 0 LLM calls
+        # A second call before answering should return cached question with 0 LLM calls
         cached_questions = await generate_quiz(
             db=db_session,
             gateway=gateway,
@@ -262,11 +263,48 @@ async def test_quiz_generator_success_and_caching(db_session, test_user, course_
             topic_id=topic.id,
             user_id=test_user.id,
             count=1,
-            force_fresh=False,
         )
         assert len(cached_questions) == 1
         assert cached_questions[0].id == q.id
         assert mock_complete.call_count == 1  # No additional call
+
+        async def next_quiz():
+            return await generate_quiz(
+                db_session, gateway, course.id, topic.id, test_user.id, count=1
+            )
+
+        # Once answered, a new question is generated and the old one is named as "already asked"
+        db_session.add(
+            Attempt(
+                user_id=test_user.id,
+                question_id=q.id,
+                course_id=course.id,
+                topic_id=topic.id,
+                selected_answer="x",
+                correct=False,
+            )
+        )
+        db_session.commit()
+        mock_complete.return_value = replace(
+            mock_llm_res,
+            content=valid_response_json.replace("When do data hazards occur", "Why do they occur"),
+        )
+        fresh = await next_quiz()
+        assert [f.stem for f in fresh] == ["Why do they occur in pipelining?"]
+        assert q.stem in mock_complete.call_args.args[0].messages[-1].content
+
+        # If the AI fails, the answered question is repeated
+        db_session.delete(fresh[0])
+        db_session.commit()
+        mock_complete.side_effect = ProviderUnavailableError("down")
+        assert [f.id for f in await next_quiz()] == [q.id]
+
+        # After the source text is deleted, the old question is not served any more
+        db_session.query(ChunkTopic).filter_by(chunk_id=chunk.id).delete()
+        db_session.delete(chunk)
+        db_session.commit()
+        with pytest.raises(ValueError, match="No study materials"):
+            await next_quiz()
 
 
 @pytest.mark.asyncio
@@ -533,3 +571,9 @@ def test_scripted_history_replay_matches_expected_weak(
     ranked_weak_names = [id_to_name[tid] for tid in res_data["weak_topics"]]
 
     assert ranked_weak_names == expected_weak_names
+
+
+def test_answer_columns_have_no_length_limit():
+    """SQLite ignores String(255), but Postgres refused a sentence-long answer."""
+    assert Question.__table__.c.answer.type.length is None
+    assert Attempt.__table__.c.selected_answer.type.length is None

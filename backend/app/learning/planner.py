@@ -136,7 +136,6 @@ def plan_course_schedule(
     level: str,
     topics: list[TopicInfo],
     mastery_by_topic: dict[int, float] | None = None,
-    typical_fresh_hours: list[int] | None = None,
 ) -> list[PlannedDay]:
     """Deterministically creates a day-by-day study roadmap.
 
@@ -226,13 +225,14 @@ def replan_roadmap(
     hours_per_day: float,
     level: str,
     topics: list[TopicInfo],
-    typical_fresh_hours: list[int] | None = None,
+    started_days: frozenset[int] | set[int] = frozenset(),
 ) -> list[PlannedDay]:
-    """Re-plans a roadmap while strictly preserving completed milestones.
+    """Re-plans a roadmap while strictly preserving completed and started milestones.
 
     Properties:
-    - Any item with completed=True is preserved verbatim in its original day slot.
-    - Remaining uncompleted days are redistributed.
+    - Any item with completed=True, or whose day is in started_days, is preserved verbatim in
+      its original day slot.
+    - The other days are redistributed over the day numbers that are still free.
     - Topics with updated weak mastery are re-prioritized on earlier remaining days.
     """
     if not existing_items:
@@ -242,17 +242,17 @@ def replan_roadmap(
             level=level,
             topics=topics,
             mastery_by_topic=updated_mastery,
-            typical_fresh_hours=typical_fresh_hours,
         )
 
-    # 1. Identify completed vs uncompleted items
-    completed_days: list[PlannedDay] = []
-    completed_topic_ids: set[int] = set()
+    # 1. Identify kept (completed or started) items
+    kept_days: list[PlannedDay] = []
+    kept_topic_ids: set[int] = set()
 
     for item in existing_items:
         is_comp = getattr(item, "completed", False) if not isinstance(item, dict) else item.get("completed", False)
-        if is_comp:
-            # Preserve completed day
+        day_number = item["day"] if isinstance(item, dict) else item.day
+        if is_comp or day_number in started_days:
+            # Preserve the day
             if isinstance(item, dict):
                 tasks_raw = item.get("tasks", [])
                 day_val = item["day"]
@@ -277,7 +277,7 @@ def replan_roadmap(
                 t_id = t.get("id", "") if isinstance(t, dict) else getattr(t, "id", "")
                 t_task = t.get("task", "") if isinstance(t, dict) else getattr(t, "task", "")
                 t_est = t.get("estimated_minutes", 30) if isinstance(t, dict) else getattr(t, "estimated_minutes", 30)
-                t_comp = t.get("completed", True) if isinstance(t, dict) else getattr(t, "completed", True)
+                t_comp = t.get("completed", is_comp) if isinstance(t, dict) else getattr(t, "completed", is_comp)
                 tasks.append(PlannedTask(id=t_id, task=t_task, estimated_minutes=t_est, completed=t_comp))
 
             planned_item = PlannedDay(
@@ -288,27 +288,26 @@ def replan_roadmap(
                 learning_objectives=obj_val,
                 tasks=tasks,
                 estimated_minutes=est_mins,
-                completed=True,
+                completed=is_comp,
                 is_review=is_rev,
             )
-            completed_days.append(planned_item)
+            kept_days.append(planned_item)
             if planned_item.topic_id is not None:
-                completed_topic_ids.add(planned_item.topic_id)
+                kept_topic_ids.add(planned_item.topic_id)
 
-    # Sort completed days ascending
-    completed_days.sort(key=lambda d: d.day)
+    # Sort kept days ascending
+    kept_days.sort(key=lambda d: d.day)
 
-    # 2. Check remaining days capacity
-    num_completed = len(completed_days)
-    if num_completed >= goal_days:
-        return completed_days
-
-    remaining_days_count = goal_days - num_completed
-    start_day = num_completed + 1
+    # 2. Find the day numbers that are still free
+    taken = {d.day for d in kept_days}
+    free_days = [d for d in range(1, goal_days + 1) if d not in taken]
+    free_days = free_days[: max(0, goal_days - len(kept_days))]
+    if not free_days:
+        return kept_days
 
     # 3. Determine remaining topics to schedule
     # Prioritize topics that are not yet mastered (mastery < 0.6) or not completed
-    candidate_topics = [t for t in topics if t.id not in completed_topic_ids]
+    candidate_topics = [t for t in topics if t.id not in kept_topic_ids]
     if not candidate_topics:
         # If all topics completed, allow review of lowest mastery topics
         candidate_topics = list(topics)
@@ -318,18 +317,16 @@ def replan_roadmap(
 
     # 4. Plan the remaining days
     remaining_schedule = plan_course_schedule(
-        goal_days=remaining_days_count,
+        goal_days=len(free_days),
         hours_per_day=hours_per_day,
         level=level,
         topics=candidate_topics,
         mastery_by_topic=updated_mastery,
-        typical_fresh_hours=typical_fresh_hours,
     )
 
-    # Re-index remaining days to start after completed days
+    # Re-index remaining days onto the free day numbers
     new_remaining_days: list[PlannedDay] = []
-    for idx, day_plan in enumerate(remaining_schedule):
-        actual_day = start_day + idx
+    for actual_day, day_plan in zip(free_days, remaining_schedule, strict=True):
         # Update day number and task IDs
         updated_tasks: list[PlannedTask] = []
         for t_idx, task in enumerate(day_plan.tasks):
@@ -364,4 +361,4 @@ def replan_roadmap(
             )
         )
 
-    return completed_days + new_remaining_days
+    return sorted(kept_days + new_remaining_days, key=lambda d: d.day)

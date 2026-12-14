@@ -268,3 +268,12 @@ def test_sufficiency_gate():
     gate_empty = check_sufficiency([], min_score=0.015)
     assert gate_empty.is_sufficient is False
     assert gate_empty.best_score == 0.0
+
+
+def test_orm_never_writes_the_generated_tsv_column():
+    """Postgres rejects an explicit NULL for a generated column, so the ORM must leave it out."""
+    from sqlalchemy import inspect
+
+    table = Chunk.__table__
+    assert table.c.tsv.server_default is not None
+    assert "tsv" not in inspect(Chunk)._insert_cols_as_none[table]

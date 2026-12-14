@@ -7,11 +7,21 @@ from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
 from app.core.config import settings
 
+# Async endpoints wait for a connection on the event loop, so the pool must be larger than the
+# 40 worker threads that can hold one at the same time, and a wait must be short.
+_pool_args = (
+    {}
+    if settings.DATABASE_URL.startswith("sqlite")
+    else {"pool_size": 10, "max_overflow": 40, "pool_timeout": 10}
+)
+
 # Engine configuration with psycopg v3
 engine = create_engine(
     settings.DATABASE_URL,
     pool_pre_ping=True,
+    hide_parameters=True,  # database errors must not carry document or message text into logs
     echo=False,
+    **_pool_args,
 )
 
 SessionLocal = sessionmaker(

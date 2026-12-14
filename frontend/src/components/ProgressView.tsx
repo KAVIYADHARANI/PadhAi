@@ -23,6 +23,7 @@ import {
 import { api } from "../services/api";
 import { CourseProgress } from "../types";
 import { useTheme } from "../contexts/ThemeContext";
+import { WeeklyRecapCard } from "./WeeklyRecapCard";
 
 interface ProgressViewProps {
   courseId: number;
@@ -90,6 +91,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
 
   if (topics.length === 0) {
     return (
+      <div className="space-y-8">
+      <WeeklyRecapCard courseId={courseId} />
       <div className="bg-surface border border-line shadow-card rounded-2xl p-8 text-center max-w-xl mx-auto space-y-4">
         <div className="w-12 h-12 rounded-2xl bg-primary-light border border-primary/20 text-primary flex items-center justify-center mx-auto">
           <HelpCircle className="w-6 h-6" />
@@ -99,6 +102,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
           Upload course notes or textbooks in the Knowledge Base tab to generate syllabus topics and
           track your practice mastery.
         </p>
+      </div>
       </div>
     );
   }
@@ -131,6 +135,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
 
   return (
     <div className="space-y-8 animate-in fade-in duration-200">
+      <WeeklyRecapCard courseId={courseId} />
+
       {/* 3 Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-surface rounded-2xl p-5 border border-line shadow-sm flex items-center gap-4">

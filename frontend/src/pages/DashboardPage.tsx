@@ -23,7 +23,7 @@ import {
   CartesianGrid,
 } from "recharts";
 import { Course, CreateCourseInput } from "../types";
-import { api } from "../services/api";
+import { api, DashboardSummary } from "../services/api";
 import { useTheme } from "../contexts/ThemeContext";
 import { CourseCard } from "../components/CourseCard";
 import { CreateCourseModal } from "../components/CreateCourseModal";
@@ -36,9 +36,18 @@ interface DashboardPageProps {
 
 interface TrendPoint {
   day: string;
-  focus: number;
-  fatigue: number;
+  focus: number | null;
+  fatigue: number | null;
 }
+
+const ChartEmptyState: React.FC<{ message: string; testId: string }> = ({ message, testId }) => (
+  <div
+    className="h-56 flex items-center justify-center text-center px-6 rounded-xl bg-subtle border border-dashed border-line"
+    data-testid={testId}
+  >
+    <p className="text-xs text-muted max-w-xs leading-relaxed">{message}</p>
+  </div>
+);
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({
   onSelectCourse,
@@ -65,43 +74,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [dueCardsCount, setDueCardsCount] = useState<number>(0);
-
-  // Focus & fatigue trend aggregate data for Recharts
-  const [trendData] = useState<TrendPoint[]>([
-    { day: "Mon", focus: 84, fatigue: 8 },
-    { day: "Tue", focus: 92, fatigue: 4 },
-    { day: "Wed", focus: 78, fatigue: 14 },
-    { day: "Thu", focus: 88, fatigue: 6 },
-    { day: "Fri", focus: 94, fatigue: 3 },
-    { day: "Sat", focus: 89, fatigue: 7 },
-    { day: "Sun", focus: 95, fatigue: 2 },
-  ]);
-
-  // Topic mastery summary data
-  const [masteryData] = useState([
-    { topic: "Core Principles", mastery: 92 },
-    { topic: "State Machines", mastery: 85 },
-    { topic: "Signal Tracking", mastery: 74 },
-    { topic: "Spaced Repetition", mastery: 68 },
-    { topic: "Deep Learning", mastery: 55 },
-  ]);
+  // Measured summary across all courses; null until loaded (or if it failed).
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
 
   const fetchDashboardData = async () => {
     try {
       setLoading(true);
       setError(null);
-      const data = await api.getCourses();
+      const [data, summaryResult] = await Promise.all([
+        api.getCourses(),
+        api.getDashboardSummary().catch(() => null),
+      ]);
       setCourses(data);
-
-      if (data.length > 0) {
-        try {
-          const cards = await api.getDueFlashcards(data[0].id);
-          setDueCardsCount(cards.length);
-        } catch {
-          setDueCardsCount(3); // Demo baseline
-        }
-      }
+      setSummary(summaryResult);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load dashboard");
     } finally {
@@ -128,6 +113,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     0
   );
 
+  const trendData: TrendPoint[] = (summary?.trend ?? []).map((d) => ({
+    day: new Date(`${d.date}T00:00:00Z`).toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" }),
+    focus: d.focus_pct,
+    fatigue: d.drowsy_minutes,
+  }));
+  const hasTrendData = trendData.some((d) => d.focus !== null || d.fatigue !== null);
+  const masteryData = (summary?.mastery ?? []).map((m) => ({
+    topic: m.topic,
+    mastery: Math.round(m.mastery_pct),
+  }));
+  const streakDays = summary?.streak_days ?? 0;
+  const focusAvgLabel =
+    summary?.focus_avg_7d == null ? "—" : `${Math.round(summary.focus_avg_7d * 100)}%`;
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-in fade-in duration-200">
       {/* Top Banner with Mascot Placeholder & Highlights */}
@@ -140,10 +139,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <span className="text-xs font-bold uppercase tracking-wider text-primary bg-primary-light border border-primary/20 px-3 py-1 rounded-pill">
                 Learning Dashboard
               </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-accent bg-accent-light border border-accent/25 px-2.5 py-0.5 rounded-pill">
-                <Flame className="w-3.5 h-3.5 text-warning" />
-                4-Day Streak (Grace Active)
-              </span>
+              {streakDays > 0 && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-accent bg-accent-light border border-accent/25 px-2.5 py-0.5 rounded-pill">
+                  <Flame className="w-3.5 h-3.5 text-warning" />
+                  {streakDays}-Day Streak
+                </span>
+              )}
             </div>
             <h1 className="mt-3 text-2xl sm:text-3xl font-extrabold text-heading tracking-tight">
               Study Intelligence & Progress
@@ -177,17 +178,23 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <CreditCard className="w-3.5 h-3.5 text-warning" />
                 <span>Due Cards</span>
               </div>
-              <p className="text-xl font-extrabold text-warning">
-                {dueCardsCount}
+              <p className="text-xl font-extrabold text-warning" data-testid="due-cards">
+                {summary ? summary.due_cards : "—"}
               </p>
             </div>
 
             <div>
               <div className="flex items-center gap-1.5 text-xs text-muted mb-1">
                 <Target className="w-3.5 h-3.5 text-accent" />
-                <span>Focus Avg</span>
+                <span>Focus Avg (7d)</span>
               </div>
-              <p className="text-xl font-extrabold text-accent">89%</p>
+              <p
+                className="text-xl font-extrabold text-accent"
+                data-testid="focus-avg"
+                title={summary?.focus_avg_7d == null ? "No focus data recorded in the last 7 days" : undefined}
+              >
+                {focusAvgLabel}
+              </p>
             </div>
           </div>
         </div>
@@ -219,6 +226,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </div>
           </div>
 
+          {!hasTrendData ? (
+            <ChartEmptyState
+              testId="trend-empty"
+              message="No focus or drowsiness data recorded in the last 7 days. Turn on the focus monitor during a study session to see trends here."
+            />
+          ) : (
           <div className="h-56 w-full" style={{ minHeight: "220px" }}>
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -253,10 +266,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   fillOpacity={1}
                   fill="url(#fatigueGradient)"
                   name="Fatigue Minutes"
+                  connectNulls
                 />
               </AreaChart>
             </ResponsiveContainer>
           </div>
+          )}
         </div>
 
         {/* Trend 2: Topic Mastery Ranking */}
@@ -269,6 +284,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <span className="text-xs text-muted">SM-2 & Quiz Graded</span>
           </div>
 
+          {masteryData.length === 0 ? (
+            <ChartEmptyState
+              testId="mastery-empty"
+              message="No quiz answers yet. Take a practice quiz in a course to see topic mastery here."
+            />
+          ) : (
           <div className="h-56 w-full" style={{ minHeight: "220px" }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={masteryData} layout="vertical" margin={{ top: 5, right: 20, left: 20, bottom: 5 }}>
@@ -284,6 +305,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               </BarChart>
             </ResponsiveContainer>
           </div>
+          )}
         </div>
       </div>
 

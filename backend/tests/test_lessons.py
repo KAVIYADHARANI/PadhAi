@@ -22,7 +22,7 @@ from app.ai.research.youtube import (
     OfficialYouTubeAPIProvider,
 )
 from app.core.logging import SafeJsonFormatter, redact_secrets
-from app.db.models import Course, Lesson, RoadmapItem, Topic, User
+from app.db.models import Course, Lesson, Mastery, RoadmapItem, Topic, User
 
 
 def test_is_safe_url():
@@ -263,6 +263,8 @@ def test_lesson_generation_and_progress_flow(client: TestClient, db_session: Ses
     assert "sec_1" in updated_prog["sections_completed"]
     assert updated_prog["quiz_score"] == 100.0
     assert updated_prog["time_spent_seconds"] >= 180
+    # Mastery comes only from graded quiz attempts, never from this browser-computed score
+    assert db_session.query(Mastery).count() == 0
 
     # 5. Verify task completion synchronized in parent RoadmapItem
     db_session.expire_all()
@@ -717,3 +719,37 @@ def test_exact_duplicate_key_scenario_from_logs(client: TestClient, db_session: 
     assert count == 1
 
 
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reply", [httpx.Response(200, json={}), httpx.ConnectError("offline")])
+async def test_web_search_without_results_returns_no_links(reply):
+    """It used to return made-up MDN and Wikipedia links marked as verified."""
+    from app.ai.research.web_search import DuckDuckGoSearchProvider
+
+    with patch("httpx.AsyncClient.get", new=AsyncMock(side_effect=[reply])):
+        assert await DuckDuckGoSearchProvider().search("paging", "Paging", []) == []
+
+
+def test_lesson_chat_always_goes_to_the_tutor(client, db_session, auth_headers_user1):
+    """The section title "Practice Questions" used to route the message to the quiz helper."""
+    user, course, item = _seed_course_and_roadmap(db_session)
+    db_session.add(
+        Lesson(
+            course_id=course.id,
+            user_id=user.id,
+            roadmap_item_id=item.id,
+            task_id="d1_t1",
+            title="Trees",
+        )
+    )
+    db_session.commit()
+    with patch("app.ai.tutor.graph.run_write_action", new=AsyncMock()) as write:
+        res = client.post(
+            f"/api/courses/{course.id}/roadmap/{item.id}/tasks/d1_t1/lesson/chat",
+            headers=auth_headers_user1,
+            json={"message": "Why?", "current_section_title": "Practice Questions"},
+        )
+    assert res.status_code == 200, res.text
+    assert "Before I proceed" not in res.json()["reply"]
+    write.assert_not_called()

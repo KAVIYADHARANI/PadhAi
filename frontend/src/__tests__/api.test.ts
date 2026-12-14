@@ -20,7 +20,7 @@ describe("API Service Client", () => {
 
   it("exports upload limits and extensions conforming to backend specification", () => {
     expect(MAX_UPLOAD_MB).toBe(25);
-    expect(ALLOWED_EXTENSIONS).toEqual([".pdf", ".png", ".jpg", ".jpeg", ".tiff"]);
+    expect(ALLOWED_EXTENSIONS).toEqual([".pdf"]); // I1: images rejected until OCR exists
   });
 
   it("attaches Firebase Bearer token when user is authenticated", async () => {
@@ -39,6 +39,22 @@ describe("API Service Client", () => {
     const courses = await api.getCourses();
     expect(courses).toEqual([]);
     expect(capturedHeaders?.get("Authorization")).toBe("Bearer test-firebase-id-token");
+  });
+
+  it("sends the browser timezone with the dashboard summary request", async () => {
+    vi.mocked(firebaseService.getAuthToken).mockResolvedValueOnce(null);
+    let capturedUrl = "";
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      capturedUrl = url;
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) });
+    });
+
+    await api.getDashboardSummary("Asia/Kolkata");
+    expect(capturedUrl).toMatch(/\/api\/dashboard\?tz=Asia%2FKolkata$/);
+
+    await api.getDashboardSummary();
+    const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    expect(capturedUrl).toContain(`tz=${encodeURIComponent(browserTz)}`);
   });
 
   it("sends request without Authorization header when no user is signed in", async () => {
@@ -321,5 +337,23 @@ describe("API Service Client", () => {
       "I could not verify this from your uploaded course documents."
     );
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps an SSE event that arrives in two network chunks", async () => {
+    vi.mocked(firebaseService.getAuthToken).mockResolvedValueOnce("token");
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode('event: citations\ndata: {"citations":["[doc'));
+        controller.enqueue(encoder.encode(' p.3]"],"sources":[]}\n\n'));
+        controller.close();
+      },
+    });
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, body: stream });
+    const onCitations = vi.fn();
+
+    await api.streamChatMessage(1, { message: "Explain caches" }, { onCitations });
+
+    expect(onCitations).toHaveBeenCalledWith(["[doc p.3]"], []);
   });
 });

@@ -29,7 +29,8 @@ from app.api.schemas import (
 )
 from app.buddy.tone import ToneContext
 from app.core.auth import get_current_user
-from app.db.models import Lesson, LessonProgress, Mastery, RoadmapItem, User
+from app.core.quota import check_daily_llm_quota, check_rate_limit
+from app.db.models import Lesson, LessonProgress, RoadmapItem, User
 from app.db.session import get_db
 
 logger = logging.getLogger(__name__)
@@ -101,6 +102,10 @@ async def generate_lesson_endpoint(
                 age = (now - updated_at).total_seconds() if updated_at else 999.0
                 if age < 60.0:
                     return LessonResponse.model_validate(existing)
+
+    # Only a real generation is charged against the rate limit and daily LLM quota.
+    check_rate_limit(db, current_user.id, "generate")
+    check_daily_llm_quota(db, current_user.id)
 
     try:
         lesson = await generate_lesson_for_task(
@@ -251,32 +256,8 @@ def update_lesson_progress(
     if payload.quiz_score is not None:
         progress.quiz_score = payload.quiz_score
         progress.quiz_completed = True
-
-        # Update topic mastery if topic associated
-        if lesson.topic_id:
-            mastery_rec = (
-                db.query(Mastery)
-                .filter(
-                    Mastery.course_id == course_id,
-                    Mastery.topic_id == lesson.topic_id,
-                    Mastery.user_id == current_user.id,
-                )
-                .first()
-            )
-            normalized_score = max(0.0, min(1.0, payload.quiz_score / 100.0 if payload.quiz_score > 1.0 else payload.quiz_score))
-            if mastery_rec:
-                mastery_rec.attempts_count += 1
-                # Smooth moving average
-                mastery_rec.score = round(0.7 * mastery_rec.score + 0.3 * normalized_score, 4)
-            else:
-                mastery_rec = Mastery(
-                    user_id=current_user.id,
-                    course_id=course_id,
-                    topic_id=lesson.topic_id,
-                    score=normalized_score,
-                    attempts_count=1,
-                )
-                db.add(mastery_rec)
+        # Not mastery: that is computed only from graded quiz attempts (api/quizzes.py), and this
+        # score is calculated in the browser.
 
     # 4. Update time spent
     if payload.add_time_seconds and payload.add_time_seconds > 0:
@@ -331,6 +312,8 @@ async def lesson_chat_tutor(
     db: Session = Depends(get_db),
 ) -> LessonChatResponse:
     """Companion tutor with targeted, grounded context from this lesson and course materials."""
+    check_rate_limit(db, current_user.id, "chat")
+    check_daily_llm_quota(db, current_user.id)
     lesson = (
         db.query(Lesson)
         .filter(
@@ -369,6 +352,8 @@ async def lesson_chat_tutor(
             "user_id": current_user.id,
             "course_id": course_id,
             "message": enriched_query,
+            # Fixed, because a section title such as "Practice Questions" would pick the quiz.
+            "intent": "tutor",
             "tone_context": tone_ctx,
         }
     )

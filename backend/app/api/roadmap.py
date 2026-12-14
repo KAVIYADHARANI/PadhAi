@@ -15,6 +15,7 @@ from app.api.schemas import (
     RoadmapProgressResponse,
 )
 from app.core.auth import get_current_user
+from app.core.quota import check_daily_llm_quota, check_rate_limit
 from app.db.models import Course, RoadmapItem, User
 from app.db.session import get_db
 
@@ -91,6 +92,8 @@ async def generate_roadmap_endpoint(
 
     Validates that materials are processed and ready. Uses StructuredCall with SMART model.
     """
+    check_rate_limit(db, current_user.id, "generate")
+    check_daily_llm_quota(db, current_user.id)
     items = await generate_course_roadmap(
         course_id=course_id,
         user_id=current_user.id,
@@ -174,6 +177,8 @@ async def replan_roadmap_endpoint(
     db: Session = Depends(get_db),
 ) -> RoadmapProgressResponse:
     """Re-plans course roadmap based on updated topic mastery while preserving completed items."""
+    check_rate_limit(db, current_user.id, "generate")
+    check_daily_llm_quota(db, current_user.id)
     items = await replan_course_roadmap(
         course_id=course_id,
         user_id=current_user.id,

@@ -32,6 +32,7 @@ from app.api.schemas import (
     FlashcardReviewResponse,
 )
 from app.core.auth import get_current_user
+from app.core.quota import check_daily_llm_quota, check_rate_limit
 from app.db.models import Course, Flashcard, User
 from app.db.session import get_db
 from app.learning.srs import calculate_sm2
@@ -54,6 +55,8 @@ async def generate_flashcards(
     gateway: Annotated[LLMGateway, Depends(get_llm_gateway)],
 ) -> list[FlashcardResponse]:
     """Generate grounded flashcards for a course topic using MODEL_SMART."""
+    check_rate_limit(db, current_user.id, "generate")
+    check_daily_llm_quota(db, current_user.id)
     # 1. Authorize course ownership
     course = (
         db.query(Course)

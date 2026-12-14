@@ -1,7 +1,13 @@
 /**
- * Pre-generated, approved buddy dialogue line bank loader and interpolator.
- * Strictly enforces that lines originate from the approved line bank.
+ * Buddy dialogue lines.
+ *
+ * Single source: the backend persona packs (backend/app/persona/<pack>/lines.json),
+ * imported at build time; the API endpoint GET /api/buddy/line reads the same files.
+ * Every line carries reviewed_by; lines stay "pending" until a human reviews them.
  */
+
+import englishLines from "@persona/english/lines.json";
+import tanglishLines from "@persona/tanglish/lines.json";
 
 export interface BuddyLine {
   id: string;
@@ -12,78 +18,41 @@ export interface BuddyLine {
   reviewed_on: string;
 }
 
-export const APPROVED_LINES: BuddyLine[] = [
-  {
-    id: "struggle_topic_01",
-    trigger: "struggling_topic",
-    tone: "patient",
-    text: "Dei thambi, indha topic innum puriyalaya? Vera example solren.",
-    reviewed_by: "pending",
-    reviewed_on: "2026-10-24",
-  },
-  {
-    id: "low_quiz_01",
-    trigger: "low_quiz_score",
-    tone: "patient",
-    text: "Quiz-la 3/10 dhaana? Seri, namma basics-ku thirumbi polam.",
-    reviewed_by: "pending",
-    reviewed_on: "2026-10-24",
-  },
-  {
-    id: "mastery_gained_01",
-    trigger: "mastery_gained",
-    tone: "hype",
-    text: "Semma! Indha topic unakku master aayiduchu.",
-    reviewed_by: "pending",
-    reviewed_on: "2026-10-24",
-  },
-  {
-    id: "break_long_study_01",
-    trigger: "long_unbroken_study",
-    tone: "friendly_checkin",
-    text: "20 minutes continuous-ah padichitta. Break venuma, {{address_term}}?",
-    reviewed_by: "pending",
-    reviewed_on: "2026-10-24",
-  },
-  {
-    id: "quiz_streak_01",
-    trigger: "quiz_streak",
-    tone: "hype",
-    text: "Aasathuringa {{address_term}}! Streak continue aagudhu!",
-    reviewed_by: "pending",
-    reviewed_on: "2026-10-25",
-  },
-  {
-    id: "break_prompt_01",
-    trigger: "break_prompt",
-    tone: "friendly_checkin",
-    text: "Oru chinna breather eduthukalaama, {{address_term}}?",
-    reviewed_by: "pending",
-    reviewed_on: "2026-10-25",
-  },
-];
+export type PersonaPackName = "tanglish" | "english";
 
-/**
- * Returns an approved dialogue line matching trigger and optional tone,
- * substituting {{address_term}} with the user's preference.
- */
+export const LINE_PACKS: Record<PersonaPackName, BuddyLine[]> = {
+  tanglish: tanglishLines as BuddyLine[],
+  english: englishLines as BuddyLine[],
+};
+
+/** Back-compat export: the default (Tanglish) pack. */
+export const APPROVED_LINES: BuddyLine[] = LINE_PACKS.tanglish;
+
+export const FALLBACK_TRIGGER = "fallback";
+
+/** Same rule as backend select_line: trigger (preferring tone), else the pack's fallback line. */
+export function selectBuddyLine(
+  trigger: string,
+  tone?: string,
+  pack: PersonaPackName = "tanglish"
+): BuddyLine | null {
+  const lines = LINE_PACKS[pack] ?? LINE_PACKS.tanglish;
+  let matching = lines.filter((l) => l.trigger === trigger);
+  if (matching.length === 0) matching = lines.filter((l) => l.trigger === FALLBACK_TRIGGER);
+  if (tone) {
+    const withTone = matching.filter((l) => l.tone === tone);
+    if (withTone.length > 0) matching = withTone;
+  }
+  return matching[0] ?? null;
+}
+
+/** Returns a line's text with {{address_term}} substituted ("" if the pack has no lines). */
 export function getBuddyLine(
   trigger: string,
   tone?: string,
-  addressTerm: string = "boss"
+  addressTerm: string = "boss",
+  pack: PersonaPackName = "tanglish"
 ): string {
-  const matching = APPROVED_LINES.filter((l) => {
-    if (l.trigger !== trigger) return false;
-    if (tone && l.tone !== tone) return false;
-    return true;
-  });
-
-  const pool = matching.length > 0 ? matching : APPROVED_LINES.filter((l) => l.trigger === trigger);
-  const selected = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : null;
-
-  if (!selected) {
-    return `Padikka vaa, progress panna po! (${addressTerm})`;
-  }
-
-  return selected.text.replace(/\{\{address_term\}\}/g, addressTerm);
+  const selected = selectBuddyLine(trigger, tone, pack);
+  return selected ? selected.text.replace(/\{\{address_term\}\}/g, addressTerm) : "";
 }

@@ -34,7 +34,12 @@ services:
     container_name: padhai-backend
     ports:
       - "8000:8000"
+    env_file:  # AI keys and HF_TOKEN; the values below win
+      - path: .env
+        required: false
     environment:
+      # The image has no torch, so local embeddings cannot run in it. Needs HF_TOKEN.
+      EMBED_PROVIDER: huggingface
       DATABASE_URL: postgresql+psycopg://padhai:padhai@postgres:5432/padhai
       FIREBASE_PROJECT_ID: demo-padhai
       FIREBASE_AUTH_EMULATOR_HOST: firebase-emulator:9099

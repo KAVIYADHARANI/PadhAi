@@ -1,17 +1,21 @@
 """FastAPI application entrypoint."""
 
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
+from sqlalchemy import Connection, text, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.ai.embedding.embedder import validate_embedding_config
+from app.ai.harness.usage import llm_usage_scope
 from app.api import buddy as api_buddy
 from app.api import chat as api_chat
 from app.api import courses as api_courses
+from app.api import dashboard as api_dashboard
 from app.api import documents as api_documents
 from app.api import flashcards as api_flashcards
 from app.api import lessons as api_lessons
@@ -23,6 +27,8 @@ from app.api import sessions as api_sessions
 from app.core.config import settings
 from app.core.logging import get_logger, setup_logging
 from app.core.observability import setup_observability
+from app.core.storage import validate_storage_config
+from app.db.models import Document
 from app.db.session import engine, get_db
 
 # Configure structured logging
@@ -30,16 +36,34 @@ setup_logging()
 logger = get_logger(__name__)
 
 
+def fail_interrupted_documents(conn: Connection) -> None:
+    """Uploads are processed inside this process, so a restart stops them for good."""
+    # shortcut: assumes one backend process, use a job queue before running several
+    conn.execute(
+        update(Document)
+        .where(Document.status.in_(("queued", "processing")))
+        .values(
+            status="failed",
+            error="The server restarted while this file was being processed. Press Reprocess.",
+        )
+    )
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Verify startup dependencies cleanly and dispose SQLAlchemy pool on shutdown."""
+    # Fail fast: refuse to start without real (semantic) embeddings configured.
+    validate_embedding_config()
+    validate_storage_config()
+
     db_status = "disconnected"
     try:
-        with engine.connect() as conn:
+        with engine.begin() as conn:
             conn.execute(text("SELECT 1"))
-        db_status = "connected"
+            db_status = "connected"
+            fail_interrupted_documents(conn)
     except SQLAlchemyError as exc:
-        logger.warning("Startup database connectivity check failed: %s", type(exc).__name__)
+        logger.warning("Startup database check failed: %s", type(exc).__name__)
 
     logger.info("Backend application started (database=%s)", db_status)
     try:
@@ -58,6 +82,27 @@ app = FastAPI(
 
 # Initialize error monitoring hook
 setup_observability(app)
+
+_request_log = get_logger("app.request")
+
+
+@app.middleware("http")
+async def log_request_timing(request: Request, call_next):
+    """One log line per request: method, route template, status and latency (no query/body)."""
+    start = time.perf_counter()
+    response = await call_next(request)
+    route = request.scope.get("route")
+    path = getattr(route, "path", None) or "unmatched"
+    # For streaming (SSE) responses this is time-to-headers; the stream itself logs nothing here.
+    _request_log.info(
+        "%s %s -> %d",
+        request.method,
+        path,
+        response.status_code,
+        extra={"latency_ms": round((time.perf_counter() - start) * 1000, 1)},
+    )
+    return response
+
 
 # CORS configuration
 app.add_middleware(
@@ -88,15 +133,20 @@ def health_check(db: Session = Depends(get_db)) -> dict:
 
 
 # Include API routers
+# Routers that can trigger LLM calls bind the authenticated user for central usage
+# accounting (llm_usage). All of their routes already require auth.
+_llm_usage_deps = [Depends(llm_usage_scope)]
+
 app.include_router(api_me.router)
-app.include_router(api_courses.router)
+app.include_router(api_courses.router, dependencies=_llm_usage_deps)
 app.include_router(api_documents.router)
-app.include_router(api_chat.router)
-app.include_router(api_quizzes.router)
+app.include_router(api_chat.router, dependencies=_llm_usage_deps)
+app.include_router(api_quizzes.router, dependencies=_llm_usage_deps)
 app.include_router(api_progress.router)
-app.include_router(api_roadmap.router)
-app.include_router(api_roadmap.alias_router)
-app.include_router(api_lessons.router)
-app.include_router(api_flashcards.router)
+app.include_router(api_dashboard.router)
+app.include_router(api_roadmap.router, dependencies=_llm_usage_deps)
+app.include_router(api_roadmap.alias_router, dependencies=_llm_usage_deps)
+app.include_router(api_lessons.router, dependencies=_llm_usage_deps)
+app.include_router(api_flashcards.router, dependencies=_llm_usage_deps)
 app.include_router(api_sessions.router)
 app.include_router(api_buddy.router)

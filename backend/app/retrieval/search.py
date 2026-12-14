@@ -12,13 +12,15 @@ Follows README Section 6 ("Query") and Phase 1 Part C:
 import math
 import re
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.db.models import Chunk
+
+FTSConfig = Literal["english", "simple"]
 
 
 class SearchResult(BaseModel):
@@ -341,9 +343,48 @@ def search_lexical(
     user_id: int,
     db: Session,
     limit: int = 20,
+    fts_config: FTSConfig | None = None,
 ) -> list[dict[str, Any]]:
-    """Execute full-text lexical search, strictly filtered by user_id and course_id in SQL."""
+    """Execute full-text lexical search, strictly filtered by user_id and course_id in SQL.
+
+    ``fts_config=None`` (the app) reads the stored ``chunks.tsv`` column. A config name (the
+    Paper 1 evaluation) computes the tsvector from heading and text in the query instead.
+    """
     dialect_name = db.bind.dialect.name if db.bind else db.get_bind().dialect.name
+
+    if fts_config is not None:
+        if dialect_name != "postgresql":
+            raise ValueError("fts_config needs PostgreSQL full-text search")
+        if fts_config not in ("english", "simple"):
+            raise ValueError(f"Unknown full-text config: {fts_config}")
+        stmt = text(
+            """
+            SELECT * FROM (
+                SELECT id, document_id, course_id, user_id, page, heading_path, text, low_conf,
+                       injection_flag,
+                       to_tsvector(CAST(:cfg AS regconfig),
+                                   coalesce(heading_path, '') || ' ' || text) AS vec,
+                       plainto_tsquery(CAST(:cfg AS regconfig), :query_text) AS query
+                FROM chunks
+                WHERE user_id = :user_id AND course_id = :course_id
+            ) c
+            CROSS JOIN LATERAL (SELECT ts_rank_cd(c.vec, c.query) AS score) s
+            WHERE c.vec @@ c.query
+            ORDER BY s.score DESC, c.id ASC
+            LIMIT :limit
+            """
+        )
+        res = db.execute(
+            stmt,
+            {
+                "cfg": fts_config,
+                "user_id": user_id,
+                "course_id": course_id,
+                "query_text": query_text,
+                "limit": limit,
+            },
+        )
+        return [dict(row._mapping) for row in res]
 
     if dialect_name == "postgresql":
         # Native Postgres tsvector & ts_rank_cd
@@ -409,6 +450,7 @@ def hybrid_search(
     lexical_candidates: int = 25,
     k_rrf: int = 60,
     reranker: Callable[[str, list[SearchResult]], list[SearchResult]] | None = None,
+    fts_config: FTSConfig | None = None,
 ) -> list[SearchResult]:
     """Execute hybrid retrieval combining dense and lexical search via Reciprocal Rank Fusion.
 
@@ -432,6 +474,7 @@ def hybrid_search(
         user_id=user_id,
         db=db,
         limit=lexical_candidates,
+        fts_config=fts_config,
     )
 
     # Track ranks and chunk metadata
