@@ -141,11 +141,12 @@ def compute_course_insights_aggregates(
 
 def format_deterministic_insights_overview(aggregates: dict[str, Any]) -> str:
     """Builds a structured markdown summary of the student's progress metrics."""
-    weak_str = (
-        ", ".join(aggregates["weak_topics"][:3])
-        if aggregates["weak_topics"]
-        else "None! You're on track."
-    )
+    if aggregates["weak_topics"]:
+        weak_str = ", ".join(aggregates["weak_topics"][:3])
+    elif aggregates["quiz_attempts"]:
+        weak_str = "None! You're on track."
+    else:
+        weak_str = "Not known yet. Take a quiz first."
     strong_str = (
         ", ".join(aggregates["strong_topics"][:3])
         if aggregates["strong_topics"]

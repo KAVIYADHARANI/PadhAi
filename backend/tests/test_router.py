@@ -24,6 +24,7 @@ from app.ai.harness.fake import FakeLLM
 from app.ai.harness.gateway import LLMGateway
 from app.ai.insights.insights_gen import (
     compute_course_insights_aggregates,
+    format_deterministic_insights_overview,
     generate_insights_summary,
 )
 from app.ai.router.router import route_message
@@ -115,6 +116,14 @@ def test_deterministic_keywords():
     assert match_q is not None
     assert match_q.agent == "quiz_gen"
     assert match_q.topic_hint == "derivatives"
+
+    for text in (
+        "make flashcards on clock domain crossing",
+        "Create a quiz about clock domain crossing?",
+        "practice questions on clock domain crossing",
+    ):
+        assert match_deterministic_rules(text).topic_hint == "clock domain crossing", text
+    assert match_deterministic_rules("make some flashcards").topic_hint is None
 
     match_f = match_deterministic_rules("Make flashcards for integration formulas")
     assert match_f is not None
@@ -406,3 +415,13 @@ def test_guardrail_audit_never_contains_message_text(db_session: Session, router
         assert not hasattr(ev, "message_text")
         assert not hasattr(ev, "document_text")
         assert not hasattr(ev, "query")
+
+
+def test_overview_does_not_praise_a_student_without_quiz_attempts(
+    db_session, router_user, router_course
+):
+    aggregates = compute_course_insights_aggregates(
+        course_id=router_course.id, user_id=router_user.id, db=db_session
+    )
+    assert "Not known yet" in format_deterministic_insights_overview(aggregates)
+    assert "on track" in format_deterministic_insights_overview({**aggregates, "quiz_attempts": 3})
