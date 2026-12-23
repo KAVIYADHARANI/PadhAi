@@ -51,6 +51,17 @@ describe("FocusEvaluator State Machine", () => {
     expect(state).toBe("focused");
   });
 
+  it("tells listeners about focused after disabled and after drowsy, so the badge is not stuck", () => {
+    const states: string[] = [];
+    evaluator.subscribe((e) => states.push(e.state));
+    const on = { cameraEnabled: true, tabVisible: true };
+    evaluator.process(createSignal(), { ...on, nowMs: 1000 });
+    evaluator.process(createSignal(), { ...on, nowMs: 1100 });
+    evaluator.process(createSignal(), { ...on, nowMs: 1200, drowsinessScore: 90 });
+    evaluator.process(createSignal(), { ...on, nowMs: 1300 });
+    expect(states).toEqual(["focused", "drowsy", "focused"]);
+  });
+
   it("does not trigger an alert on brief glance / short look-away under 10 seconds", () => {
     const listener = vi.fn();
     evaluator.subscribe(listener);

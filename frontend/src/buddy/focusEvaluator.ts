@@ -291,6 +291,14 @@ export class FocusEvaluator {
           lookAwayDurationS: 0,
           timestamp: nowMs,
         });
+      } else if (prevState !== "focused") {
+        // The camera badge only updates on events: without this it stays on the old state.
+        this.emit({
+          type: "state_changed",
+          state: "focused",
+          lookAwayDurationS: 0,
+          timestamp: nowMs,
+        });
       }
 
       this.state = "focused";

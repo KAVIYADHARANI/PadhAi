@@ -26,6 +26,11 @@ describe("buildSessionUpdate (I4: only measured numbers are sent)", () => {
     expect(buildSessionUpdate(baseSnapshot)).toEqual({ pomodoros: 0 });
   });
 
+  it("still sends what was measured after the camera is stopped", () => {
+    const snap = { ...baseSnapshot, focus_avg: 0.6, focus_samples: 12, study_mode: "camera_off" } as BuddyEngineSnapshot;
+    expect(buildSessionUpdate(snap)).toEqual({ pomodoros: 0, focus_avg: 0.6, drowsy_minutes: 0 });
+  });
+
   it("includes measured focus and the ended flag", () => {
     const snap = { ...baseSnapshot, focus_avg: 0.6, focus_samples: 12, study_mode: "screen" } as BuddyEngineSnapshot;
     expect(buildSessionUpdate(snap, true)).toEqual({
