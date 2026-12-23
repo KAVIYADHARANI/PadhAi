@@ -1,0 +1,21 @@
+{
+  "dry_run": false,
+  "resamples": 10000,
+  "seed": 20261212,
+  "runs": [
+    "20261212T214711Z_hybrid_k6_english_gate-off_rewrite-off_none",
+    "20261212T214827Z_hybrid_k3_english_gate-off_rewrite-off_none",
+    "20261212T214940Z_hybrid_k10_english_gate-off_rewrite-off_none",
+    "20261212T215053Z_vector_k6_english_gate-off_rewrite-off_none",
+    "20261212T215205Z_keyword_k6_english_gate-off_rewrite-off_none",
+    "20261212T215316Z_hybrid_k6_simple_gate-off_rewrite-off_none",
+    "20261212T215427Z_keyword_k6_simple_gate-off_rewrite-off_none",
+    "20261212T220304Z_hybrid_k6_english_gate-current_rewrite-off_none",
+    "20261212T220417Z_hybrid_k6_english_gate-calibrated-dense_rewrite-off_none",
+    "20261212T220530Z_hybrid_k6_english_gate-calibrated-convex_rewrite-off_none",
+    "20261212T220701Z_hybrid_k6_english_gate-calibrated-dense_rewrite-on_none",
+    "20261212T220929Z_hybrid_k6_english_gate-calibrated-convex_rewrite-on_none",
+    "20261212T221705Z_hybrid_k6_english_gate-off_rewrite-on_none",
+    "20261212T221818Z_hybrid_k6_english_gate-current_rewrite-on_none"
+  ]
+}

@@ -12,6 +12,7 @@ Process-level environment variables always take precedence over the file.
 """
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -116,6 +117,11 @@ class Settings(BaseSettings):
     )
     MODEL_VISION: str | None = Field(
         default=None, description="Vision model slug for handwriting fallback"
+    )
+
+    GPT_OSS_REASONING_EFFORT: Literal["low", "medium", "high"] = Field(
+        default="low",
+        description="How long gpt-oss models on Groq think; thinking uses up the output limit",
     )
 
     LLM_TIMEOUT_S: int = Field(default=30, description="Per-call LLM timeout in seconds")

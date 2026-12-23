@@ -212,15 +212,18 @@ export const LoginPage: React.FC = () => {
               <span>Google Account</span>
             </button>
 
-            <button
-              type="button"
-              onClick={handleQuickDemoLogin}
-              disabled={loading}
-              className="w-full py-2 px-3 rounded-btn text-xs font-semibold text-primary bg-primary-light hover:opacity-90 border border-primary/25 transition flex items-center justify-center gap-1.5 min-h-[44px]"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-primary" />
-              <span>Quick Demo Sign-In (Local Test)</span>
-            </button>
+            {/* The password is in this file, so never offer this with real Firebase. */}
+            {import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_HOST && (
+              <button
+                type="button"
+                onClick={handleQuickDemoLogin}
+                disabled={loading}
+                className="w-full py-2 px-3 rounded-btn text-xs font-semibold text-primary bg-primary-light hover:opacity-90 border border-primary/25 transition flex items-center justify-center gap-1.5 min-h-[44px]"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-primary" />
+                <span>Quick Demo Sign-In (Local Test)</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

@@ -21,7 +21,7 @@ export interface StudySessionSyncOptions {
 export function buildSessionUpdate(
   snapshot: Pick<
     BuddyEngineSnapshot,
-    "pomodoro_completed_count" | "focus_avg" | "focus_samples" | "drowsy_minutes" | "study_mode"
+    "pomodoro_completed_count" | "focus_avg" | "focus_samples" | "drowsy_minutes"
   >,
   ended = false
 ): StudySessionUpdateRequest {
@@ -29,7 +29,7 @@ export function buildSessionUpdate(
   if (snapshot.focus_avg !== null && snapshot.focus_samples > 0) {
     payload.focus_avg = snapshot.focus_avg;
   }
-  if (snapshot.study_mode !== "camera_off" || snapshot.drowsy_minutes > 0) {
+  if (snapshot.focus_samples > 0 || snapshot.drowsy_minutes > 0) {
     payload.drowsy_minutes = snapshot.drowsy_minutes;
   }
   if (ended) payload.ended = true;

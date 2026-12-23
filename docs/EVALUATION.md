@@ -150,13 +150,40 @@ Scripts: `scripts/load_test.py`, `scripts/load_test_k6.js`. These hit only `GET 
 
 This is a single run with one document and five questions. It is a smoke test, not a quality measurement.
 
+### 3.1 Second browser run, 2026-12-23
+
+**Setup:** installed Chrome driven by a script, Firebase **emulator** with a test account, a separate empty Postgres database (deleted afterwards), local BGE-M3 on CPU, Groq `gpt-oss-120b` / `gpt-oss-20b` with OpenRouter as failover. One 17-page PDF (21 chunks, 9 topics). Code: `23b3924`, then the fixes below.
+
+| Part | What was seen |
+|---|---|
+| Flashcards | 5 cards made and rated; review dates and ease changed in the database |
+| Study plan | 5 days with 3 tasks each; ticks were kept after a reload |
+| Lesson | Notes, example, links, videos, hints, self-check, reflection, lesson tutor and "complete" all worked. The first one took 36 s, because Groq's limit was reached and OpenRouter answered |
+| Chat | Tanglish answer with sources, flashcards after confirming, progress report, off-notes question declined with no sources |
+| Quiz, recap, dashboard | 5 answers saved (1 right on purpose); the counts matched |
+| Camera | A still photo of a face: found, "focused". A blank picture: "uncertain". Test alerts showed. The only session data sent to the backend was `pomodoros`, `focus_avg`, `drowsy_minutes` and `ended` |
+| Voice | "Listen" passed the answer to the browser's speech engine; the microphone button showed "Listening" |
+
+**Bugs found and fixed:** a made-up 85% focus score without the camera (`9646fd7`), old due dates in Browse (`3ed5bcd`), an empty-looking focus chart with one day of data (`c0d9165`), unrounded lesson score and unchecked claims about videos (`f952529`), chat ignoring the flashcard topic (`502b8da`), and a stuck camera badge.
+
+**Not tested:** a real person on a real webcam, real speech in or out, Firebase production sign-in, re-planning, quiz and plan actions from chat, other browsers, phones.
+
+**Tutor fixes, small before/after check** (`1581eb3`, `23b3924`): throwaway questions written by an AI, one run each. This is an app check, not a quality measurement.
+
+| | `gpt-oss-120b` before | after | `gpt-oss-20b` before | after |
+|---|---|---|---|---|
+| Empty replies | 0 of 8 | 0 of 9 | 3 of 8 | 0 of 9 |
+| Tanglish questions answered mostly in English (of 6) | 1 | 0 | not comparable (3 were empty) | 2 |
+
+The Tanglish detector marked 49 of the 50 Tanglish paper questions and none of the 50 English ones. It was not tuned on them. The Paper 1 results in [section 7](#7-paper-1-evaluation) were made **before** these fixes, so a new answer run will not match them.
+
 ---
 
 ## 4. Not measured
 
 - Retrieval quality with the real embedder (BGE-M3) on Postgres and pgvector.
 - Answer correctness and faithfulness: whether answers say only what the notes say.
-- Citation accuracy after the `ff5c861` fix.
+- Citation accuracy after the `ff5c861` fix (pages were seen in a browser, not checked one by one).
 - The refusal rate on unanswerable questions with real retrieval. Given the finding above, it is expected to depend entirely on the AI model.
 - Router accuracy with a real model (`--live`).
 - Quiz and flashcard quality: correctness, difficulty, duplicates.
@@ -207,7 +234,11 @@ How to run them is in [SETUP.md](SETUP.md#8-running-the-tests-and-evals).
 
 Harness for the paper "Should the Tutor Answer?". Question rules: [WRITING_GUIDE.md](../paper1_data/WRITING_GUIDE.md).
 
-**No results yet.** The full dataset does not exist. Only a dry run with 6 questions has been made.
+**Dataset:** `paper1_data/questions.jsonl`, 50 English questions and their 50 Tanglish twins over two courses (per course and language: 15 A, 5 G, 5 O). `fpga` is "Introduction to FPGA design" (J. Serrano, CERN, 17 pages). `ai` is "Introduction to AI" (WTTC, 44 pages). The author states that the questions were written by hand. The gold pages were proposed by an AI assistant and then confirmed by the author. A second person's labels do not exist yet.
+
+**Results so far:** gate decisions and retrieval for all 100 questions are in `paper1_results/report_gate/report.md`, made with `analyse_paper1.py report --gate-only`. They show what the gate lets through, not what the model would then write.
+
+**Known limits of this set:** `ai-A-002`, `-008`, `-013` and `-014` cover topics that were also used in the AI-written app checks below. `ai-A-007` is partly answered only in a picture on page 21, and the app reads text only.
 
 ### Run log
 
@@ -227,6 +258,23 @@ Add one line for every run, including dry runs. Dry runs are never results.
 | 2026-12-12 20:57 UTC | `bae488b` | Dry run | Same model, hand-set dense gate 0.6, fallback on with scope 0.4. Showed two faults: `【doc p.1】` tags were not read, and the fallback answered an English question in Tanglish | `20261212T205710Z_hybrid_k6_english_gate-calibrated-dense_rewrite-on_with-retrieval_fallback` |
 | 2026-12-12 21:03 UTC | `0bb8104` | Dry run | Current gate, same model, after both fixes | `20261212T210353Z_hybrid_k6_english_gate-current_rewrite-on_with-retrieval` |
 | 2026-12-12 21:05 UTC | `0bb8104` | Dry run | Hand-set dense gate 0.6, fallback on with scope 0.4, same model, after both fixes | `20261212T210558Z_hybrid_k6_english_gate-calibrated-dense_rewrite-on_with-retrieval_fallback` |
+| 2026-12-12 21:47 UTC | `793de30` | **Full run** | Search only, no AI calls, 100 questions. Hybrid, top 6. Also the input for `calibration.json` | `20261212T214711Z_hybrid_k6_english_gate-off_rewrite-off_none` |
+| 2026-12-12 21:48 UTC | `793de30` | **Full run** | Search only, no AI calls, 100 questions. Hybrid, top 3 | `20261212T214827Z_hybrid_k3_english_gate-off_rewrite-off_none` |
+| 2026-12-12 21:49 UTC | `793de30` | **Full run** | Search only, no AI calls, 100 questions. Hybrid, top 10 | `20261212T214940Z_hybrid_k10_english_gate-off_rewrite-off_none` |
+| 2026-12-12 21:50 UTC | `793de30` | **Full run** | Search only, no AI calls, 100 questions. Vector, top 6 | `20261212T215053Z_vector_k6_english_gate-off_rewrite-off_none` |
+| 2026-12-12 21:52 UTC | `793de30` | **Full run** | Search only, no AI calls, 100 questions. Keyword (`english`), top 6 | `20261212T215205Z_keyword_k6_english_gate-off_rewrite-off_none` |
+| 2026-12-12 21:53 UTC | `793de30` | **Full run** | Search only, no AI calls, 100 questions. Hybrid with `simple` keyword config, top 6 | `20261212T215316Z_hybrid_k6_simple_gate-off_rewrite-off_none` |
+| 2026-12-12 21:54 UTC | `793de30` | **Full run** | Search only, no AI calls, 100 questions. Keyword (`simple`), top 6 | `20261212T215427Z_keyword_k6_simple_gate-off_rewrite-off_none` |
+| 2026-12-12 21:55 UTC | `ad94e44` | **Full run** | Gate off, answers by Groq `openai/gpt-oss-120b`. **Stopped on purpose** after about 11 of 100 rows, because the deadline moved closer than the 4 days it needed. Incomplete: not a result | `20261212T215558Z_hybrid_k6_english_gate-off_rewrite-on_with-retrieval` |
+| 2026-12-12 22:03 UTC | `2d1266b` | **Full run** | Gate decisions only, no AI calls. Current gate | `20261212T220304Z_hybrid_k6_english_gate-current_rewrite-off_none` |
+| 2026-12-12 22:04 UTC | `2d1266b` | **Full run** | Gate decisions only, no AI calls. Calibrated dense gate | `20261212T220417Z_hybrid_k6_english_gate-calibrated-dense_rewrite-off_none` |
+| 2026-12-12 22:05 UTC | `2d1266b` | **Full run** | Gate decisions only, no AI calls. Calibrated convex gate | `20261212T220530Z_hybrid_k6_english_gate-calibrated-convex_rewrite-off_none` |
+| 2026-12-12 22:07 UTC | `2d1266b` | **Full run** | Gate decisions only, query rewrite by Groq `openai/gpt-oss-20b` (43 calls). Calibrated dense gate | `20261212T220701Z_hybrid_k6_english_gate-calibrated-dense_rewrite-on_none` |
+| 2026-12-12 22:09 UTC | `2d1266b` | **Full run** | Gate decisions only, same rewrites reused where identical. Calibrated convex gate | `20261212T220929Z_hybrid_k6_english_gate-calibrated-convex_rewrite-on_none` |
+| 2026-12-12 22:11 UTC | see `run.json` | Stopped | Random sample of 40 questions (seed 0), gate off, Groq `openai/gpt-oss-120b`. Daily token limit reached after 1 row. Incomplete: not a result | `20261212T221111Z_hybrid_k6_english_gate-off_rewrite-on_with-retrieval` |
+| 2026-12-12 22:14 UTC, finished 2026-12-13 | see `run.json` | **Full run, sample** | Random sample of 40 questions (seed 0), gate off, answers by Groq `openai/gpt-oss-20b` (`MODEL_SMART` set for this run only, because the daily limit of the 120b model was used up). 40 of 40 rows after two resumes. 18 of 24 A questions answered; 4 of the other 6 were empty replies that hit the output token limit. The 18 answers were rated by two people, as reported by the author: `paper1_data/ratings_sample40.csv` | `20261212T221406Z_hybrid_k6_english_gate-off_rewrite-on_with-retrieval` |
+| 2026-12-12 22:17 UTC | see `run.json` | **Full run** | Gate decisions only, no AI calls. Gate off, rewrite on (never used) | `20261212T221705Z_hybrid_k6_english_gate-off_rewrite-on_none` |
+| 2026-12-12 22:18 UTC | see `run.json` | **Full run** | Gate decisions only, no AI calls. Current gate, rewrite on (never used, because the gate blocked nothing) | `20261212T221818Z_hybrid_k6_english_gate-current_rewrite-on_none` |
 
 Before the first run, the scripts were checked on 2026-12-12 with placeholder questions, a **scripted fake AI model**, the real BGE-M3 and a throwaway Postgres database. That shows the code runs. Its numbers mean nothing and were not kept.
 
@@ -241,6 +289,8 @@ The person who wrote the questions confirmed the classes and pages in `paper1_da
 5. `analyse_paper1.py report` makes tables T1 to T7 and figures A and B. Anything missing is printed as `[RESULT NEEDED]`.
 
 All options and definitions are in the header of each script. Runs are saved in `paper1_results/<run_id>/` (`run.json`, `results.jsonl`) and are committed. They hold questions and answers, but no note text apart from what an answer quotes.
+
+In `--purpose full` runs, an identical request (same model, settings and text) is sent only once. The answer is kept in `paper1_results/saved_answers.jsonl` and reused by later runs, marked `reused`. This keeps the runs within Groq's free limit of 200,000 tokens a day per model ([Groq rate limits](https://console.groq.com/docs/rate-limits), read on 2026-12-13). If the limit is reached, continue the next day with `--resume`.
 
 ### What to know when reading the numbers
 

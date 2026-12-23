@@ -114,7 +114,6 @@ class OfficialYouTubeAPIProvider(YouTubeDiscoveryProvider):
             return []
 
         search_query = f"{topic} tutorial explanation lesson"
-        obj = learning_objectives[0] if learning_objectives else topic
 
         try:
             headers = {"X-Goog-Api-Key": self.api_key}
@@ -191,7 +190,7 @@ class OfficialYouTubeAPIProvider(YouTubeDiscoveryProvider):
                             duration=duration_str,
                             video_url=f"https://www.youtube.com/watch?v={vid}",
                             embed_url=f"https://www.youtube-nocookie.com/embed/{vid}",
-                            relevance_reason=f"Curated tutorial directly covering '{obj}'.",
+                            relevance_reason=f"Found by searching YouTube for '{topic}'.",
                         )
                     )
 

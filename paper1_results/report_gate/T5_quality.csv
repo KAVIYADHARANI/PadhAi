@@ -1,0 +1,9 @@
+Condition,Language,Answered,Rated,Correct %,Supported sentences %,Citation precision %,Citation recall %,Uncited answers % (automatic),Cites a gold page % (automatic)
+Without retrieval,English,[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED]
+Without retrieval,Tanglish,[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED]
+Current,English,30,0,[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],"100.0 [100.0, 100.0]","0.0 [0.0, 0.0]"
+Current,Tanglish,30,0,[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],"100.0 [100.0, 100.0]","0.0 [0.0, 0.0]"
+Calibrated (dense),English,28,0,[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],"100.0 [100.0, 100.0]","0.0 [0.0, 0.0]"
+Calibrated (dense),Tanglish,26,0,[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],"100.0 [100.0, 100.0]","0.0 [0.0, 0.0]"
+Calibrated (convex),English,28,0,[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],"100.0 [100.0, 100.0]","0.0 [0.0, 0.0]"
+Calibrated (convex),Tanglish,27,0,[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],[RESULT NEEDED],"100.0 [100.0, 100.0]","0.0 [0.0, 0.0]"

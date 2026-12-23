@@ -1,0 +1,115 @@
+{
+  "run_id": "20261212T221111Z_hybrid_k6_english_gate-off_rewrite-on_with-retrieval",
+  "purpose": "full",
+  "status": "incomplete",
+  "started_at": "2026-12-12T22:11:11+00:00",
+  "finished_at": null,
+  "code": {
+    "commit": "a591f88d3b2fdfe2cfc458e953e78402fa77918d",
+    "code_sha256": "d6d992c9c0621ba292168d9beac4b376d2de8afe09265c8215a7fc7b7d48e2a3",
+    "uncommitted_code": false
+  },
+  "settings": {
+    "retrieval": "hybrid",
+    "fts_config": "english",
+    "top_k": 6,
+    "gate": "off",
+    "gate_signal": null,
+    "rewrite": "on",
+    "generation": "with_retrieval",
+    "closed_book_prompt": null,
+    "fallback": "off",
+    "provider": "groq",
+    "model_smart": "openai/gpt-oss-120b",
+    "model_fast": "openai/gpt-oss-20b",
+    "temperature": 0.0,
+    "repeats": 1,
+    "sample": 40,
+    "seed": 0
+  },
+  "gate_params": {
+    "ai": {
+      "threshold": null,
+      "scope_threshold": null,
+      "convex": null,
+      "tuned_on": null
+    },
+    "fpga": {
+      "threshold": null,
+      "scope_threshold": null,
+      "convex": null,
+      "tuned_on": null
+    }
+  },
+  "calibration_source_run": null,
+  "app_settings": {
+    "RETRIEVAL_MIN_SCORE": null,
+    "PERSONA_PACK": "tanglish",
+    "LLM_MAX_RETRIES": 2,
+    "LLM_TIMEOUT_S": 30
+  },
+  "embedding": {
+    "provider": "local",
+    "model": "BAAI/bge-m3",
+    "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+    "device": "cpu"
+  },
+  "dataset": {
+    "file": "questions.jsonl",
+    "sha256": "bc534cb7226d0e9e976a81029b45e1560bca5cc515c216ee2b4b1bf0bdf2b7fc",
+    "questions": 100
+  },
+  "corpus": [
+    {
+      "course_id": "ai",
+      "db_course_id": 5,
+      "pages": 44,
+      "pages_ocr": 0,
+      "chunks": 51,
+      "pages_with_chunks": 44,
+      "content_sha256": "6a55c8d73ad2977f652156ad9809bf668c1d1e230e64e750d695ab9e8e33cd1c",
+      "stored_tsv_rows": 51,
+      "reembed_min_cosine": 1.0,
+      "topics": 5,
+      "topics_with_description": 0,
+      "topic_grouping": [
+        "llm"
+      ]
+    },
+    {
+      "course_id": "fpga",
+      "db_course_id": 6,
+      "pages": 17,
+      "pages_ocr": 0,
+      "chunks": 21,
+      "pages_with_chunks": 17,
+      "content_sha256": "b7b445499c82c8aaf00a3a6450edc2439c74da9efaba8d09cc5c9d0f334b4464",
+      "stored_tsv_rows": 21,
+      "reembed_min_cosine": 1.0,
+      "topics": 7,
+      "topics_with_description": 7,
+      "topic_grouping": [
+        "llm"
+      ]
+    }
+  ],
+  "prompt_sha256": {
+    "grounded": "f88f487d2d9e349a52fe61425ec3090407b6b2d86a8c69a64f301fa289f37119",
+    "general_knowledge": "346d97ac4517e53b9162e1c806f73202c51abdca39a4621a74d42d526321dabc"
+  },
+  "versions": {
+    "python": "3.11.15",
+    "os": "Windows-10-10.0.26300-SP0",
+    "torch": "2.15.0+cpu",
+    "sentence-transformers": "6.3.0",
+    "pgvector": "0.5.1",
+    "sqlalchemy": "2.1.6"
+  },
+  "planned_rows": 40,
+  "notes": [
+    "Router and input guard skipped; see app_path in each row.",
+    "Keyword scores are computed from heading and chunk text, not read from chunks.tsv (stored_tsv_rows shows how many chunks have it).",
+    "Scope latency excludes embedding the topics, which the app does on every fallback check.",
+    "LLM calls marked reused come from an identical request in an earlier run, with its tokens and latency."
+  ]
+}

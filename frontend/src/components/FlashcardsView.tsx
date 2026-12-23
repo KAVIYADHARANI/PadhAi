@@ -174,7 +174,10 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
               Review Due ({dueCount})
             </button>
             <button
-              onClick={() => setMode("browse")}
+              onClick={() => {
+                setMode("browse");
+                loadData(); // reviews change due dates
+              }}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition min-h-[36px] ${
                 mode === "browse"
                   ? "bg-surface text-primary shadow-sm"

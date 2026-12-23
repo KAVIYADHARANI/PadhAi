@@ -23,6 +23,8 @@ What differs from a chat message in the app (also saved in run.json):
 - The keyword score is computed from chunk text in the query. The app reads chunks.tsv instead.
 - One provider, no failover. Temperature is a flag (default 0; the app uses 0.2).
 - guard_out's checks run, but no guardrail event or usage row is stored.
+- In full runs, an identical request (same model, settings and text) reuses the answer saved by
+  an earlier run, with its tokens and latency. Repeats (--repeats) are always asked again.
 """
 
 from __future__ import annotations
@@ -41,6 +43,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -501,13 +504,26 @@ async def search_round(
 
 
 class RecordingGateway:
-    """Passes calls to one pinned provider and records tokens, latency and the serving model."""
+    """Passes calls to one pinned provider and records tokens, latency and the serving model.
 
-    def __init__(self, gateway: LLMGateway) -> None:
+    saved_answers: file with the answers to reuse; None asks the provider every time.
+    """
+
+    def __init__(self, gateway: LLMGateway, saved_answers: Path | None = None) -> None:
         self.gateway = gateway
+        self.saved_answers = saved_answers
         self.calls: list[dict[str, Any]] = []
 
     async def chat_completion(self, **kwargs: Any) -> Any:
+        provider = self.gateway.chain[0]
+        request = [provider, self.gateway.resolve_model_slug(provider, kwargs["role"]), kwargs]
+        # Only the hash is saved: the request holds note text.
+        key = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
+        if self.saved_answers and self.saved_answers.exists():
+            for saved in read_jsonl(self.saved_answers):
+                if saved["request_sha256"] == key:
+                    self.calls.append({**saved["call"], "reused": True})
+                    return SimpleNamespace(text=saved["text"])
         for attempt in range(MAX_WAITS + 1):
             try:
                 response = await self.gateway.chat_completion(**kwargs)
@@ -529,8 +545,14 @@ class RecordingGateway:
                 "tokens_out": response.tokens_out,
                 "latency_ms": round(response.latency_ms, 1),
                 "retries": response.retries,
+                "reused": False,
             }
         )
+        if self.saved_answers:
+            append_jsonl(
+                self.saved_answers,
+                {"request_sha256": key, "text": response.text, "call": self.calls[-1]},
+            )
         return response
 
 
@@ -584,7 +606,9 @@ async def run_question(
 ) -> dict[str, Any]:
     """Run one question through the chosen condition and return the full record."""
     question = row["question"]
-    recorder = RecordingGateway(gateway) if gateway else None
+    reuse = args.purpose == "full" and repeat == 1
+    saved_answers = args.output_dir / "saved_answers.jsonl" if reuse else None
+    recorder = RecordingGateway(gateway, saved_answers) if gateway else None
     rounds: list[Round] = []
     used = 0
     scope: dict[str, Any] | None = None
@@ -850,6 +874,8 @@ async def run(args: argparse.Namespace, db: Session) -> Path:
             "(stored_tsv_rows shows how many chunks have it).",
             "Scope latency excludes embedding the topics, which the app does on every fallback "
             "check.",
+            "LLM calls marked reused come from an identical request in an earlier run, with its "
+            "tokens and latency.",
         ],
     }
     run_dir = args.output_dir / meta["run_id"]

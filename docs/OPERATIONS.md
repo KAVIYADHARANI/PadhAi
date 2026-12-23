@@ -24,7 +24,7 @@ Nothing has been deployed yet. Every step here is a manual step for a person: au
 | Frontend | Static React build (`frontend/dist`) | n/a | Any static host. Firebase Hosting is configured (`firebase.json`). |
 | Backend API | FastAPI + Uvicorn (`backend/Dockerfile`) | Not measured without local embeddings | Also runs document processing as a background task after the upload request returns. |
 | Embeddings | BGE-M3, 1024 dimensions | **About 2.9 GB peak** in the backend process with local BGE-M3 on CPU (measured 2026-12-12) | Either inside the backend (local) or a separate hosted endpoint. |
-| Database | PostgreSQL 16 + `vector` extension | Provider-managed | Migrations: `alembic upgrade head` (currently `013`). One backend process opens at most 50 connections (`backend/app/db/session.py`); check the plan's limit. |
+| Database | PostgreSQL 16 + `vector` extension | Provider-managed | Migrations: `alembic upgrade head` (currently `014`). One backend process opens at most 50 connections (`backend/app/db/session.py`); check the plan's limit. |
 | Auth | Firebase Authentication | n/a | The backend needs `FIREBASE_PROJECT_ID`. |
 | AI models | OpenRouter / Groq / Cerebras / Google AI Studio | n/a | Free tiers or pay per use, per provider. |
 

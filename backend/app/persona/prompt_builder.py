@@ -9,6 +9,7 @@ Architecture Rule (Security & Brand):
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 from app.core.config import settings
@@ -76,6 +77,53 @@ def build_general_knowledge_prompt(tone: ToneType = "patient", english_only: boo
     return _compose_prompt(GENERAL_KNOWLEDGE_RULES, tone, None, None, None, english_only)
 
 
+# Tamil words in English letters. English look-alikes ("la", "na", "da", "yen", "nee") are left out:
+# a missed Tanglish question is better than a Tanglish reply to an English one.
+# shortcut: spelling varies by student, extend the list when a real question is missed.
+TANGLISH_WORDS = frozenset(
+    """
+    enna yenna evlo evvalavu ethu edhu ethukku edhukku yaaru enga eppo epdi eppadi yepdi yeppadi
+    apdi appadi ipdi ippadi adhu idhu adha idha adhukku idhukku antha andha indha oru rendu naan
+    enakku unakku namma sollu sollunga solra solren solludha panna pannu pannunga pannum pannuchu
+    pannudhu pannanum pannuvanga pannuvaanga panra panren panraanga irukku irukkum iruku irundhu
+    illa illai illama venum vendum vendaam mudiyum mudiyadhu theriyum theriyala puriyala puriyudhu
+    aagum aagudhu aachu varum varudhu konjam romba vidhyasam vithiyasam maadhiri maathiri mattum
+    dhaan appuram kooda ellam ellaam nadakkudhu nadakkum
+    """.split()
+)
+# Tamil endings, counted only after a hyphen: "FPGA-la", "PLA-kum", "simple-ah".
+TANGLISH_ENDINGS = frozenset("la kum ku kku ah oda um nu na".split())
+
+
+def is_tanglish(question: str) -> bool:
+    """True when the question holds a Tamil word or ending written in English letters."""
+    for word in re.findall(r"\w+(?:[-‑]\w+)*", question.lower()):
+        parts = re.split("[-‑]", word)
+        if TANGLISH_WORDS.intersection(parts) or parts[-1] in TANGLISH_ENDINGS and parts[1:]:
+            return True
+    return False
+
+
+def build_language_instruction(question: str, tone: ToneType, english_only: bool = False) -> str:
+    """The reply-language line for the end of the user prompt, or "" when English is right.
+
+    The style block already says this, but models forget it after pages of English notes.
+    """
+    if _choose_pack(tone, None, english_only) != "tanglish" or not is_tanglish(question):
+        return ""
+    return (
+        "\n\nReply language: the student asked in Tanglish, so write every sentence in natural "
+        "spoken Tanglish (Tamil in English letters, never Tamil script). Keep technical terms, "
+        "definitions, formulas, code, names, numbers and [doc p.N] tokens in English."
+    )
+
+
+def _choose_pack(tone: ToneType, pack_name: str | None, english_only: bool) -> str:
+    if english_only or tone == "off":
+        return "english"
+    return pack_name or getattr(settings, "PERSONA_PACK", "tanglish")
+
+
 def _compose_prompt(
     rules: str,
     tone: ToneType,
@@ -88,11 +136,7 @@ def _compose_prompt(
     effective_mascot = mascot_name or settings.MASCOT_NAME
     effective_address = address_term or getattr(settings, "PERSONA_ADDRESS_TERM", "boss")
 
-    # Determine pack
-    if english_only or tone == "off":
-        chosen_pack = "english"
-    else:
-        chosen_pack = pack_name or getattr(settings, "PERSONA_PACK", "tanglish")
+    chosen_pack = _choose_pack(tone, pack_name, english_only)
 
     sections: list[str] = [rules]
 

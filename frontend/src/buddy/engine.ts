@@ -197,8 +197,11 @@ export class BuddyEngine {
 
     // Accumulate study statistics
     if (this.pomodoroPhase === "work" && (this.state === "studying" || this.state === "deep_focus")) {
-      this.totalFocusSum += this.attentionScore;
-      this.totalStudyTicks += 1;
+      // focus_avg is saved as a measurement, so only count it while the camera runs.
+      if (this.studyMode !== "camera_off") {
+        this.totalFocusSum += this.attentionScore;
+        this.totalStudyTicks += 1;
+      }
 
       if (this.drowsinessScore >= 50) {
         this.drowsySeconds += deltaS;

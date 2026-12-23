@@ -49,7 +49,8 @@ export function useBuddyEngine(options: UseBuddyEngineOptions = {}) {
     });
 
     const unsubState = signalManager.subscribeState((st) => {
-      engineRef.current.setStudyMode(st.mode);
+      // Without a running camera there is nothing to measure focus from.
+      engineRef.current.setStudyMode(st.isStreaming ? st.mode : "camera_off");
     });
 
     return () => {
@@ -127,8 +128,7 @@ export function useBuddyEngine(options: UseBuddyEngineOptions = {}) {
   }, []);
 
   const setStudyMode = useCallback((mode: CameraStudyMode) => {
-    signalManager.setMode(mode);
-    engineRef.current.setStudyMode(mode);
+    signalManager.setMode(mode); // the state subscription above updates the engine
     setSnapshot(engineRef.current.getSnapshot());
   }, []);
 

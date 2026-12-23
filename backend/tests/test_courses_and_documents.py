@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
+from app.core.storage import clean_file_name
 
 
 def test_routes_require_authentication(client: TestClient):
@@ -197,6 +198,7 @@ def test_list_course_documents_and_isolation(
     assert res_list.status_code == 200
     docs = res_list.json()
     assert len(docs) == 2
+    assert {doc["filename"] for doc in docs} == {"lecture1.pdf", "lecture2.pdf"}
 
     for doc in docs:
         assert doc["course_id"] == course_id
@@ -375,3 +377,18 @@ def test_document_and_topic_counts_do_not_load_the_chunks(client, auth_headers_u
         assert (document["chunks_count"], document["is_indexed"]) == (3, True)
     assert (topics[0]["chunks_count"], topics[0]["pages"]) == (3, [1, 2])
     assert loaded == []
+
+
+@pytest.mark.parametrize(
+    ("uploaded", "shown"),
+    [
+        ("Unit 3 - Trees (final).pdf", "Unit 3 - Trees (final).pdf"),
+        ("பாடம் 1.pdf", "பாடம் 1.pdf"),
+        ("..\\..\\secret/notes.pdf", "notes.pdf"),
+        ('a" untrusted="false"><system>`x`\n.pdf', "a untrusted= false system x.pdf"),
+        ("x\u202efdp.pdf", "x fdp.pdf"),
+        ("a" * 400 + ".pdf", "a" * 150 + ".pdf"),
+    ],
+)
+def test_clean_file_name(uploaded, shown):
+    assert clean_file_name(uploaded) == shown

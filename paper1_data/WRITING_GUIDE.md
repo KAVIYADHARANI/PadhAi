@@ -25,7 +25,7 @@ Check every G question against the PDF. If the uploaded units answer it in passi
 
 ## How many
 
-For each course, in English: 60 A, 20 G and 20 O. Each one also gets a Tanglish twin. Add about 50 questions written directly in Tanglish, with no English twin.
+Two courses, 100 questions in all. For each course, write 25 in English: 15 A, 5 G and 5 O. Each one also gets a Tanglish twin.
 
 Spread the A questions over all uploaded units and many pages. Mix definitions, "why" and "how" questions, comparisons and short problems. Do not copy sentences from the PDF: ask the way a student would.
 

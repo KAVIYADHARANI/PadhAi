@@ -88,6 +88,14 @@ class RuleMatchResult(NamedTuple):
     follow_up_chip: str | None = None
 
 
+def _topic_after(message: str, match: re.Match[str]) -> str | None:
+    """The topic a quiz/flashcard request names, also when the pattern stopped before it."""
+    named = match.group(1) if match.lastindex else None
+    if not named and (rest := re.search(r"\b(?:on|for|about)\s+(.+)", message[match.end() :], re.I)):
+        named = rest.group(1)
+    return (named or "").strip(" ?.!") or None
+
+
 def match_deterministic_rules(message: str) -> RuleMatchResult | None:
     """Matches text against deterministic slash commands and keyword patterns.
 
@@ -117,7 +125,7 @@ def match_deterministic_rules(message: str) -> RuleMatchResult | None:
     for p in QUIZ_PATTERNS:
         m = p.search(clean_msg)
         if m:
-            topic = m.group(1).strip() if (m.lastindex and m.group(1)) else None
+            topic = _topic_after(clean_msg, m)
             matched_intents.append((m.start(), "quiz_gen", "rule:quiz_pattern", topic))
             break
 
@@ -125,7 +133,7 @@ def match_deterministic_rules(message: str) -> RuleMatchResult | None:
     for p in FLASHCARD_PATTERNS:
         m = p.search(clean_msg)
         if m:
-            topic = m.group(1).strip() if (m.lastindex and m.group(1)) else None
+            topic = _topic_after(clean_msg, m)
             matched_intents.append((m.start(), "flashcards", "rule:flashcard_pattern", topic))
             break
 

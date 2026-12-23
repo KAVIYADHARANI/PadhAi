@@ -10,6 +10,15 @@ from pathlib import Path
 from app.core.config import settings
 
 
+def clean_file_name(name: str) -> str:
+    """An uploaded file's own name, made safe to show in prompts and markdown. Never a path."""
+    base = Path(name.replace("\\", "/")).name
+    # Control and direction characters, and what could end a prompt attribute, tag or code span.
+    safe = "".join(c if c.isprintable() and c not in "\"<>`[]{}" else " " for c in base)
+    path = Path(" ".join(safe.split()))
+    return f"{path.stem.strip()[:150]}{path.suffix[:10]}"
+
+
 class StorageBackend(ABC):
     """Abstract interface for document file storage."""
 

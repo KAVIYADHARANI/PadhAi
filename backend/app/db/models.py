@@ -164,6 +164,7 @@ class Document(Base):
         Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     file_uri = Column(String(1024), nullable=False)
+    original_name = Column(String(255), nullable=True)  # null for uploads before migration 014
     pages = Column(Integer, nullable=True)
     pages_ocr = Column(Integer, nullable=True)
     ocr_avg_conf = Column(Float, nullable=True)
@@ -182,7 +183,7 @@ class Document(Base):
 
     @property
     def filename(self) -> str:
-        return Path(self.file_uri).name
+        return self.original_name or Path(self.file_uri).name
 
     @property
     def size_bytes(self) -> int | None:

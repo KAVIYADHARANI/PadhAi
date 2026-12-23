@@ -4,7 +4,13 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.db.models import Chunk, Course, Document, User
-from app.retrieval.search import SearchResult, hybrid_search, search_dense, search_lexical
+from app.retrieval.search import (
+    SearchResult,
+    broad_course_search,
+    hybrid_search,
+    search_dense,
+    search_lexical,
+)
 from app.retrieval.sufficiency import check_sufficiency
 
 
@@ -28,7 +34,7 @@ def retrieval_fixture(db_session: Session):
 
     # Documents
     doc1 = Document(course_id=c1_u1.id, user_id=u1.id, file_uri="bio.pdf", status="ready")
-    doc2 = Document(course_id=c2_u1.id, user_id=u1.id, file_uri="chem.pdf", status="ready")
+    doc2 = Document(course_id=c2_u1.id, user_id=u1.id, file_uri="chem.pdf", original_name="Chemistry notes.pdf", status="ready")
     doc3 = Document(course_id=c1_u2.id, user_id=u2.id, file_uri="bio_u2.pdf", status="ready")
     db_session.add_all([doc1, doc2, doc3])
     db_session.commit()
@@ -148,6 +154,17 @@ def test_cross_course_isolation(db_session: Session, retrieval_fixture: dict):
     returned_course_ids = {r.course_id for r in results}
     assert c1_u1.id in returned_course_ids
     assert c2_u1.id not in returned_course_ids
+
+    # Sources show the uploaded name, or the stored one for documents from before it was kept.
+    for course, name in ((c1_u1, "bio.pdf"), (c2_u1, "Chemistry notes.pdf")):
+        found = hybrid_search(
+            query_text="mitochondria",
+            query_vector=[1.0] * 1024,
+            course_id=course.id,
+            user_id=u1.id,
+            db=db_session,
+        ) + broad_course_search(course_id=course.id, user_id=u1.id, db=db_session)
+        assert {r.document_name for r in found} == {name}
 
 
 def test_injection_flag_and_citation_metadata_preserved(

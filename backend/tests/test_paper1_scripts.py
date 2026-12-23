@@ -103,6 +103,36 @@ def test_a_course_cannot_use_a_threshold_tuned_on_itself(tmp_path):
         harness.gate_params(args, ["os"], "x")
 
 
+@pytest.mark.asyncio
+async def test_only_identical_requests_reuse_a_saved_answer(tmp_path):
+    from types import SimpleNamespace
+
+    asked = []
+
+    async def ask(**kwargs):
+        asked.append(kwargs)
+        return SimpleNamespace(text=f"answer {len(asked)}", provider="p", model="m", tokens_in=5,
+                               tokens_out=2, latency_ms=9.0, retries=0, raw_response=None)
+
+    fake = SimpleNamespace(chain=["p"], resolve_model_slug=lambda p, role: "m",
+                           chat_completion=ask)
+    saved = tmp_path / "saved_answers.jsonl"
+
+    async def answer(text, path=saved, temperature=0.0):
+        recorder = harness.RecordingGateway(fake, path)
+        reply = await recorder.chat_completion(
+            messages=[{"role": "user", "content": text}], role="smart", temperature=temperature
+        )
+        return reply.text, recorder.calls[0]["reused"], recorder.calls[0]["tokens_in"]
+
+    assert await answer("secret note") == ("answer 1", False, 5)
+    assert await answer("secret note") == ("answer 1", True, 5)
+    assert await answer("other note") == ("answer 2", False, 5)
+    assert await answer("secret note", temperature=0.2) == ("answer 3", False, 5)
+    assert await answer("secret note", path=None) == ("answer 4", False, 5)
+    assert "secret note" not in saved.read_text(encoding="utf-8")
+
+
 def test_convex_signal_keeps_magnitude():
     """A weak best match must score low, which per-query normalisation would hide."""
     params = ConvexParams(0.5, 0.2, 0.8, 0.0, 0.1)
@@ -162,3 +192,16 @@ def test_dry_runs_are_not_reported():
     run = analysis.Run(Path("run"), {"purpose": "dry_run"}, [])
     with pytest.raises(analysis.AnalysisError, match="Dry runs are not results"):
         analysis.check_runs([run], allow_dry_run=False)
+
+
+def test_gate_only_counts_questions_the_gate_let_through(monkeypatch):
+    monkeypatch.setattr(analysis, "BASE", dict(analysis.BASE))
+    rows = [{"action": None, "action_reason": "not_generated"},
+            {"action": "abstain", "action_reason": "gate"}]
+    run = analysis.Run(Path("run"), {"settings": {"generation": "none"}}, rows)
+    analysis.gate_decisions_only([run])
+    assert [r["action"] for r in rows] == ["answer", "abstain"]
+
+    answered = analysis.Run(Path("run"), {"settings": {"generation": "with_retrieval"}}, rows)
+    with pytest.raises(analysis.AnalysisError, match="has answers"):
+        analysis.gate_decisions_only([answered])

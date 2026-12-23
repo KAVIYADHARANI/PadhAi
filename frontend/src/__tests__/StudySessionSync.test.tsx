@@ -10,6 +10,7 @@ vi.mock("../services/api", () => ({
 }));
 
 import { api } from "../services/api";
+import { useBuddyEngine } from "../hooks/useBuddyEngine";
 import { buildSessionUpdate, useStudySessionSync } from "../hooks/useStudySessionSync";
 
 const baseSnapshot = {
@@ -25,6 +26,11 @@ describe("buildSessionUpdate (I4: only measured numbers are sent)", () => {
     expect(buildSessionUpdate(baseSnapshot)).toEqual({ pomodoros: 0 });
   });
 
+  it("still sends what was measured after the camera is stopped", () => {
+    const snap = { ...baseSnapshot, focus_avg: 0.6, focus_samples: 12, study_mode: "camera_off" } as BuddyEngineSnapshot;
+    expect(buildSessionUpdate(snap)).toEqual({ pomodoros: 0, focus_avg: 0.6, drowsy_minutes: 0 });
+  });
+
   it("includes measured focus and the ended flag", () => {
     const snap = { ...baseSnapshot, focus_avg: 0.6, focus_samples: 12, study_mode: "screen" } as BuddyEngineSnapshot;
     expect(buildSessionUpdate(snap, true)).toEqual({
@@ -33,6 +39,19 @@ describe("buildSessionUpdate (I4: only measured numbers are sent)", () => {
       drowsy_minutes: 0,
       ended: true,
     });
+  });
+});
+
+describe("real engine with the camera never turned on", () => {
+  it("has no focus number to save, even after studying", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useBuddyEngine());
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(result.current.snapshot.state).toBe("studying");
+    expect(buildSessionUpdate(result.current.snapshot)).toEqual({ pomodoros: 0 });
+    vi.useRealTimers();
   });
 });
 
