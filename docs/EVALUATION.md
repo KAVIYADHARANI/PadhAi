@@ -150,13 +150,40 @@ Scripts: `scripts/load_test.py`, `scripts/load_test_k6.js`. These hit only `GET 
 
 This is a single run with one document and five questions. It is a smoke test, not a quality measurement.
 
+### 3.1 Second browser run, 2026-12-23
+
+**Setup:** installed Chrome driven by a script, Firebase **emulator** with a test account, a separate empty Postgres database (deleted afterwards), local BGE-M3 on CPU, Groq `gpt-oss-120b` / `gpt-oss-20b` with OpenRouter as failover. One 17-page PDF (21 chunks, 9 topics). Code: `23b3924`, then the fixes below.
+
+| Part | What was seen |
+|---|---|
+| Flashcards | 5 cards made and rated; review dates and ease changed in the database |
+| Study plan | 5 days with 3 tasks each; ticks were kept after a reload |
+| Lesson | Notes, example, links, videos, hints, self-check, reflection, lesson tutor and "complete" all worked. The first one took 36 s, because Groq's limit was reached and OpenRouter answered |
+| Chat | Tanglish answer with sources, flashcards after confirming, progress report, off-notes question declined with no sources |
+| Quiz, recap, dashboard | 5 answers saved (1 right on purpose); the counts matched |
+| Camera | A still photo of a face: found, "focused". A blank picture: "uncertain". Test alerts showed. The only session data sent to the backend was `pomodoros`, `focus_avg`, `drowsy_minutes` and `ended` |
+| Voice | "Listen" passed the answer to the browser's speech engine; the microphone button showed "Listening" |
+
+**Bugs found and fixed:** a made-up 85% focus score without the camera (`9646fd7`), old due dates in Browse (`3ed5bcd`), an empty-looking focus chart with one day of data (`c0d9165`), unrounded lesson score and unchecked claims about videos (`f952529`), chat ignoring the flashcard topic (`502b8da`), and a stuck camera badge.
+
+**Not tested:** a real person on a real webcam, real speech in or out, Firebase production sign-in, re-planning, quiz and plan actions from chat, other browsers, phones.
+
+**Tutor fixes, small before/after check** (`1581eb3`, `23b3924`): throwaway questions written by an AI, one run each. This is an app check, not a quality measurement.
+
+| | `gpt-oss-120b` before | after | `gpt-oss-20b` before | after |
+|---|---|---|---|---|
+| Empty replies | 0 of 8 | 0 of 9 | 3 of 8 | 0 of 9 |
+| Tanglish questions answered mostly in English (of 6) | 1 | 0 | not comparable (3 were empty) | 2 |
+
+The Tanglish detector marked 49 of the 50 Tanglish paper questions and none of the 50 English ones. It was not tuned on them. The Paper 1 results in [section 7](#7-paper-1-evaluation) were made **before** these fixes, so a new answer run will not match them.
+
 ---
 
 ## 4. Not measured
 
 - Retrieval quality with the real embedder (BGE-M3) on Postgres and pgvector.
 - Answer correctness and faithfulness: whether answers say only what the notes say.
-- Citation accuracy after the `ff5c861` fix.
+- Citation accuracy after the `ff5c861` fix (pages were seen in a browser, not checked one by one).
 - The refusal rate on unanswerable questions with real retrieval. Given the finding above, it is expected to depend entirely on the AI model.
 - Router accuracy with a real model (`--live`).
 - Quiz and flashcard quality: correctness, difficulty, duplicates.

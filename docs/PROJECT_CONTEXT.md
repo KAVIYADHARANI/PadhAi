@@ -71,18 +71,18 @@ Status words:
 | Courses | Create, list and delete courses | Plain database records; deleting a course deletes everything in it. | Working | `backend/app/api/courses.py` |
 | PDF upload and processing | Turn a PDF into searchable chunks | Page text extraction, chunking, prompt-injection scan, embeddings, topic grouping. See [4.1](#41-reading-and-chunking-documents) to [4.3](#43-topic-grouping). | Working for PDFs with selectable text. Scanned PDFs need the optional OCR package (untested). Image files are rejected with a clear message. | `backend/app/worker/ingest_worker.py`, `backend/app/ingestion/` |
 | Topic grouping | Group chunks into syllabus topics | A fast AI model groups chunks; if it fails, a rule groups them by heading and the UI shows a notice. | Working (browser run used the AI path; fallback covered by unit tests) | `backend/app/ai/topics/topic_grouping.py` |
-| Tutor chat ("Ask Parama-AI") | Answer questions from the notes, with page citations | Hybrid search, sufficiency check, AI answer, citation check. See [4.4](#44-hybrid-search) to [4.6](#46-citation-checking). | Partly working. Answers and the off-notes decline worked in the browser run. The sufficiency check never blocks in practice ([4.5](#45-sufficiency-check)). Two citation fixes are not yet re-checked in the browser. | `backend/app/ai/tutor/graph.py`, `backend/app/api/chat.py` |
-| Chat routing and actions | Send a chat message to the right helper; let chat create quizzes, flashcards or plans after the student confirms | Rules first, then a fast AI classifier. "Write" actions always ask for confirmation. | Untested in the browser (unit tests only) | `backend/app/ai/router/`, `backend/app/ai/tutor/graph.py` |
+| Tutor chat ("Ask Parama-AI") | Answer questions from the notes, with page citations | Hybrid search, sufficiency check, AI answer, citation check. See [4.4](#44-hybrid-search) to [4.6](#46-citation-checking). | Partly working. Answers and the off-notes decline worked in the browser run. The sufficiency check never blocks in practice ([4.5](#45-sufficiency-check)). Citations from a 17-page PDF and the source-free decline were seen in the [second browser run](EVALUATION.md#31-second-browser-run-2026-12-23). | `backend/app/ai/tutor/graph.py`, `backend/app/api/chat.py` |
+| Chat routing and actions | Send a chat message to the right helper; let chat create quizzes, flashcards or plans after the student confirms | Rules first, then a fast AI classifier. "Write" actions always ask for confirmation. | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23): flashcards made from chat after confirming, progress report). Quiz and plan actions from chat: unit tests only. If a topic name does not match a course topic, the weakest topic is used. | `backend/app/ai/router/`, `backend/app/ai/tutor/graph.py` |
 | Quiz | Multiple-choice questions from the notes | A smart AI model writes questions from a topic's chunks; code checks that each answer is one of the options and each question cites real chunks. | Working (browser run: 5 questions in 13.7 s, attempts saved) | `backend/app/ai/quiz/quiz_gen.py`, `backend/app/api/quizzes.py` |
 | Mastery and weak topics | Score each topic and rank weak ones | Fixed formulas ([4.7](#47-mastery-score), [4.8](#48-weak-topics)). | Working in tests; scores were saved in the browser run | `backend/app/learning/mastery.py`, `weak_topics.py` |
-| Flashcards | Question/answer cards with review dates | AI writes cards; duplicates are removed; SM-2 schedules reviews ([4.9](#49-sm-2-spaced-repetition)). | Untested in the browser | `backend/app/ai/flashcards/flashcard_gen.py`, `backend/app/learning/srs.py` |
-| Study plan (roadmap) | Day-by-day plan | A fixed planner decides days, topics and minutes ([4.10](#410-study-planner)); AI only writes titles and descriptions. | Untested in the browser | `backend/app/learning/planner.py`, `backend/app/ai/roadmap/roadmap_gen.py` |
-| Lessons | Notes, exercises and links for one plan task | Smart AI model plus optional web search (DuckDuckGo or Tavily) and YouTube search. | Untested in the browser | `backend/app/ai/lesson/lesson_gen.py`, `backend/app/api/lessons.py` |
-| Dashboard | Due cards, focus trend, streak, mastery | Real numbers from `GET /api/dashboard`, using the student's browser time zone. Empty states when there is no data. | Untested in the browser after real activity | `backend/app/api/dashboard.py`, `frontend/src/pages/DashboardPage.tsx` |
-| Weekly recap | Short summary of the week | Counts from the database; AI writes the wording only if there was activity. | Partly working (loaded in the browser run; content not checked) | `backend/app/ai/recap/recap_gen.py` |
+| Flashcards | Question/answer cards with review dates | AI writes cards; duplicates are removed; SM-2 schedules reviews ([4.9](#49-sm-2-spaced-repetition)). | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23)) | `backend/app/ai/flashcards/flashcard_gen.py`, `backend/app/learning/srs.py` |
+| Study plan (roadmap) | Day-by-day plan | A fixed planner decides days, topics and minutes ([4.10](#410-study-planner)); AI only writes titles and descriptions. | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23)) | `backend/app/learning/planner.py`, `backend/app/ai/roadmap/roadmap_gen.py` |
+| Lessons | Notes, exercises and links for one plan task | Smart AI model plus optional web search (DuckDuckGo or Tavily) and YouTube search. | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23)) | `backend/app/ai/lesson/lesson_gen.py`, `backend/app/api/lessons.py` |
+| Dashboard | Due cards, focus trend, streak, mastery | Real numbers from `GET /api/dashboard`, using the student's browser time zone. Empty states when there is no data. | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23)) | `backend/app/api/dashboard.py`, `frontend/src/pages/DashboardPage.tsx` |
+| Weekly recap | Short summary of the week | Counts from the database; AI writes the wording only if there was activity. | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23): the counts matched the activity) | `backend/app/ai/recap/recap_gen.py` |
 | Study buddy and Pomodoro | Timer, mascot, short messages, break suggestions | Rule engine in the browser; lines come from a fixed line bank. | Partly working. Sessions were saved in the browser run. All line-bank lines are still marked "review pending". | `frontend/src/buddy/engine.ts`, `frontend/src/components/buddy/` |
-| Camera focus and drowsiness | Estimate focus and tiredness | Face landmarks in a browser worker ([4.11](#411-focus-and-drowsiness-detection)). | Untested with a real webcam | `frontend/src/workers/face-signals.worker.ts`, `frontend/src/buddy/` |
-| Voice | Speak questions and hear answers | Browser Web Speech API | Untested | `frontend/src/services/voice.ts` |
+| Camera focus and drowsiness | Estimate focus and tiredness | Face landmarks in a browser worker ([4.11](#411-focus-and-drowsiness-detection)). | Partly working. A photo of a face as a fake webcam was tracked in the [second browser run](EVALUATION.md#31-second-browser-run-2026-12-23). Untested with a real person moving. | `frontend/src/workers/face-signals.worker.ts`, `frontend/src/buddy/` |
+| Voice | Speak questions and hear answers | Browser Web Speech API | Partly working. Buttons and states work in the [second browser run](EVALUATION.md#31-second-browser-run-2026-12-23); nobody has listened to it or spoken to it. It has no Tamil voice, so Tanglish is read by an English one. | `frontend/src/services/voice.ts` |
 | Safety checks | Block harmful input, handle distress, clean output | Input checks, distress reply, academic-integrity hint, output cleaning ([4.6](#46-citation-checking)). | Working in tests (`backend/tests/redteam/test_redteam.py`) | `backend/app/ai/guardrails/` |
 | Rate limits and daily AI quota | Stop overuse | Per-user limits per minute and a daily cap on AI calls, stored in Postgres ([4.13](#413-rate-limits-and-ai-usage)). | Working in tests; usage rows were recorded in the browser run. Limits were not hit on purpose. | `backend/app/core/quota.py` |
 | Delete account | Remove all of a user's data | `DELETE /api/me` deletes the user and everything linked to them. | Working in tests only | `backend/app/api/me.py` |
@@ -366,7 +366,7 @@ score = EMA(raw, alpha = 0.15)
   - keyboard or mouse used in the last 45 s: +20
   - no input for over 3 min: −15
 - A hidden tab cuts attention quickly.
-- The session's `focus_avg` = average attention score / 100 over work-phase study time.
+- The session's `focus_avg` = average attention score / 100 over work-phase study time **while the camera runs**. Without the camera nothing is saved. Sessions saved before 2026-12-23 can hold a made-up 0.85.
 - `drowsy_minutes` counts time with a drowsiness score ≥ 50.
 - Only these numbers, the Pomodoro count and break outcomes are sent to the backend.
 
@@ -420,7 +420,8 @@ File: `backend/app/core/quota.py`.
 **How providers are chosen.**
 
 - Providers are tried in the order of `LLM_CHAIN`. The default order is `groq, openrouter, cerebras, google`; only providers with a key are used.
-- Failed calls are retried (`LLM_MAX_RETRIES=2`, with a short random back-off).
+- Failed calls are retried (`LLM_MAX_RETRIES=2`, with a short random back-off). An empty reply counts as a failed call.
+- Groq `gpt-oss` models think before they write, and that uses up the output limit. `GPT_OSS_REASONING_EFFORT` (default `low`) keeps it short.
 - After **3** failures in a row, a provider is skipped for **30 s** (circuit breaker), and the next one is tried.
 - Each call times out after **30 s**.
 - **Groq's free limit is small.** On 2026-12-13 the project's key allowed 8,000 tokens a minute and 1,000 requests a day per model. One tutor answer uses about 5,000 tokens and a quiz can use more, so two in the same minute can reach the limit. The next provider is then tried.
@@ -473,32 +474,35 @@ The in-app privacy page is `frontend/src/pages/PrivacyPage.tsx`.
 2. The citation check compares page numbers only. An answer with no citations is still marked grounded ([4.6](#46-citation-checking)).
 3. Documents uploaded before commit `ff5c861` keep their old chunks, which can carry the wrong page number. Re-upload them.
 
+4. Tanglish questions are found by a word list (`TANGLISH_WORDS` in `backend/app/persona/prompt_builder.py`). A spelling that is not in the list can still get an English answer.
+
 **Upload and storage**
 
-4. Scanned PDFs need the optional `indra-ocr` package; it has not been tested. Image uploads are rejected.
-5. Uploaded files are stored on local disk only. S3/R2 storage is not built; the backend refuses to start with `STORAGE_BACKEND=s3`.
+5. Scanned PDFs need the optional `indra-ocr` package; it has not been tested. Image uploads are rejected.
+6. The original file name is not saved. Students see a random name such as `c3bde02b….pdf` in the file list and in every source.
+7. Uploaded files are stored on local disk only. S3/R2 storage is not built; the backend refuses to start with `STORAGE_BACKEND=s3`.
 
 **Chat**
 
-6. Chat "streaming" is simulated. The full answer is made first, then sent word by word.
-7. Replying "yes" to the fixed refusal ("…answer from general knowledge?") does not work. Nothing remembers the earlier question. The optional fallback ([4.5](#45-sufficiency-check)) answers directly and does not use this "yes".
+8. Chat "streaming" is simulated. The full answer is made first, then sent word by word.
+9. Replying "yes" to the fixed refusal ("…answer from general knowledge?") does not work. Nothing remembers the earlier question. The optional fallback ([4.5](#45-sufficiency-check)) answers directly and does not use this "yes".
 
 **Learning features**
 
-8. Lesson self-check scores update the lesson's progress, not topic mastery (the browser calculates them).
+10. Lesson self-check scores update the lesson's progress, not topic mastery (the browser calculates them).
 
 **Buddy**
 
-9. All buddy lines are marked `reviewed_by: "pending"`. A native-speaker review is not done.
-10. The mascot is a placeholder drawing. The Rive artwork is not made.
-11. Focus and drowsiness thresholds have not been checked against real people.
+11. All buddy lines are marked `reviewed_by: "pending"`. A native-speaker review is not done.
+12. The mascot is a placeholder drawing. The Rive artwork is not made.
+13. Focus and drowsiness thresholds have not been checked against real people.
 
 **Operations**
 
-12. Each AI provider is limited to 60 requests per minute in code, not read from settings.
-13. The frontend tests are not run in CI (CI runs the type check and build only).
-14. The backend Docker image does not include local embeddings ([OPERATIONS.md](OPERATIONS.md#2-limits-of-the-current-code-that-affect-hosting)).
-15. Brand name clearance (trademark, domains) is not done ([OPERATIONS.md](OPERATIONS.md#7-before-a-public-launch)).
+14. Each AI provider is limited to 60 requests per minute in code, not read from settings.
+15. The frontend tests are not run in CI (CI runs the type check and build only).
+16. The backend Docker image does not include local embeddings ([OPERATIONS.md](OPERATIONS.md#2-limits-of-the-current-code-that-affect-hosting)).
+17. Brand name clearance (trademark, domains) is not done ([OPERATIONS.md](OPERATIONS.md#7-before-a-public-launch)).
 
 ---
 
