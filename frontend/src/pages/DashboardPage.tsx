@@ -257,6 +257,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   fillOpacity={1}
                   fill="url(#focusGradient)"
                   name="Focus Score"
+                  dot // a single day with data has no line to draw
                 />
                 <Area
                   type="monotone"
@@ -266,6 +267,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   fillOpacity={1}
                   fill="url(#fatigueGradient)"
                   name="Fatigue Minutes"
+                  dot
                   connectNulls
                 />
               </AreaChart>
