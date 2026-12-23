@@ -24,7 +24,7 @@ from app.ai.harness.gateway import LLMGateway
 from app.ai.harness.models import LLMResponse
 from app.buddy.tone import ToneContext, select_tone
 from app.db.models import Course, Topic
-from app.persona.prompt_builder import build_general_knowledge_prompt
+from app.persona.prompt_builder import build_general_knowledge_prompt, build_language_instruction
 
 FALLBACK_LABEL = "Not from your notes:"
 
@@ -122,14 +122,17 @@ async def answer_from_general_knowledge(
     """
     tone_ctx = tone_ctx or ToneContext()
     tone = select_tone(tone_ctx)
-    system_prompt = build_general_knowledge_prompt(
-        tone=tone, english_only=(tone_ctx.user_tone_setting == "english_only")
-    )
+    english_only = tone_ctx.user_tone_setting == "english_only"
+    system_prompt = build_general_knowledge_prompt(tone=tone, english_only=english_only)
+    language = build_language_instruction(question, tone, english_only)
     integrity_block = f"{integrity_directive}\n\n" if integrity_directive else ""
     response = await gateway.chat_completion(
         messages=[
             {"role": "system", "content": system_prompt},
-            {"role": "user", "content": f"{integrity_block}{course}Student question: {question}"},
+            {
+                "role": "user",
+                "content": f"{integrity_block}{course}Student question: {question}{language}",
+            },
         ],
         role="smart",
         temperature=temperature,

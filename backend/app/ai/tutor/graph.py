@@ -56,7 +56,7 @@ from app.ai.tutor.fallback import (
 from app.buddy.tone import ToneContext, select_tone
 from app.core.config import settings
 from app.db.models import GuardrailEvent
-from app.persona.prompt_builder import build_tutor_system_prompt
+from app.persona.prompt_builder import build_language_instruction, build_tutor_system_prompt
 from app.retrieval.search import SearchResult, broad_course_search, hybrid_search, is_broad_query
 from app.retrieval.sufficiency import check_sufficiency
 
@@ -355,10 +355,12 @@ def build_answer_messages(
 
     tone_ctx = tone_ctx or ToneContext()
     chosen_tone = select_tone(tone_ctx)
-    system_prompt = build_tutor_system_prompt(
-        tone=chosen_tone,
-        english_only=(tone_ctx.user_tone_setting == "english_only"),
-    )
+    english_only = tone_ctx.user_tone_setting == "english_only"
+    system_prompt = build_tutor_system_prompt(tone=chosen_tone, english_only=english_only)
+    language = build_language_instruction(message, chosen_tone, english_only)
+    if language:
+        # is_model_decline looks for the English sentence.
+        language += " If the materials do not cover it, still begin with the exact English sentence from the rules."
     integrity_block = f"{integrity_directive}\n\n" if integrity_directive else ""
     user_prompt = (
         f"{integrity_block}{context_block}\n\n"
@@ -368,6 +370,7 @@ def build_answer_messages(
         f"Write in clean, natural paragraphs. After each claim, cite the page it came from "
         f"using the exact token [doc p.N], where N is the page attribute of the supporting "
         f"document_chunk. Only cite pages that appear in the study materials above."
+        f"{language}"
     )
     return [
         {"role": "system", "content": system_prompt},

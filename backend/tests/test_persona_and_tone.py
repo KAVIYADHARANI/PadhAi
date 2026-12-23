@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import pytest
 
+from app.ai.tutor.graph import build_answer_messages
 from app.buddy.tone import ToneContext, select_tone
 from app.persona.loader import load_persona_pack
 from app.persona.prompt_builder import (
     GROUNDING_RULES,
     PERSONA_BOUNDARY_DISCLAIMER,
+    build_language_instruction,
     build_tutor_system_prompt,
+    is_tanglish,
 )
 
 
@@ -194,3 +197,29 @@ def test_all_line_ids_unique_and_pending_review():
         pack = load_persona_pack(pack_name)
         assert len({line.id for line in pack.lines}) == len(pack.lines)
         assert all(line.reviewed_by == "pending" for line in pack.lines)
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Recursion na enna?", True),
+        ("Stack-kum queue-kum difference?", True),
+        ("Explain pointers simple-ah", True),
+        ("EPDI work aagudhu?", True),
+        ("What is recursion?", False),
+        ("Explain Na and K ions, the yen, and Leonardo da Vinci", False),
+        ("What is a state-of-the-art k-nn or an add-on?", False),
+        ("", False),
+    ],
+)
+def test_is_tanglish(question, expected):
+    assert is_tanglish(question) is expected
+
+
+def test_reply_language_line_is_last_and_respects_english_settings():
+    question = "Recursion na enna?"
+    prompt = build_answer_messages(question, [])[0][-1]["content"]
+    assert "Reply language" in prompt.splitlines()[-1]
+    assert "Reply language" not in build_answer_messages("What is recursion?", [])[0][-1]["content"]
+    assert build_language_instruction(question, "patient", english_only=True) == ""
+    assert build_language_instruction(question, "off") == ""
