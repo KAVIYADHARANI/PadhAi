@@ -397,7 +397,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
             </div>
             <div className="flex items-center justify-between text-[10px] text-muted pt-1">
               <span>{completedSectionsCount}/{totalSections} Sections</span>
-              <span>{progress?.quiz_completed ? "Quiz Passed" : "Quiz Pending"}</span>
+              <span>{progress?.quiz_completed ? "Quiz Done" : "Quiz Pending"}</span>
             </div>
           </div>
         </div>
@@ -1022,7 +1022,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
 
             {progress?.quiz_score !== null && progress?.quiz_score !== undefined && (
               <div className="px-3 py-1 rounded-xl bg-primary-light border border-primary/25 text-xs font-bold text-primary">
-                Score: {progress.quiz_score}%
+                Score: {Math.round(progress.quiz_score)}%
               </div>
             )}
           </div>
