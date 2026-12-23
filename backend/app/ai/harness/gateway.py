@@ -334,6 +334,8 @@ class LLMGateway:
             payload["max_tokens"] = request.max_tokens
         if request.response_format is not None:
             payload["response_format"] = request.response_format
+        if provider == "groq" and "gpt-oss" in model:
+            payload["reasoning_effort"] = settings.GPT_OSS_REASONING_EFFORT
 
         start_time = time.time()
         timeout = float(settings.LLM_TIMEOUT_S)
@@ -360,7 +362,13 @@ class LLMGateway:
             )
 
         data = res.json()
-        content = data["choices"][0]["message"]["content"]
+        choice = data["choices"][0]
+        content = choice["message"].get("content")
+        if not (content or "").strip():
+            raise ProviderUnavailableError(
+                f"Provider {provider} returned an empty reply "
+                f"(finish_reason={choice.get('finish_reason')})"
+            )
         usage = data.get("usage", {})
         tokens_in = usage.get("prompt_tokens", 0)
         tokens_out = usage.get("completion_tokens", 0)
