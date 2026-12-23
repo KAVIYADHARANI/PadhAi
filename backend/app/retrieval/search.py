@@ -511,12 +511,10 @@ def hybrid_search(
     doc_ids = {info["data"]["document_id"] for info in merged_map.values()}
     doc_name_map: dict[int, str] = {}
     if doc_ids:
-        from pathlib import Path
-
         from app.db.models import Document
 
-        docs = db.query(Document.id, Document.file_uri).filter(Document.id.in_(doc_ids)).all()
-        doc_name_map = {d.id: Path(d.file_uri).name for d in docs}
+        docs = db.query(Document).filter(Document.id.in_(doc_ids)).all()
+        doc_name_map = {d.id: d.filename for d in docs}
 
     # Convert to SearchResult models
     fused_results: list[SearchResult] = []
@@ -583,7 +581,6 @@ def broad_course_search(
     limit: int = 10,
 ) -> list[SearchResult]:
     """Retrieves representative chunks spanning multiple sections and topics for broad course queries."""
-    from pathlib import Path
 
     from app.db.models import Document
 
@@ -603,8 +600,8 @@ def broad_course_search(
     doc_ids = {c.document_id for c in sampled}
     doc_name_map: dict[int, str] = {}
     if doc_ids:
-        docs = db.query(Document.id, Document.file_uri).filter(Document.id.in_(doc_ids)).all()
-        doc_name_map = {d.id: Path(d.file_uri).name for d in docs}
+        docs = db.query(Document).filter(Document.id.in_(doc_ids)).all()
+        doc_name_map = {d.id: d.filename for d in docs}
 
     results: list[SearchResult] = []
     for c in sampled:

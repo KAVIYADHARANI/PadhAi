@@ -10,7 +10,7 @@ from app.core.auth import get_current_user
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.core.quota import check_daily_llm_quota, check_rate_limit
-from app.core.storage import StorageBackend, get_storage
+from app.core.storage import StorageBackend, clean_file_name, get_storage
 from app.db.models import Chunk, ChunkTopic, Course, Document, Topic, User
 from app.db.session import get_db
 
@@ -444,6 +444,7 @@ async def upload_document(
             course_id=course.id,
             user_id=current_user.id,
             file_uri=file_uri,
+            original_name=clean_file_name(filename),
             status="queued",
         )
         db.add(doc)
