@@ -139,6 +139,20 @@ describe("FlashcardsView Component", () => {
     });
   });
 
+  it("browse mode reloads the cards, so reviewed ones show their new due date", async () => {
+    render(<FlashcardsView courseId={1} />);
+    await screen.findByText("Browse All (2)");
+    vi.mocked(api.getCourseFlashcards).mockResolvedValue({
+      cards: [{ ...mockCards[0], reps: 7 }],
+      total_count: 1,
+      due_count: 0,
+    });
+
+    fireEvent.click(screen.getByText("Browse All (2)"));
+
+    expect(await screen.findByText(/Reps: 7/)).toBeInTheDocument();
+  });
+
   it("triggers AI flashcard generation", async () => {
     const generatedCard: Flashcard = {
       id: 103,
