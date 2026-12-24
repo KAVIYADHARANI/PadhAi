@@ -241,3 +241,42 @@ def test_document_deletion_cleans_up_orphaned_chunks(client: TestClient, db_sess
 
     # Course itself is still alive
     assert db_session.query(Course).filter(Course.id == course.id).count() == 1
+
+
+def test_document_deletion_removes_its_unused_topics(client: TestClient, session_per_request):
+    with session_per_request() as db:
+        user = User(email="wrong_pdf@example.com", firebase_uid="firebase_uid_1")
+        db.add(user)
+        db.flush()
+        course = Course(user_id=user.id, name="Biology")
+        db.add(course)
+        db.flush()
+        doc = Document(course_id=course.id, user_id=user.id, file_uri="wrong.pdf", status="ready")
+        topic = Topic(course_id=course.id, name="Topic Of The Wrong PDF")
+        db.add_all([doc, topic])
+        db.flush()
+        chunk = Chunk(document_id=doc.id, course_id=course.id, user_id=user.id, page=1, text="x")
+        db.add(chunk)
+        db.flush()
+        db.add(ChunkTopic(chunk_id=chunk.id, topic_id=topic.id))
+        db.commit()
+
+    url = f"/api/courses/{course.id}"
+    headers = {"Authorization": "Bearer token_user_1"}
+    assert client.delete(f"{url}/documents/{doc.id}", headers=headers).status_code == 204
+    assert client.get(f"{url}/topics", headers=headers).json() == []
+
+
+def test_a_file_that_cannot_be_deleted_is_logged(client: TestClient, db_session, tmp_path, caplog, monkeypatch):
+    from app.core.storage import LocalStorageBackend
+
+    user = User(email="locked@example.com", firebase_uid="firebase_uid_1")
+    db_session.add(user)
+    db_session.commit()
+    storage = LocalStorageBackend(base_dir=str(tmp_path / "storage"))
+    course, doc, _ = seed_complete_course(db_session, user.id, "Locked file", storage)
+    monkeypatch.setattr(LocalStorageBackend, "delete", lambda self, uri: False)
+
+    headers = {"Authorization": "Bearer token_user_1"}
+    assert client.delete(f"/api/courses/{course.id}/documents/{doc.id}", headers=headers).status_code == 204
+    assert "Could not delete" in caplog.text
