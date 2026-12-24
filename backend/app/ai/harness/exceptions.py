@@ -20,6 +20,10 @@ class ProviderUnavailableError(HarnessError):
         super().__init__(message, error_code="PROVIDER_UNAVAILABLE")
 
 
+class RequestRejectedError(ProviderUnavailableError):
+    """The provider works but could not serve this one request (too long, bad output...)."""
+
+
 class RateLimitExceededError(HarnessError):
     """Raised when a provider's rate limit (RPM/TPM) is exceeded."""
 

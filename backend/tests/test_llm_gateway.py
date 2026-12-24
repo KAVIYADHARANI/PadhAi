@@ -5,6 +5,7 @@ import json
 import httpx
 import pytest
 
+from app.ai.harness import gateway as gateway_module
 from app.ai.harness.exceptions import (
     ProviderUnavailableError,
 )
@@ -177,3 +178,71 @@ async def test_empty_reply_is_retried_and_groq_gpt_oss_gets_low_reasoning(monkey
     replies[:] = [("", "length")]
     with pytest.raises(ProviderUnavailableError, match="empty reply.*length"):
         await gateway.chat_completion(messages=messages, role="smart")
+
+
+@pytest.fixture
+def provider_http(monkeypatch):
+    """Two providers over a fake HTTP layer. Set ``status[host]``; read ``sent`` [(host, key)]."""
+    for shared in ("_circuit_breakers", "_rate_limiters", "_key_indices"):
+        monkeypatch.setattr(gateway_module, shared, {})
+    monkeypatch.setattr(settings, "LLM_CHAIN", "groq,openrouter")
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "k1,k2")
+    monkeypatch.setattr(settings, "OPENROUTER_API_KEY", "o1")
+    monkeypatch.setattr(settings, "LLM_MAX_RETRIES", 0)
+    status: dict[str, int] = {}
+    sent: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        host = "groq" if "groq" in request.url.host else "openrouter"
+        sent.append((host, request.headers["Authorization"].removeprefix("Bearer ")))
+        error = {"error": {"code": "json_validate_failed", "failed_generation": "SECRET REPLY"}}
+        ok = {"choices": [{"message": {"content": "hi"}}]}
+        code = status.get(host, 200)
+        return httpx.Response(code, json=ok if code == 200 else error)
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw),
+    )
+    return status, sent
+
+
+async def ask_new_gateway():
+    """One request as the app makes it: with a gateway of its own."""
+    return await LLMGateway(base_backoff_s=0.0).chat_completion(
+        messages=[{"role": "user", "content": "hi"}]
+    )
+
+
+@pytest.mark.asyncio
+async def test_failing_provider_is_tried_last_by_later_requests(provider_http):
+    status, sent = provider_http
+    status["groq"] = 429
+    for _ in range(5):
+        assert (await ask_new_gateway()).provider == "openrouter"
+    assert [host for host, _ in sent].count("groq") == 3  # threshold reached, then left alone
+
+    # Last, not never: groq still answers when the other provider cannot.
+    status.update(groq=200, openrouter=500)
+    assert (await ask_new_gateway()).provider == "groq"
+
+
+@pytest.mark.asyncio
+async def test_rejected_request_does_not_rest_the_provider_or_log_its_text(provider_http, caplog):
+    status, sent = provider_http
+    status["groq"] = 400
+    for _ in range(4):
+        await ask_new_gateway()
+    assert [host for host, _ in sent].count("groq") == 4
+    assert "json_validate_failed" in caplog.text
+    assert "SECRET REPLY" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_keys_take_turns_across_requests(provider_http):
+    _, sent = provider_http
+    for _ in range(4):
+        await ask_new_gateway()
+    assert [key for _, key in sent] == ["k1", "k2", "k1", "k2"]

@@ -422,7 +422,7 @@ File: `backend/app/core/quota.py`.
 - Providers are tried in the order of `LLM_CHAIN`. The default order is `groq, openrouter, cerebras, google`; only providers with a key are used.
 - Failed calls are retried (`LLM_MAX_RETRIES=2`, with a short random back-off). An empty reply counts as a failed call.
 - Groq `gpt-oss` models think before they write, and that uses up the output limit. `GPT_OSS_REASONING_EFFORT` (default `low`) keeps it short.
-- After **3** failures in a row, a provider is skipped for **30 s** (circuit breaker), and the next one is tried.
+- After **3** failures in a row, a provider is tried last for **30 s** (circuit breaker). All requests of one backend process share this. A request that a provider rejects (HTTP 400, 413, 422) or answers with an empty reply does not count.
 - Each call times out after **30 s**.
 - **Groq's free limit is small.** On 2026-12-13 the project's key allowed 8,000 tokens a minute and 1,000 requests a day per model. One tutor answer uses about 5,000 tokens and a quiz can use more, so two in the same minute can reach the limit. The next provider is then tried.
 

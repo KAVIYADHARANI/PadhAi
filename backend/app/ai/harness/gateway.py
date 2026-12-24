@@ -4,7 +4,7 @@ Features:
 - Single OpenAI-compatible client interface over ordered failover chain (LLM_CHAIN).
 - Dynamic model slug resolution per role (MODEL_SMART, MODEL_FAST, MODEL_VISION).
 - Per-provider rate-limit tracking read from config.
-- Circuit breaker to avoid calling persistently failing providers.
+- Circuit breaker: a persistently failing provider is tried last for a while.
 - Bounded jittered retries up to LLM_MAX_RETRIES with timeout LLM_TIMEOUT_S.
 - Key rotation for multiple comma-separated API keys.
 - Pluggable mock/engine (e.g. FakeLLM) for zero-network testing.
@@ -13,6 +13,7 @@ Features:
 import asyncio
 import logging
 import random
+import re
 import time
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
@@ -24,6 +25,7 @@ from app.ai.harness.exceptions import (
     AuthenticationError,
     ProviderUnavailableError,
     RateLimitExceededError,
+    RequestRejectedError,
     TimeoutError,
 )
 from app.ai.harness.models import LLMRequest, LLMResponse, ModelRole
@@ -81,6 +83,15 @@ class ProviderRateLimiter:
         self._timestamps.append(time.time())
 
 
+def _error_code(res: httpx.Response) -> str:
+    """" (code)" from an OpenAI-style error body, or "" when there is none."""
+    try:
+        code = res.json()["error"]["code"]
+    except (ValueError, KeyError, TypeError):
+        return ""
+    return f" ({code})" if isinstance(code, str) and re.fullmatch(r"\w{1,60}", code) else ""
+
+
 def parse_model_slugs(slug_config: str | None) -> dict[str, str]:
     """Parse 'provider:slug|provider:slug' configuration format."""
     result: dict[str, str] = {}
@@ -92,6 +103,13 @@ def parse_model_slugs(slug_config: str | None) -> dict[str, str]:
             provider, slug = pair.split(":", 1)
             result[provider.strip().lower()] = slug.strip()
     return result
+
+
+# The app builds a gateway per request, so what must outlive one request is kept here.
+# shortcut: per process, move to the database if several backend workers must share it
+_circuit_breakers: dict[str, CircuitBreaker] = {}
+_rate_limiters: dict[str, ProviderRateLimiter] = {}
+_key_indices: dict[str, int] = {}
 
 
 class LLMGateway:
@@ -123,14 +141,15 @@ class LLMGateway:
             "google": "https://generativelanguage.googleapis.com/v1beta/openai",
         }
 
-        # Circuit breakers & rate limiters per provider
-        self.circuit_breakers: dict[str, CircuitBreaker] = {p: CircuitBreaker() for p in self.chain}
-        self.rate_limiters: dict[str, ProviderRateLimiter] = {
-            p: ProviderRateLimiter(rpm_limit=60) for p in self.chain
-        }
+        # Shared by all real gateways; a custom caller (tests, evals) gets its own state
+        self.circuit_breakers = _circuit_breakers if caller is None else {}
+        self.rate_limiters = _rate_limiters if caller is None else {}
+        for p in self.chain:
+            self.circuit_breakers.setdefault(p, CircuitBreaker())
+            self.rate_limiters.setdefault(p, ProviderRateLimiter())
         # Key rotation tracker: provider -> (keys_list, current_index)
         self._api_keys: dict[str, list[str]] = self._init_provider_keys()
-        self._key_indices: dict[str, int] = {p: 0 for p in self.chain}
+        self._key_indices = _key_indices if caller is None else {}
 
     def _init_provider_keys(self) -> dict[str, list[str]]:
         keys: dict[str, list[str]] = {}
@@ -204,7 +223,7 @@ class LLMGateway:
 
         # Only attempt providers that have an API key configured (unless using custom test caller)
         eligible_providers = [
-            p for p in self.chain if self._custom_caller is not None or bool(self.get_api_key(p))
+            p for p in self.chain if self._custom_caller is not None or self._api_keys.get(p)
         ]
 
         if not eligible_providers:
@@ -213,21 +232,20 @@ class LLMGateway:
                 "OPENROUTER_API_KEY, GOOGLE_API_KEY, or CEREBRAS_API_KEY in your .env file."
             )
 
-        for provider in eligible_providers:
-            cb = self.circuit_breakers.setdefault(provider, CircuitBreaker())
-            rl = self.rate_limiters.setdefault(provider, ProviderRateLimiter())
+        # A failing or busy provider goes last instead of being skipped: when the others
+        # cannot answer either, trying it is better than a sure error.
+        def is_resting(provider: str) -> bool:
+            resting = not (
+                self.circuit_breakers[provider].is_available()
+                and self.rate_limiters[provider].can_call()
+            )
+            if resting:
+                logger.warning("Provider '%s' is failing or busy: trying it last", provider)
+            return resting
 
-            if not cb.is_available():
-                logger.warning("Skipping provider '%s': circuit breaker is OPEN", provider)
-                continue
-
-            if not rl.can_call():
-                logger.warning(
-                    "Skipping provider '%s': rate limit exceeded (RPM threshold reached)",
-                    provider,
-                )
-                continue
-
+        for provider in sorted(eligible_providers, key=is_resting):
+            cb = self.circuit_breakers[provider]
+            rl = self.rate_limiters[provider]
             model = self.resolve_model_slug(provider, request.role)
             max_retries = settings.LLM_MAX_RETRIES
 
@@ -297,7 +315,8 @@ class LLMGateway:
                         err,
                     )
                     if attempt >= max_retries:
-                        cb.record_failure()
+                        if not isinstance(err, RequestRejectedError):
+                            cb.record_failure()
                         break  # Fail over to next provider
 
         raise ProviderUnavailableError(
@@ -351,21 +370,23 @@ class LLMGateway:
         latency_ms = (time.time() - start_time) * 1000
 
         if res.status_code == 429:
-            raise RateLimitExceededError(f"Provider {provider} returned 429: {res.text}")
+            raise RateLimitExceededError(f"Provider {provider} returned 429")
         if res.status_code >= 500:
             raise ProviderUnavailableError(
                 f"Provider {provider} returned server error {res.status_code}"
             )
         if res.status_code != 200:
-            raise ProviderUnavailableError(
-                f"Provider {provider} returned HTTP {res.status_code}: {res.text}"
-            )
+            # Only the code: the body can quote the prompt or the reply, and this is logged.
+            message = f"Provider {provider} returned HTTP {res.status_code}{_error_code(res)}"
+            if res.status_code in (400, 413, 422):
+                raise RequestRejectedError(message)
+            raise ProviderUnavailableError(message)
 
         data = res.json()
         choice = data["choices"][0]
         content = choice["message"].get("content")
         if not (content or "").strip():
-            raise ProviderUnavailableError(
+            raise RequestRejectedError(
                 f"Provider {provider} returned an empty reply "
                 f"(finish_reason={choice.get('finish_reason')})"
             )

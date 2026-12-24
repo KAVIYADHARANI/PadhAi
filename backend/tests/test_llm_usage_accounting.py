@@ -108,7 +108,7 @@ def _patch_http(monkeypatch, content: str) -> None:
         return _resp(provider, model, content)
 
     monkeypatch.setattr(LLMGateway, "_execute_http_call", fake_http)
-    monkeypatch.setattr(LLMGateway, "get_api_key", lambda self, p: "test-key")
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "test-key")
 
 
 def test_api_request_records_usage_via_router_scope(client: TestClient, db_session, monkeypatch):
