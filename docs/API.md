@@ -128,7 +128,7 @@ When the backend runs locally, interactive docs are at `http://127.0.0.1:8000/do
 | POST | `/api/courses/{course_id}/roadmap/{item_id}/tasks/{task_id}/lesson?overwrite=false` | Make the lesson: notes, key terms, examples, misconceptions, exercises, self-checks, web and YouTube links |
 | GET | `…/lesson/progress` | Lesson progress (created if missing) |
 | PATCH | `…/lesson/progress` | Update sections, exercises, reflection, time, completion, quiz score |
-| POST | `…/lesson/chat` | Ask the tutor about this lesson (same chat graph, lesson context added) |
+| POST | `…/lesson/chat` | Ask the tutor about this lesson (same chat graph, lesson context added). Optional `history`: up to 6 earlier messages, each `{"role", "content"}` |
 
 ## Flashcards
 

@@ -201,7 +201,7 @@ sufficient = (best RRF score >= RETRIEVAL_MIN_SCORE) OR (best dense similarity >
 
 There is no default threshold: the app refuses to start if the fallback is on without one. Because the check above never blocks, turning the fallback on changes almost nothing until the check itself is recalibrated.
 
-**Follow-up questions.** The last 3 questions and replies of the course chat (at most 600 characters each) go into the prompt as context, not as evidence. The search also runs a second time with the earlier questions added, and its best 2 new chunks take the last 2 of the 6 places. So "explain that more" finds the pages of the question before it ([check](EVALUATION.md#follow-up-search)). Blocked messages are left out. The chat inside a lesson does not send its earlier messages.
+**Follow-up questions.** The last 3 questions and replies of the course chat (at most 600 characters each) go into the prompt as context, not as evidence. The search also runs a second time with the earlier questions added, and its best 2 new chunks take the last 2 of the 6 places. So "explain that more" finds the pages of the question before it ([check](EVALUATION.md#follow-up-search)). Blocked messages are left out. The chat inside a lesson is not stored, so the browser sends its last 6 messages; the server scans them like new messages and drops flagged ones.
 
 ### 4.6 Citation checking
 
@@ -217,6 +217,10 @@ The tutor prompt asks the model to cite pages as `[doc p.N]`. Each chunk is sent
    - If **some** cited pages were not retrieved, drop those and keep the rest.
 4. **Build sources.** List one source per PDF and page: document name, page, chunk ID and a 280-character excerpt. A "Sources" list is added to the reply.
 5. **Model decline.** If the answer starts with "The uploaded materials do not cover/contain…", remove all citations and sources and mark it "insufficient" (commit `12cc0e5`).
+
+An answer that fails step 3 is not shown at once: the tutor asks the model **one** more time to cite its pages or to decline, and checks that reply the same way. This costs a second AI call.
+
+Greetings, thanks and goodbyes ("hi", "thanks a lot") get a fixed reply from `backend/app/persona/small_talk.py`, without an AI call.
 
 **What this check does not do:**
 
@@ -474,7 +478,7 @@ The in-app privacy page is `frontend/src/pages/PrivacyPage.tsx`.
 **Retrieval and answers**
 
 1. The sufficiency check never blocks in practice ([4.5](#45-sufficiency-check)), and keyword search needs every word of the question to match ([4.4](#44-hybrid-search)).
-2. The citation check looks at pages, not at meaning: it does not check that the page supports the sentence ([4.6](#46-citation-checking)). A correct answer without any citation is hidden, and so is a friendly reply to "hi" if the model does not cite.
+2. The citation check looks at pages, not at meaning: it does not check that the page supports the sentence ([4.6](#46-citation-checking)). If the model leaves out its citations twice, a correct answer is hidden.
 3. Documents uploaded before commit `ff5c861` keep their old chunks, which can carry the wrong page number. Re-upload them.
 
 4. Tanglish questions are found by a word list (`TANGLISH_WORDS` in `backend/app/persona/prompt_builder.py`). A spelling that is not in the list can still get an English answer.

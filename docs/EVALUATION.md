@@ -38,6 +38,7 @@ These show the code works as written. **They are not quality measurements.** The
 | 2026-12-24 | `90ba987` | Parallel requests on Postgres with a scripted fake AI (no browser) | Four roadmap clicks saved one plan, also while an upload was open; eight first buddy requests all gave 200; re-extracted topics were still there after the request |
 | 2026-12-24 | `c501f86` | Backend `pytest`; `ruff check` (backend and `scripts/`) | 423 passed; clean |
 | 2026-12-24 | `c501f86` | Frontend `vitest`; `tsc && vite build` | 178 passed; builds |
+| 2026-12-24 | `2053404` | Backend `pytest`; `ruff check`; frontend `vitest`; build | 437 passed; clean; 179 passed; builds |
 
 Notable test groups:
 
@@ -197,6 +198,20 @@ The Tanglish detector marked 49 of the 50 Tanglish paper questions and none of t
 | Break pop-up | With the browser clock moved 26 minutes ahead, it showed on the quiz tab and closed when dismissed |
 
 **Bugs found and fixed:** a quiz on the wrong topic when the student used another form of the word, raw `**` marks and a repeated source list in chat answers, the Knowledge Base panel showing on every tab, a top bar wider than phone and tablet screens, and chat asking to "replan" when there was no plan yet.
+
+### 3.3 Fourth browser run, 2026-12-24
+
+**Setup:** Chrome, a new empty database, the auth emulator, real BGE-M3, Groq `openai/gpt-oss-120b` and `openai/gpt-oss-20b`. One course with two PDFs (3 and 17 pages) that share page numbers. Code: `2053404`. One run, a smoke test.
+
+| Part | What was seen |
+|---|---|
+| "hi" and "Thanks a lot!" | Fixed friendly replies |
+| A question on page 2 of each PDF | Each answer named the right PDF |
+| "explain that more simply" | Explained the question before it, with the right page |
+| Off-topic question (cricket) | Declined, no sources |
+| Saved messages after a reload | The companion chat showed the PDF name |
+| Lesson chat: "What is RuBisCO?", then "What does it fix, and onto what?" | The second answer was about RuBisCO |
+| Second try for citations | Not needed in this run, so seen only in unit tests |
 
 **Not tested:** a real phone (only Chrome windows of that size), and what 3.1 lists except re-planning and quiz and plan actions.
 
