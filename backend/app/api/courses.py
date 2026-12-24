@@ -432,8 +432,8 @@ async def upload_document(
 
     db.commit()  # give the connection back while the upload is read
     # Read and check size
-    file_bytes = await file.read()
     max_bytes = settings.MAX_UPLOAD_MB * 1024 * 1024
+    file_bytes = await file.read(max_bytes + 1)  # never a bigger file in memory
     if len(file_bytes) > max_bytes:
         raise HTTPException(
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
