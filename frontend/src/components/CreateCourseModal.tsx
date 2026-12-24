@@ -81,6 +81,7 @@ export const CreateCourseModal: React.FC<CreateCourseModalProps> = ({
             <input
               type="text"
               required
+              maxLength={255}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Operating Systems & Architecture"

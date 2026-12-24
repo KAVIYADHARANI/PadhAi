@@ -47,6 +47,13 @@ export class ApiError extends Error {
   }
 }
 
+/** The backend's error detail as text; validation errors arrive as a list of {loc, msg}. */
+function detailText(detail: unknown): string | null {
+  if (typeof detail === "string") return detail || null;
+  if (!Array.isArray(detail)) return null;
+  return detail.map((d) => `${d.loc?.slice(-1)[0] ?? "input"}: ${d.msg}`).join("; ") || null;
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
@@ -74,9 +81,7 @@ async function request<T>(
     let errorDetail = `Request failed with status ${response.status}`;
     try {
       const errJson = await response.json();
-      if (errJson && errJson.detail) {
-        errorDetail = errJson.detail;
-      }
+      errorDetail = detailText(errJson?.detail) ?? errorDetail;
     } catch {
       // Body not json
     }

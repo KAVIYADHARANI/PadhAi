@@ -356,4 +356,19 @@ describe("API Service Client", () => {
 
     expect(onCitations).toHaveBeenCalledWith(["[doc p.3]"], []);
   });
+
+  it("turns a validation error list into readable text", async () => {
+    vi.mocked(firebaseService.getAuthToken).mockResolvedValue("token");
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 422,
+      json: () =>
+        Promise.resolve({
+          detail: [{ loc: ["body", "name"], msg: "String should have at most 255 characters" }],
+        }),
+    });
+    await expect(api.getCourses()).rejects.toMatchObject({
+      message: "name: String should have at most 255 characters",
+    });
+  });
 });
