@@ -343,7 +343,7 @@ A check of the app made on 2026-12-24 (`c501f86`), not a Paper 1 result. It used
 
 ### Citation support
 
-A check made on 2026-12-24 (`21c7c09`), not a Paper 1 result. **Nothing in the app uses it yet.** Question: can code or an AI model notice that the cited page does not support the answer? It used the 18 answers in `paper1_data/ratings_sample40.csv`. Both raters gave "yes" to 14 of them; the other 4 are listed in the table. "Swapped" cases are **constructed**: a "yes" answer, made to cite another retrieved page that is neither cited nor a gold page.
+A check made on 2026-12-24 (`21c7c09`), not a Paper 1 result. The app has the 120b judge as an option that is off by default ([PROJECT_CONTEXT.md §4.6](PROJECT_CONTEXT.md#46-citation-checking)). Question: can code or an AI model notice that the cited page does not support the answer? It used the 18 answers in `paper1_data/ratings_sample40.csv`. Both raters gave "yes" to 14 of them; the other 4 are listed in the table. "Swapped" cases are **constructed**: a "yes" answer, made to cite another retrieved page that is neither cited nor a gold page.
 
 | Check | False alarms on the 14 | `fpga-A-009-ta` (no, no) | `fpga-A-002-ta` (partly, partly) | `ai-A-007-en` (yes, partly) | `ai-A-013-ta` (yes, partly) | Swapped found |
 |---|---|---|---|---|---|---|
@@ -355,6 +355,9 @@ A check made on 2026-12-24 (`21c7c09`), not a Paper 1 result. **Nothing in the a
 
 - The checks without AI flag an answer when an uncited retrieved page matches it better than every cited page. No threshold was tuned. They can find a wrong page number, not a claim that is on no page.
 - **Too small to prove a check works.** Only one real answer has a clear "no". The combined rule was chosen after seeing the first two rows. All 18 answers were written in English by `gpt-oss-20b`, so Tanglish answers were not tested.
+- **JSON mode makes the 120b judge worse.** With Groq's JSON mode it missed both "partly" answers that it finds without it, in two tries out of two. So the app does not use JSON mode here.
+- **The app's judge was not run on all 24 cases again.** It sends the same messages as the measured one, but Groq refused more calls that day after two answers (`ai-A-007-en`: "partly"; `ai-A-013-ta`: "yes", the same as in the table).
+- **Live, with an earlier JSON-mode version:** three Tanglish dataset questions got Tanglish answers that cited the gold page and passed the judge. Before that, two of them were hidden, because the judge call came too soon after the answer for Groq's limit per minute.
 - The script and its output were not saved.
 
 ### What to know when reading the numbers

@@ -222,9 +222,18 @@ An answer that fails step 3 is not shown at once: the tutor asks the model **one
 
 Greetings, thanks and goodbyes ("hi", "thanks a lot") get a fixed reply from `backend/app/persona/small_talk.py`, without an AI call.
 
+**Optional support check** (`backend/app/ai/guardrails/support_check.py`, off by default). With `SUPPORT_CHECK_ENABLED=true`, the smart model reads the answer and the text of the cited pages, and says "yes", "partly" or "no" ([check on 18 rated answers](EVALUATION.md#citation-support)):
+
+- **yes:** the answer is shown as it is.
+- **partly:** the answer is shown with a fixed note at the top.
+- **no:** the tutor asks the model once more, as above. If the second answer also gets "no", the student sees the "could not verify" text.
+- **No verdict** (for example, the provider's limit is reached): the student sees the "could not verify" text, never an unchecked answer.
+
+It costs one more AI call per answer, or two more when an answer gets a "no".
+
 **What this check does not do:**
 
-- It does not check that the sentence really says what the page says.
+- Without the optional support check, it does not check that the page really says what the answer says.
 - One correct citation is enough for the whole answer. Other sentences without a citation are not marked.
 
 **Other safety checks** (`backend/app/ai/guardrails/`):
@@ -478,7 +487,7 @@ The in-app privacy page is `frontend/src/pages/PrivacyPage.tsx`.
 **Retrieval and answers**
 
 1. The sufficiency check never blocks in practice ([4.5](#45-sufficiency-check)), and keyword search needs every word of the question to match ([4.4](#44-hybrid-search)).
-2. The citation check looks at pages, not at meaning: it does not check that the page supports the sentence ([4.6](#46-citation-checking)). If the model leaves out its citations twice, a correct answer is hidden.
+2. By default the citation check looks at pages, not at meaning. The optional support check does, but it is off, and on Groq's free limit (8,000 tokens a minute) questions asked quickly one after another can lose their check and be hidden ([4.6](#46-citation-checking)). If the model leaves out its citations twice, a correct answer is hidden.
 3. Documents uploaded before commit `ff5c861` keep their old chunks, which can carry the wrong page number. Re-upload them.
 
 4. Tanglish questions are found by a word list (`TANGLISH_WORDS` in `backend/app/persona/prompt_builder.py`). A spelling that is not in the list can still get an English answer.
@@ -516,7 +525,7 @@ The in-app privacy page is `frontend/src/pages/PrivacyPage.tsx`.
 Taken from the limitations above. **No plans or order have been decided.** This is a list of options, not a roadmap.
 
 - Calibrate the sufficiency threshold on a real embedder and dataset, then fix it.
-- Check that cited sentences match the cited page, not just the page number.
+- Measure the support check on more rated answers, then decide whether to turn it on.
 - Build OCR for scanned notes and images, and measure its error rate on handwriting.
 - Implement S3/R2 storage.
 - Real token streaming for chat.
