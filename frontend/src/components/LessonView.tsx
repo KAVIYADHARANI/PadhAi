@@ -263,6 +263,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
     try {
       const replyRes = await api.sendLessonChatMessage(course.id, roadmapItem.id, taskId, {
         message: textToSend,
+        history: chatMessages.slice(-6).map(({ role, content }) => ({ role, content: content.slice(0, 600) })),
       });
       setChatMessages((prev) => [
         ...prev,

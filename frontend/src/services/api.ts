@@ -467,6 +467,7 @@ export const api = {
     taskId: string,
     payload: {
       message: string;
+      history?: Array<{ role: "user" | "assistant"; content: string }>;
       current_section_title?: string;
       current_exercise_id?: string;
       user_tone_setting?: "full" | "balanced" | "serious" | "english_only";
