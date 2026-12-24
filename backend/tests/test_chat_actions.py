@@ -207,3 +207,17 @@ def test_reply_says_when_the_asked_topic_was_not_found(
             headers=H,
         )
     assert ("couldn't find the topic" in res.json()["reply"]) is told
+
+
+def test_no_new_flashcards_is_not_reported_as_done(client: TestClient, course_with_topics):
+    _, course, *_ = course_with_topics
+    with patch(
+        "app.ai.flashcards.flashcard_gen.generate_flashcards_for_topic", new=AsyncMock(return_value=[])
+    ):
+        res = client.post(
+            f"/api/courses/{course.id}/chat",
+            json={"message": "yes", "intent": "confirm", "action": {"agent": "flashcards", "topic_hint": "genetics"}},
+            headers=H,
+        )
+    assert "Done" not in res.json()["reply"]
+    assert "no new flashcards" in res.json()["reply"]

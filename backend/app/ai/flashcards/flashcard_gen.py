@@ -213,6 +213,9 @@ async def generate_flashcards_for_topic(
         formatted_chunks.append(f"{header}\n{c.text.strip()}")
 
     chunks_context = "\n\n".join(formatted_chunks)
+    existing_fronts = "\n".join(
+        [f"- {card.front}" for card in existing_cards if card.topic_id == resolved_topic_id][-30:]
+    )
 
     system_prompt = (
         "You are an expert educational study companion. Your task is to generate high-yield active-recall "
@@ -231,6 +234,10 @@ async def generate_flashcards_for_topic(
         "<study_material>\n"
         f"{chunks_context}\n"
         "</study_material>\n\n"
+        "<existing_cards>\n"
+        f"{existing_fronts}\n"
+        "</existing_cards>\n"
+        "Do not repeat the existing cards.\n\n"
         "Generate a deck of active-recall flashcards based strictly on the material above."
     )
 

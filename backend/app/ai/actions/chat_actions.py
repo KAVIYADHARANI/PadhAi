@@ -124,6 +124,12 @@ async def run_write_action(
                 )
                 noun = "flashcard"
             count = len(items)
+            if count == 0:
+                return (
+                    f"I made no new {noun}s on \"{topic.name}\". "
+                    "The ones you already have may cover it, or it has no study material yet.",
+                    None,
+                )
             plural = "" if count == 1 else "s"
             reply = f"Done! {count} {noun}{plural} on \"{topic.name}\" are ready."
             if topic_hint and topic_hint.strip() and _match_topic([topic], topic_hint) is None:
