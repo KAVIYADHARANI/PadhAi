@@ -59,6 +59,12 @@ def list_courses(
     return [CourseResponse.model_validate(c) for c in courses]
 
 
+def _delete_files(storage: StorageBackend, file_uris: list[str]) -> None:
+    for uri in file_uris:
+        if not storage.delete(uri):
+            logger.error("Could not delete stored file: %s", uri)
+
+
 @router.delete("/{course_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_course(
     course_id: int,
@@ -93,17 +99,13 @@ def delete_course(
             detail="Course not found",
         )
 
-    # 1. Delete physical storage files for course documents
-    docs = (
-        db.query(Document)
-        .filter(Document.course_id == course.id, Document.user_id == current_user.id)
-        .all()
-    )
-    for doc in docs:
-        try:
-            storage.delete(doc.file_uri)
-        except Exception:
-            logger.warning("Could not delete physical file: %s", doc.file_uri)
+    # 1. Remember the stored files; they go last, when the rows are gone for sure
+    file_uris = [
+        uri
+        for (uri,) in db.query(Document.file_uri).filter(
+            Document.course_id == course.id, Document.user_id == current_user.id
+        )
+    ]
 
     # 2. Delete chunk-topic mappings
     chunk_ids = [c.id for c in db.query(Chunk.id).filter(Chunk.course_id == course.id).all()]
@@ -149,6 +151,7 @@ def delete_course(
     # 13. Delete course
     db.delete(course)
     db.commit()
+    _delete_files(storage, file_uris)
 
 
 @router.delete("/{course_id}/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -175,11 +178,7 @@ def delete_document(
             detail="Document not found",
         )
 
-    # Delete physical file
-    try:
-        storage.delete(doc.file_uri)
-    except Exception:
-        logger.warning("Could not delete physical file: %s", doc.file_uri)
+    from app.ai.topics.topic_grouping import delete_unused_topics
 
     # Delete chunks and their topic associations to prevent orphaned chunks
     chunk_ids = [c.id for c in db.query(Chunk.id).filter(Chunk.document_id == doc.id).all()]
@@ -188,7 +187,10 @@ def delete_document(
         db.query(Chunk).filter(Chunk.document_id == doc.id).delete(synchronize_session=False)
 
     db.delete(doc)
+    db.flush()
+    delete_unused_topics(db, course_id)
     db.commit()
+    _delete_files(storage, [doc.file_uri])
 
 
 def _run_ingestion_background(doc_id: int) -> None:
@@ -337,7 +339,7 @@ async def reprocess_course_topics(
 ) -> list[TopicResponse]:
     """Re-extracts and normalizes syllabus topics across all existing course chunks."""
     from app.ai.harness.gateway import LLMGateway
-    from app.ai.topics.topic_grouping import group_chunks_into_topics
+    from app.ai.topics.topic_grouping import delete_unused_topics, group_chunks_into_topics
 
     check_rate_limit(db, current_user.id, "generate")
     check_daily_llm_quota(db, current_user.id)
@@ -369,8 +371,16 @@ async def reprocess_course_topics(
         db=db,
         course_name=course.name,
     )
+    if any(t.grouping_method == "heuristic" for t in updated_topics):
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The AI could not read the topics just now. Your topics were not changed. Please try again later.",
+        )
+    delete_unused_topics(db, course_id)
+    db.commit()
 
-    return _topic_responses(db, updated_topics)
+    return _topic_responses(db, db.query(Topic).filter(Topic.course_id == course_id).all())
 
 
 @router.post(
@@ -422,8 +432,8 @@ async def upload_document(
 
     db.commit()  # give the connection back while the upload is read
     # Read and check size
-    file_bytes = await file.read()
     max_bytes = settings.MAX_UPLOAD_MB * 1024 * 1024
+    file_bytes = await file.read(max_bytes + 1)  # never a bigger file in memory
     if len(file_bytes) > max_bytes:
         raise HTTPException(
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,

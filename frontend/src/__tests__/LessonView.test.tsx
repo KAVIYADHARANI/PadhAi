@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MASCOT_NAME } from "../brand";
 import { LessonView } from "../components/LessonView";
 import { api, ApiError } from "../services/api";
 import { Course, Lesson, LessonProgress, RoadmapItem } from "../types";
@@ -197,6 +198,32 @@ describe("LessonView Component", () => {
     });
   });
 
+  it("sends the earlier messages with a follow-up question", async () => {
+    vi.mocked(api.sendLessonChatMessage).mockResolvedValue({
+      reply: "A set.", clean_answer: "A set.", sources: [], citations: [], tone: "patient",
+    });
+    render(
+      <LessonView course={mockCourse} roadmapItem={mockRoadmapItem} taskId="d1_t1" onBackToRoadmap={vi.fn()} />
+    );
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^Ask ${MASCOT_NAME}`) }));
+    const send = async (text: string) => {
+      const input = screen.getByPlaceholderText(/Ask a question about/);
+      fireEvent.change(input, { target: { value: text } });
+      fireEvent.submit(input.closest("form")!);
+      await screen.findByText(text);
+    };
+    await send("What is a span?");
+    await screen.findByText("A set.");
+    await send("Explain more");
+    expect(vi.mocked(api.sendLessonChatMessage).mock.calls[1][3]).toEqual({
+      message: "Explain more",
+      history: [
+        { role: "user", content: "What is a span?" },
+        { role: "assistant", content: "A set." },
+      ],
+    });
+  });
+
   it("toggles section reading completion status", async () => {
     render(
       <LessonView
@@ -341,6 +368,23 @@ describe("LessonView Component", () => {
       expect(screen.getByText("Mastering Vector Spaces and Subspaces")).toBeInTheDocument();
     });
   });
+
+  it("says when the reflection was not saved and keeps the text", async () => {
+    vi.mocked(api.updateLessonProgress).mockRejectedValue(new ApiError(500, "Server down"));
+    render(
+      <LessonView
+        course={mockCourse}
+        roadmapItem={mockRoadmapItem}
+        taskId="d1_t1"
+        onBackToRoadmap={vi.fn()}
+      />
+    );
+    fireEvent.click(await screen.findByText("Reflection"));
+    const box = await screen.findByRole("textbox");
+    fireEvent.change(box, { target: { value: "My own notes" } });
+    fireEvent.click(screen.getByText("Save Reflection"));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Not saved: Server down");
+    expect(box).toHaveValue("My own notes");
+  });
 });
-
-

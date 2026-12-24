@@ -106,3 +106,25 @@ def test_companion_settings_get_and_patch(
     assert patch_data["tone_mode"] == "serious"
     assert patch_data["address_term"] == "scholar"
     assert patch_data["camera_enabled"] is True
+
+
+def test_two_first_requests_for_companion_settings(session_per_request, client, auth_headers_user1, monkeypatch):
+    """Another request creates the settings row between this one's look and its insert."""
+    from sqlalchemy.orm import Session
+
+    from app.db.models import BuddyState
+
+    real_add = Session.add
+
+    def add_after_the_other_request(self, obj, *args, **kwargs):
+        if isinstance(obj, BuddyState):
+            monkeypatch.setattr(Session, "add", real_add)
+            with session_per_request() as other:
+                other.add(BuddyState(user_id=obj.user_id, address_term="thala"))
+                other.commit()
+        real_add(self, obj, *args, **kwargs)
+
+    monkeypatch.setattr(Session, "add", add_after_the_other_request)
+    res = client.get("/api/buddy/settings", headers=auth_headers_user1)
+    assert res.status_code == 200
+    assert res.json()["address_term"] == "thala"

@@ -346,3 +346,32 @@ async def test_wording_call_cannot_change_topics_or_days_or_counts(
     assert len(items[0].tasks) == 2
     assert items[0].estimated_minutes == 90
     assert sum(t["estimated_minutes"] for t in items[0].tasks) == 90
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("overwrite", [False, True])
+async def test_two_generate_clicks_give_one_roadmap(
+    db_session, test_user, course_with_materials, fake_gateway, monkeypatch, overwrite
+):
+    """The second click arrives while the AI still writes the first plan."""
+    from app.ai.roadmap import roadmap_gen
+
+    real_wording = roadmap_gen._generate_wording_for_schedule
+
+    async def generate():
+        return await generate_course_roadmap(
+            course_with_materials.id, test_user.id, db_session, fake_gateway, overwrite=overwrite
+        )
+
+    async def slow_wording(**kwargs):
+        monkeypatch.setattr(roadmap_gen, "_generate_wording_for_schedule", real_wording)
+        await generate()  # the second click finishes first
+        return await real_wording(**kwargs)
+
+    monkeypatch.setattr(roadmap_gen, "_generate_wording_for_schedule", slow_wording)
+    items = await generate()
+    # A lock that is still held here freezes the event loop of the next request (Postgres).
+    assert overwrite or not db_session.in_transaction()
+    days = [i.day for i in db_session.query(RoadmapItem).order_by(RoadmapItem.day)]
+    assert days == [1, 2]
+    assert sorted(i.day for i in items) == [1, 2]

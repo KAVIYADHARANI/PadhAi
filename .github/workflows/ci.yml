@@ -79,7 +79,8 @@ jobs:
 
       - name: Lint backend code with Ruff
         run: |
-          ruff check backend
+          cd backend
+          ruff check . ../scripts
 
       - name: Run Pytest Suite with Auth Emulator and FakeLLM
         run: |
@@ -104,6 +105,11 @@ jobs:
         run: |
           cd frontend
           npm ci
+
+      - name: Run Vitest Suite
+        run: |
+          cd frontend
+          npm test
 
       - name: Typecheck & Build Bundle
         run: |

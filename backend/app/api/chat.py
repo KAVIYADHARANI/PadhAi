@@ -196,17 +196,22 @@ async def chat_with_tutor(
         user_tone_setting=payload.user_tone_setting,
     )
 
-    # 3. Extract short conversation history (at most 3 previous messages, no document text)
+    # 3. Extract short conversation history (at most the last 3 questions and replies)
     prior_messages = (
         db.query(ChatMessageRecord)
         .filter(
             ChatMessageRecord.course_id == course_id, ChatMessageRecord.user_id == current_user.id
         )
         .order_by(ChatMessageRecord.created_at.desc())
-        .limit(3)
+        .limit(6)
         .all()
     )
-    recent_history = [{"role": m.role, "content": m.content} for m in reversed(prior_messages)]
+    recent_history: list[dict[str, str]] = []
+    for m in reversed(prior_messages):
+        if m.grounding_status == "blocked":  # leave out the blocked question as well
+            recent_history = recent_history[:-1]
+        else:
+            recent_history.append({"role": m.role, "content": m.content})
 
     # 4. Invoke LangGraph
     asked_at = datetime.now(UTC)

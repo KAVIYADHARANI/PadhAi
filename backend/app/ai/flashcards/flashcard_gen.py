@@ -97,6 +97,18 @@ def get_flashcard_topic_chunks(
         if topic:
             topic_name = topic.name
 
+        # Go on where the newest card stopped, so a big topic is covered bit by bit.
+        newest = (
+            db.query(Flashcard)
+            .filter(
+                Flashcard.topic_id == topic_id,
+                Flashcard.course_id == course_id,
+                Flashcard.user_id == user_id,
+            )
+            .order_by(Flashcard.id.desc())
+            .first()
+        )
+        after = max(newest.source_chunk_ids or [0]) if newest else 0
         chunks = (
             db.query(Chunk)
             .join(ChunkTopic, Chunk.id == ChunkTopic.chunk_id)
@@ -105,6 +117,7 @@ def get_flashcard_topic_chunks(
                 Chunk.course_id == course_id,
                 Chunk.user_id == user_id,
             )
+            .order_by(Chunk.id <= after, Chunk.id)
             .limit(limit)
             .all()
         )
@@ -116,6 +129,7 @@ def get_flashcard_topic_chunks(
                     Chunk.course_id == course_id,
                     Chunk.user_id == user_id,
                 )
+                .order_by(Chunk.id <= after, Chunk.id)
                 .all()
             )
             if topic:
@@ -213,6 +227,9 @@ async def generate_flashcards_for_topic(
         formatted_chunks.append(f"{header}\n{c.text.strip()}")
 
     chunks_context = "\n\n".join(formatted_chunks)
+    existing_fronts = "\n".join(
+        [f"- {card.front}" for card in existing_cards if card.topic_id == resolved_topic_id][-30:]
+    )
 
     system_prompt = (
         "You are an expert educational study companion. Your task is to generate high-yield active-recall "
@@ -231,6 +248,10 @@ async def generate_flashcards_for_topic(
         "<study_material>\n"
         f"{chunks_context}\n"
         "</study_material>\n\n"
+        "<existing_cards>\n"
+        f"{existing_fronts}\n"
+        "</existing_cards>\n"
+        "Do not repeat the existing cards.\n\n"
         "Generate a deck of active-recall flashcards based strictly on the material above."
     )
 

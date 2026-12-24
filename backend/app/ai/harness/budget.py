@@ -179,9 +179,10 @@ class DailyUserBudget:
             )
             db.add(usage_row)
         else:
-            usage_row.calls += calls
-            usage_row.tokens_in += resolved_in
-            usage_row.tokens_out += resolved_out
+            # Added by the database, so calls that finish at the same time all count.
+            usage_row.calls = LLMUsage.calls + calls
+            usage_row.tokens_in = LLMUsage.tokens_in + resolved_in
+            usage_row.tokens_out = LLMUsage.tokens_out + resolved_out
 
         db.commit()
         db.refresh(usage_row)

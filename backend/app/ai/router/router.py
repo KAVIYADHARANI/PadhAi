@@ -125,7 +125,16 @@ async def route_message(
         return decision
 
     clean_message = message.strip()
-    cache_key = make_router_cache_key(clean_message, user_id=user_id)
+    # At most 3 short prior messages (role + trimmed snippet, NEVER document text)
+    recent = [
+        ChatMessage(role=turn.get("role", "user"), content=turn.get("content", "")[:150])
+        for turn in (history or [])[-3:]
+        if turn.get("role", "user") in ("user", "assistant")
+    ]
+    # "Another one please" depends on what was said before it, so that is part of the key.
+    cache_key = make_router_cache_key(
+        "\n".join([*(m.content for m in recent), clean_message]), user_id=user_id
+    )
 
     # 2. Cache Lookup
     cached_payload: dict[str, Any] | None = router_cache.get(cache_key)
@@ -168,18 +177,12 @@ async def route_message(
     # 4. LLM Router (MODEL_FAST StructuredCall at temperature 0)
     structured = StructuredCall(gateway=llm_gw)
 
-    # Reconstruct at most 3 short prior messages (role + trimmed snippet, NEVER document text)
-    trimmed_context: list[ChatMessage] = [
-        ChatMessage(role="system", content=ROUTER_SYSTEM_PROMPT)
+    trimmed_context = [
+        ChatMessage(role="system", content=ROUTER_SYSTEM_PROMPT),
+        *recent,
+        ChatMessage(role="user", content=clean_message),
     ]
-    if history:
-        for turn in history[-3:]:
-            role = turn.get("role", "user")
-            content = turn.get("content", "")[:150]
-            if role in ("user", "assistant"):
-                trimmed_context.append(ChatMessage(role=role, content=content))
-
-    trimmed_context.append(ChatMessage(role="user", content=clean_message))
+    failed = False
 
     try:
         llm_output: RouteDecisionLLMOutput = await structured.execute(
@@ -198,6 +201,7 @@ async def route_message(
         topic_hint = llm_output.topic_hint
     except Exception as e:
         logger.warning("Router LLM StructuredCall failed, falling back to tutor: %s", e)
+        failed = True
         raw_agent = "tutor"
         raw_conf = 0.5
         reason_code = "llm_fallback"
@@ -239,8 +243,8 @@ async def route_message(
         topic_hint=topic_hint,
     )
 
-    # Cache decision
-    router_cache.set(cache_key, decision.model_dump(), ttl_s=3600)
+    if not failed:
+        router_cache.set(cache_key, decision.model_dump(), ttl_s=3600)
 
     logger.info(
         "Router decision: agent=%s confidence=%.2f source=%s latency_ms=%.1f cache_hit=False reason=%s",

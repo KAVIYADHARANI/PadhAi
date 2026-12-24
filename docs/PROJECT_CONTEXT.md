@@ -73,7 +73,7 @@ Status words:
 | Topic grouping | Group chunks into syllabus topics | A fast AI model groups chunks; if it fails, a rule groups them by heading and the UI shows a notice. | Working (browser run used the AI path; fallback covered by unit tests) | `backend/app/ai/topics/topic_grouping.py` |
 | Tutor chat ("Ask Parama-AI") | Answer questions from the notes, with page citations | Hybrid search, sufficiency check, AI answer, citation check. See [4.4](#44-hybrid-search) to [4.6](#46-citation-checking). | Partly working. Answers and the off-notes decline worked in the browser run. The sufficiency check never blocks in practice ([4.5](#45-sufficiency-check)). Citations from a 17-page PDF and the source-free decline were seen in the [second browser run](EVALUATION.md#31-second-browser-run-2026-12-23). | `backend/app/ai/tutor/graph.py`, `backend/app/api/chat.py` |
 | Chat routing and actions | Send a chat message to the right helper; let chat create quizzes, flashcards or plans after the student confirms | Rules first, then a fast AI classifier. "Write" actions always ask for confirmation. | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23): flashcards made from chat after confirming, progress report; [third run](EVALUATION.md#32-third-browser-run-2026-12-24): quiz and plan). If a topic name does not match a course topic, the weakest topic is used and the reply says so. | `backend/app/ai/router/`, `backend/app/ai/tutor/graph.py` |
-| Quiz | Multiple-choice questions from the notes | A smart AI model writes questions from a topic's chunks; code checks that each answer is one of the options and each question cites real chunks. | Working (browser run: 5 questions in 13.7 s, attempts saved) | `backend/app/ai/quiz/quiz_gen.py`, `backend/app/api/quizzes.py` |
+| Quiz | Multiple-choice questions from the notes | A smart AI model writes questions from 10 of a topic's chunks; the next new questions use the chunks after those; code checks that each answer is one of the options and each question cites real chunks. | Working (browser run: 5 questions in 13.7 s, attempts saved) | `backend/app/ai/quiz/quiz_gen.py`, `backend/app/api/quizzes.py` |
 | Mastery and weak topics | Score each topic and rank weak ones | Fixed formulas ([4.7](#47-mastery-score), [4.8](#48-weak-topics)). | Working in tests; scores were saved in the browser run | `backend/app/learning/mastery.py`, `weak_topics.py` |
 | Flashcards | Question/answer cards with review dates | AI writes cards; duplicates are removed; SM-2 schedules reviews ([4.9](#49-sm-2-spaced-repetition)). | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23)) | `backend/app/ai/flashcards/flashcard_gen.py`, `backend/app/learning/srs.py` |
 | Study plan (roadmap) | Day-by-day plan | A fixed planner decides days, topics and minutes ([4.10](#410-study-planner)); AI only writes titles and descriptions. | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23)) | `backend/app/learning/planner.py`, `backend/app/ai/roadmap/roadmap_gen.py` |
@@ -201,24 +201,40 @@ sufficient = (best RRF score >= RETRIEVAL_MIN_SCORE) OR (best dense similarity >
 
 There is no default threshold: the app refuses to start if the fallback is on without one. Because the check above never blocks, turning the fallback on changes almost nothing until the check itself is recalibrated.
 
+**Follow-up questions.** The last 3 questions and replies of the course chat (at most 600 characters each) go into the prompt as context, not as evidence. The search also runs a second time with the earlier questions added, and its best 2 new chunks take the last 2 of the 6 places. So "explain that more" finds the pages of the question before it ([check](EVALUATION.md#follow-up-search)). Blocked messages are left out. The chat inside a lesson is not stored, so the browser sends its last 6 messages; the server scans them like new messages and drops flagged ones.
+
 ### 4.6 Citation checking
 
 File: `backend/app/ai/guardrails/output_guard.py` (plus `guard_out_node` in `backend/app/ai/tutor/graph.py`).
 
-The tutor prompt asks the model to cite pages as `[doc p.N]`. Each chunk is sent inside `<document_chunk … page="N" untrusted="…">` tags. The output check then works like this:
+The tutor prompt asks the model to cite pages as `[doc p.N]`. Each chunk is sent inside `<document_chunk … page="N" untrusted="…">` tags. If the chunks come from several PDFs, each PDF gets a number and the model cites `[doc K p.N]` instead. The output check then works like this:
 
 1. **Clean.** Remove Markdown images, web links (the link text is kept), bare URLs and HTML tags.
 2. **Find citations.** Match `[doc p.N]` or `[p.N]`, and ranges and lists such as `[doc p.1-2]` and `[doc p.1, doc p.2]`.
-3. **Compare pages.** Compare cited page numbers with the page numbers of the retrieved chunks.
+3. **Compare pages.** Compare the cited pages (and PDF numbers) with the retrieved chunks. A citation without a PDF number matches every PDF that has the page.
+   - If the answer cites **nothing**, replace it with the same "could not verify" text. A decline (step 5) needs no citation.
    - If the answer cites pages and **none** of them were retrieved, replace the whole answer with "I could not verify this answer against the source documents."
    - If **some** cited pages were not retrieved, drop those and keep the rest.
-4. **Build sources.** List one source per page: document name, page, chunk ID and a 280-character excerpt. A "Sources" list is added to the reply.
+4. **Build sources.** List one source per PDF and page: document name, page, chunk ID and a 280-character excerpt. A "Sources" list is added to the reply.
 5. **Model decline.** If the answer starts with "The uploaded materials do not cover/contain…", remove all citations and sources and mark it "insufficient" (commit `12cc0e5`).
+
+An answer that fails step 3 is not shown at once: the tutor asks the model **one** more time to cite its pages or to decline, and checks that reply the same way. This costs a second AI call.
+
+Greetings, thanks and goodbyes ("hi", "thanks a lot") get a fixed reply from `backend/app/persona/small_talk.py`, without an AI call.
+
+**Optional support check** (`backend/app/ai/guardrails/support_check.py`, off by default). With `SUPPORT_CHECK_ENABLED=true`, the smart model reads the answer and the text of the cited pages, and says "yes", "partly" or "no" ([check on 18 rated answers](EVALUATION.md#citation-support)):
+
+- **yes:** the answer is shown as it is.
+- **partly:** the answer is shown with a fixed note at the top.
+- **no:** the tutor asks the model once more, as above. If the second answer also gets "no", the student sees the "could not verify" text.
+- **No verdict** (for example, the provider's limit is reached): the student sees the "could not verify" text, never an unchecked answer.
+
+It costs one more AI call per answer, or two more when an answer gets a "no".
 
 **What this check does not do:**
 
-- It compares **page numbers only**. It does not check the document, or that the sentence really says what the page says.
-- If the answer has **no** citations, every retrieved page is listed as a source and the answer is marked "grounded". This is a known weakness ([7](#7-known-limitations)).
+- Without the optional support check, it does not check that the page really says what the answer says.
+- One correct citation is enough for the whole answer. Other sentences without a citation are not marked.
 
 **Other safety checks** (`backend/app/ai/guardrails/`):
 
@@ -422,7 +438,9 @@ File: `backend/app/core/quota.py`.
 - Providers are tried in the order of `LLM_CHAIN`. The default order is `groq, openrouter, cerebras, google`; only providers with a key are used.
 - Failed calls are retried (`LLM_MAX_RETRIES=2`, with a short random back-off). An empty reply counts as a failed call.
 - Groq `gpt-oss` models think before they write, and that uses up the output limit. `GPT_OSS_REASONING_EFFORT` (default `low`) keeps it short.
-- After **3** failures in a row, a provider is skipped for **30 s** (circuit breaker), and the next one is tried.
+- OpenRouter sets credit aside for the longest possible reply and answers HTTP 402 if the balance is too small. `OPENROUTER_MAX_TOKENS` (default 4096) limits the reply.
+- When the smart model of every provider fails, the fast model answers (`LLM_SMART_FALLS_BACK_TO_FAST`, on by default). Groq counts its limits per model, so this often works when `gpt-oss-120b` is over its limit. The answer can be weaker. The Paper 1 script turns this off.
+- After **3** failures in a row, a provider is tried last for **30 s** (circuit breaker). All requests of one backend process share this. A request that a provider rejects (HTTP 400, 413, 422) or answers with an empty reply does not count.
 - Each call times out after **30 s**.
 - **Groq's free limit is small.** On 2026-12-13 the project's key allowed 8,000 tokens a minute and 1,000 requests a day per model. One tutor answer uses about 5,000 tokens and a quiz can use more, so two in the same minute can reach the limit. The next provider is then tried.
 
@@ -471,7 +489,7 @@ The in-app privacy page is `frontend/src/pages/PrivacyPage.tsx`.
 **Retrieval and answers**
 
 1. The sufficiency check never blocks in practice ([4.5](#45-sufficiency-check)), and keyword search needs every word of the question to match ([4.4](#44-hybrid-search)).
-2. The citation check compares page numbers only. An answer with no citations is still marked grounded ([4.6](#46-citation-checking)).
+2. By default the citation check looks at pages, not at meaning. The optional support check does, but it is off, and on Groq's free limit (8,000 tokens a minute) questions asked quickly one after another can lose their check and be hidden ([4.6](#46-citation-checking)). If the model leaves out its citations twice, a correct answer is hidden.
 3. Documents uploaded before commit `ff5c861` keep their old chunks, which can carry the wrong page number. Re-upload them.
 
 4. Tanglish questions are found by a word list (`TANGLISH_WORDS` in `backend/app/persona/prompt_builder.py`). A spelling that is not in the list can still get an English answer.
@@ -485,24 +503,22 @@ The in-app privacy page is `frontend/src/pages/PrivacyPage.tsx`.
 **Chat**
 
 8. Chat "streaming" is simulated. The full answer is made first, then sent word by word.
-9. Replying "yes" to the fixed refusal ("…answer from general knowledge?") does not work. Nothing remembers the earlier question. The optional fallback ([4.5](#45-sufficiency-check)) answers directly and does not use this "yes".
 
 **Learning features**
 
-10. Lesson self-check scores update the lesson's progress, not topic mastery (the browser calculates them).
+9. Lesson self-check scores update the lesson's progress, not topic mastery (the browser calculates them).
 
 **Buddy**
 
-11. All buddy lines are marked `reviewed_by: "pending"`. A native-speaker review is not done.
-12. The mascot is a placeholder drawing. The Rive artwork is not made.
-13. Focus and drowsiness thresholds have not been checked against real people.
+10. All buddy lines are marked `reviewed_by: "pending"`. A native-speaker review is not done.
+11. The mascot is a placeholder drawing. The Rive artwork is not made.
+12. Focus and drowsiness thresholds have not been checked against real people.
 
 **Operations**
 
-14. Each AI provider is limited to 60 requests per minute in code, not read from settings.
-15. The frontend tests are not run in CI (CI runs the type check and build only).
-16. The backend Docker image does not include local embeddings ([OPERATIONS.md](OPERATIONS.md#2-limits-of-the-current-code-that-affect-hosting)).
-17. Brand name clearance (trademark, domains) is not done ([OPERATIONS.md](OPERATIONS.md#7-before-a-public-launch)).
+13. Each AI provider is limited to 60 requests per minute in code, not read from settings.
+14. The backend Docker image does not include local embeddings ([OPERATIONS.md](OPERATIONS.md#2-limits-of-the-current-code-that-affect-hosting)).
+15. Brand name clearance (trademark, domains) is not done ([OPERATIONS.md](OPERATIONS.md#7-before-a-public-launch)).
 
 ---
 
@@ -511,7 +527,7 @@ The in-app privacy page is `frontend/src/pages/PrivacyPage.tsx`.
 Taken from the limitations above. **No plans or order have been decided.** This is a list of options, not a roadmap.
 
 - Calibrate the sufficiency threshold on a real embedder and dataset, then fix it.
-- Check that cited sentences match the cited page, not just the page number.
+- Measure the support check on more rated answers, then decide whether to turn it on.
 - Build OCR for scanned notes and images, and measure its error rate on handwriting.
 - Implement S3/R2 storage.
 - Real token streaming for chat.
@@ -519,7 +535,6 @@ Taken from the limitations above. **No plans or order have been decided.** This 
 - Commission the Rive mascot artwork.
 - Validate focus and drowsiness signals with real users, with consent.
 - Consider FSRS instead of SM-2 (`srs.py` is built so it can be swapped).
-- Run the frontend tests in CI.
 
 ---
 

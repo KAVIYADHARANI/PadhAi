@@ -6,6 +6,7 @@ Enforces strict user_id filtering at the SQL level.
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.schemas import (
@@ -39,8 +40,12 @@ def get_buddy_settings(
             updated_at=datetime.now(UTC),
         )
         db.add(state)
-        db.commit()
-        db.refresh(state)
+        try:
+            db.commit()
+        except IntegrityError:
+            # The page asks twice at the same time; the other request created the row.
+            db.rollback()
+            state = db.query(BuddyState).filter(BuddyState.user_id == current_user.id).one()
 
     return state
 

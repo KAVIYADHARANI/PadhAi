@@ -70,6 +70,7 @@ export const Buddy: React.FC<BuddyProps> = ({
   const [personaMode, setPersonaMode] = useState<"full" | "balanced" | "serious" | "english_only">("balanced");
   const linePack: PersonaPackName = personaMode === "english_only" ? "english" : "tanglish";
   const [showSettings, setShowSettings] = useState(false);
+  const [settingsError, setSettingsError] = useState(false);
   const [showQuickMenu, setShowQuickMenu] = useState(false);
   const [dialogueLine, setDialogueLine] = useState<string>("");
   const [isTalking, setIsTalking] = useState(false);
@@ -153,14 +154,14 @@ export const Buddy: React.FC<BuddyProps> = ({
     return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
   };
 
-  const handleSaveSettings = () => {
-    if (typeof api?.updateBuddySettings === "function") {
-      api.updateBuddySettings({
-        address_term: addressTerm,
-        tone_mode: personaMode,
-      }).catch(() => {});
+  const handleSaveSettings = async () => {
+    setSettingsError(false);
+    try {
+      await api.updateBuddySettings({ address_term: addressTerm, tone_mode: personaMode });
+      setShowSettings(false);
+    } catch {
+      setSettingsError(true);
     }
-    setShowSettings(false);
   };
 
   const handleBreakAction = (action: BreakChoice["action"]) => {
@@ -488,6 +489,7 @@ export const Buddy: React.FC<BuddyProps> = ({
                 </label>
                 <input
                   type="text"
+                  maxLength={50}
                   value={addressTerm}
                   onChange={(e) => setAddressTerm(e.target.value)}
                   className="w-full bg-subtle border border-line rounded-btn px-3 py-2 text-heading text-xs focus:outline-none focus:border-primary focus:bg-surface"
@@ -519,6 +521,11 @@ export const Buddy: React.FC<BuddyProps> = ({
               </div>
             </div>
 
+            {settingsError && (
+              <p role="alert" className="text-xs text-error">
+                Your preferences were not saved. Please try again.
+              </p>
+            )}
             <div className="pt-2 flex justify-end gap-2 border-t border-line">
               <button
                 onClick={() => setShowSettings(false)}

@@ -311,8 +311,14 @@ class LessonProgressUpdateRequest(BaseModel):
     reflection: str | None = None
 
 
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(..., max_length=2000)
+
+
 class LessonChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=4000)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=6)
     current_section_title: str | None = None
     current_exercise_id: str | None = None
     difficulty_mode: str | None = None

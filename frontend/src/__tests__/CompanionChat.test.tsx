@@ -4,6 +4,7 @@ import { MASCOT_NAME } from "../brand";
 import { Buddy } from "../components/buddy/Buddy";
 import { CompanionChat } from "../components/buddy/CompanionChat";
 import { reminderManager } from "../buddy/reminderManager";
+import { api } from "../services/api";
 import { speechService } from "../services/voice";
 
 vi.mock("../services/api", () => ({
@@ -214,6 +215,19 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
       expect(screen.getByText(/Here is the explanation grounded in your notes/)).toBeInTheDocument();
       expect(screen.getByText("[doc p.4]")).toBeInTheDocument();
     });
+  });
+
+  it("names the PDF of each source", async () => {
+    vi.mocked(api.streamChatMessage).mockImplementationOnce(async (_courseId, _payload, callbacks) => {
+      callbacks.onToken?.("Cells divide.");
+      callbacks.onCitations?.(["[doc p.3]"], [{ document_id: 9, document_name: "bio.pdf", page: 3 }]);
+      callbacks.onDone?.();
+    });
+    render(<CompanionChat courseId={1} onClose={vi.fn()} onMinimize={vi.fn()} onRequestBreak={vi.fn()} />);
+    const textarea = await screen.findByPlaceholderText(new RegExp(`Reply to ${MASCOT_NAME}`, "i"));
+    fireEvent.change(textarea, { target: { value: "Why?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    expect(await screen.findByText("bio.pdf p.3")).toBeInTheDocument();
   });
 
   it("triggers speech synthesis on assistant messages and cleans citation tokens from spoken audio", async () => {

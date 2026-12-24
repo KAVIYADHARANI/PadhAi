@@ -124,6 +124,15 @@ class Settings(BaseSettings):
         description="How long gpt-oss models on Groq think; thinking uses up the output limit",
     )
 
+    LLM_SMART_FALLS_BACK_TO_FAST: bool = Field(
+        default=True,
+        description="When every provider's MODEL_SMART fails, answer with MODEL_FAST instead of an error",
+    )
+    OPENROUTER_MAX_TOKENS: int = Field(
+        default=4096,
+        description="Longest reply asked from OpenRouter, which reserves credit for all of it",
+    )
+
     LLM_TIMEOUT_S: int = Field(default=30, description="Per-call LLM timeout in seconds")
     LLM_MAX_RETRIES: int = Field(default=2, description="Max retries for LLM calls")
     USER_DAILY_LLM_CALLS: int = Field(default=150, description="Daily call quota per user")
@@ -200,6 +209,11 @@ class Settings(BaseSettings):
     FALLBACK_SCOPE_THRESHOLD: float | None = Field(
         default=None,
         description="Min cosine(question, course topic) to count as in-course; required if FALLBACK_ENABLED",
+    )
+
+    SUPPORT_CHECK_ENABLED: bool = Field(
+        default=False,
+        description="Let MODEL_SMART check that the cited pages support each answer (extra AI calls)",
     )
 
     @model_validator(mode="after")

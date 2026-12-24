@@ -361,11 +361,17 @@ async def generate_course_roadmap(
         user_id=user_id,
     )
 
-    # 9. Persist roadmap
-    if overwrite and existing_items:
-        for old in existing_items:
-            db.delete(old)
-        db.flush()
+    # 9. Persist roadmap. Another click may have saved one while the AI was writing;
+    # the lock on the course makes the clicks take turns. No await before the commit: a request
+    # waiting for the lock blocks the event loop. key_share: do not wait for running uploads.
+    db.query(Course.id).filter(Course.id == course_id).with_for_update(key_share=True).one()
+    saved = db.query(RoadmapItem).filter(
+        RoadmapItem.course_id == course_id, RoadmapItem.user_id == user_id
+    )
+    if not overwrite and (items := saved.order_by(RoadmapItem.day.asc()).all()):
+        db.commit()
+        return items
+    saved.delete()
 
     for item in new_items:
         db.add(item)

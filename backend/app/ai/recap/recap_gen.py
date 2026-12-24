@@ -15,11 +15,15 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.ai.harness.cache import InMemoryCache
 from app.ai.harness.gateway import LLMGateway
 from app.ai.harness.models import ModelRole
 from app.db.models import Attempt, Flashcard, Mastery, StudySession
 
 logger = logging.getLogger(__name__)
+
+# The card asks on every visit; the same numbers need no second AI call.
+_recap_cache = InMemoryCache(max_size=1_000)
 
 
 class WeeklyRecapStats(BaseModel):
@@ -196,6 +200,10 @@ async def generate_weekly_recap(
     if not gateway or not has_recorded_activity(aggregates):
         return deterministic_recap_fallback(aggregates)
 
+    cache_key = f"{user_id}:{course_id}:{sorted(aggregates.items())}"
+    if cached := _recap_cache.get(cache_key):
+        return cached
+
     prompt = f"""You are a warm, supportive study recap generator for students.
 Create an inspiring, concise weekly study recap using ONLY the following numeric aggregates:
 - Total Study Time: {aggregates['total_minutes']} minutes across {aggregates['session_count']} sessions
@@ -234,7 +242,7 @@ Never include diagnoses or guilt-tripping. Output raw JSON only."""
             content = content.strip("`").replace("json\n", "", 1).strip()
         data = json.loads(content)
 
-        return WeeklyRecapData(
+        recap = WeeklyRecapData(
             headline=data.get("headline", "Great learning week!"),
             summary=data.get("summary", "You made consistent progress towards your learning goals."),
             focus_highlight=data.get("focus_highlight", f"Maintained good focus with {aggregates['total_minutes']} minutes studied."),
@@ -243,6 +251,8 @@ Never include diagnoses or guilt-tripping. Output raw JSON only."""
             has_activity=True,
             stats=_stats(aggregates),
         )
+        _recap_cache.set(cache_key, recap, ttl_s=24 * 3600)
+        return recap
     except Exception as exc:
-        logger.warning("Weekly recap LLM generation failed, using deterministic fallback: %s", exc)
+        logger.warning("Weekly recap LLM generation failed, using deterministic fallback: %s", type(exc).__name__)
         return deterministic_recap_fallback(aggregates)

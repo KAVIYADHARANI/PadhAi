@@ -37,6 +37,7 @@ settings.RATE_LIMIT_CHAT_RPM = 100
 settings.RATE_LIMIT_UPLOAD_RPM = 100
 settings.RATE_LIMIT_BUDDY_RPM = 100
 
+from app.ai.recap.recap_gen import _recap_cache  # noqa: E402
 from app.core.storage import LocalStorageBackend, get_storage  # noqa: E402
 from app.db.session import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
@@ -92,6 +93,12 @@ def client(db_session: Session, tmp_path) -> Generator[TestClient, None, None]:
 
 
 @pytest.fixture(autouse=True)
+def empty_recap_cache():
+    """Every test starts again with user 1 and course 1, so a kept recap would leak."""
+    _recap_cache.clear()
+
+
+@pytest.fixture(autouse=True)
 def mock_firebase_verify():
     """Mocks Firebase Admin verify_id_token for deterministic offline authentication tests."""
 
@@ -122,3 +129,24 @@ def auth_headers_user1():
 @pytest.fixture
 def auth_headers_user2():
     return {"Authorization": "Bearer token_user_2"}
+
+
+@pytest.fixture
+def session_per_request(client: TestClient, tmp_path):
+    """The app with a new database session per request, as in production.
+
+    ``client`` shares one session with the test, which hides a missing commit.
+    """
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'app.db'}", connect_args={"check_same_thread": False}
+    )
+    Base.metadata.create_all(bind=engine)
+    make_session = sessionmaker(autoflush=False, expire_on_commit=False, bind=engine)
+
+    def get_db_per_request():
+        with make_session() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = get_db_per_request
+    yield make_session
+    engine.dispose()

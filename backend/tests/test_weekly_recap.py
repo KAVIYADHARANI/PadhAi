@@ -249,3 +249,36 @@ async def test_recap_returns_measured_stats_with_llm_text(db_session):
     assert recap.stats.session_count == 1
     assert recap.stats.total_minutes == 50.0
     assert recap.stats.avg_focus == 0.7
+
+
+@pytest.mark.asyncio
+async def test_recap_is_reused_until_the_numbers_change_and_logs_no_model_text(db_session, caplog):
+    user = User(email="recap_cache@example.com", firebase_uid="uid_recap_cache")
+    db_session.add(user)
+    db_session.commit()
+    course = Course(user_id=user.id, name="Recap Cache")
+    db_session.add(course)
+    db_session.commit()
+    db_session.add(StudySession(user_id=user.id, course_id=course.id, pomodoros=1))
+    db_session.commit()
+
+    calls = []
+    reply = '{"headline": ["SECRET REPLY"]}'
+
+    async def caller(request, provider, model):
+        calls.append(1)
+        return await FakeLLM(default_response=reply).complete(request, provider, model)
+
+    gateway = LLMGateway(caller=caller, base_backoff_s=0.0)
+    assert (await generate_weekly_recap(course.id, user.id, db_session, gateway)).is_fallback
+    assert "SECRET REPLY" not in caplog.text
+
+    reply = '{"headline": "h", "summary": "s", "focus_highlight": "f", "next_week_goal": "g"}'
+    for _ in range(2):  # a failed recap was not kept; a good one is
+        assert (await generate_weekly_recap(course.id, user.id, db_session, gateway)).headline == "h"
+    assert len(calls) == 2
+
+    db_session.add(StudySession(user_id=user.id, course_id=course.id, pomodoros=1))
+    db_session.commit()
+    await generate_weekly_recap(course.id, user.id, db_session, gateway)
+    assert len(calls) == 3

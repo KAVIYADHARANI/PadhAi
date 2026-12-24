@@ -33,6 +33,12 @@ These show the code works as written. **They are not quality measurements.** The
 | 2026-12-12 | `12cc0e5` | Frontend `tsc --noEmit`, `vite build` | clean, builds |
 | 2026-12-12 | `daff99b` branch state | Clean clone on an empty Postgres (pgvector), emulator sign-in | All 9 migrations applied (`010` added later), backend started, sign-up and signed-in calls worked, a 3-page PDF reached `ready` in 12 s |
 | 2026-12-12 | `d435cd7` | Backup and restore into a scratch database | Alembic revision and row counts matched |
+| 2026-12-24 | `90ba987` | Backend `pytest`; `ruff check` (backend and `scripts/`) | 410 passed; clean |
+| 2026-12-24 | `90ba987` | Frontend `vitest`; `tsc && vite build` | 176 passed; builds |
+| 2026-12-24 | `90ba987` | Parallel requests on Postgres with a scripted fake AI (no browser) | Four roadmap clicks saved one plan, also while an upload was open; eight first buddy requests all gave 200; re-extracted topics were still there after the request |
+| 2026-12-24 | `c501f86` | Backend `pytest`; `ruff check` (backend and `scripts/`) | 423 passed; clean |
+| 2026-12-24 | `c501f86` | Frontend `vitest`; `tsc && vite build` | 178 passed; builds |
+| 2026-12-24 | `2053404` | Backend `pytest`; `ruff check`; frontend `vitest`; build | 437 passed; clean; 179 passed; builds |
 
 Notable test groups:
 
@@ -193,13 +199,27 @@ The Tanglish detector marked 49 of the 50 Tanglish paper questions and none of t
 
 **Bugs found and fixed:** a quiz on the wrong topic when the student used another form of the word, raw `**` marks and a repeated source list in chat answers, the Knowledge Base panel showing on every tab, a top bar wider than phone and tablet screens, and chat asking to "replan" when there was no plan yet.
 
+### 3.3 Fourth browser run, 2026-12-24
+
+**Setup:** Chrome, a new empty database, the auth emulator, real BGE-M3, Groq `openai/gpt-oss-120b` and `openai/gpt-oss-20b`. One course with two PDFs (3 and 17 pages) that share page numbers. Code: `2053404`. One run, a smoke test.
+
+| Part | What was seen |
+|---|---|
+| "hi" and "Thanks a lot!" | Fixed friendly replies |
+| A question on page 2 of each PDF | Each answer named the right PDF |
+| "explain that more simply" | Explained the question before it, with the right page |
+| Off-topic question (cricket) | Declined, no sources |
+| Saved messages after a reload | The companion chat showed the PDF name |
+| Lesson chat: "What is RuBisCO?", then "What does it fix, and onto what?" | The second answer was about RuBisCO |
+| Second try for citations | Not needed in this run, so seen only in unit tests |
+
 **Not tested:** a real phone (only Chrome windows of that size), and what 3.1 lists except re-planning and quiz and plan actions.
 
 ---
 
 ## 4. Not measured
 
-- Retrieval quality with the real embedder (BGE-M3) on Postgres and pgvector.
+- Retrieval quality beyond the two courses of the [Paper 1 evaluation](#7-paper-1-evaluation).
 - Answer correctness and faithfulness: whether answers say only what the notes say.
 - Citation accuracy after the `ff5c861` fix (pages were seen in a browser, not checked one by one).
 - The refusal rate on unanswerable questions with real retrieval. Given the finding above, it is expected to depend entirely on the AI model.
@@ -215,6 +235,8 @@ The Tanglish detector marked 49 of the 50 Tanglish paper questions and none of t
 ---
 
 ## 5. What is still missing for a paper
+
+This list was written before the [Paper 1 evaluation](#7-paper-1-evaluation), which now covers part of items 1 to 4 and 6, for two courses.
 
 1. **A real retrieval dataset.** Real course PDFs (with permission), questions written by people who did not write the code, expected pages, and unanswerable questions. None exists yet. The current `eval/retrieval_set.json` (30 items) has an unknown source, so it should not be used as paper evidence.
 2. **A valid retrieval run.** BGE-M3, Postgres with pgvector, the current chunker. Report Hit@k, MRR and top-1 page accuracy, with the commit and a saved result file.
@@ -310,8 +332,38 @@ All options and definitions are in the header of each script. Runs are saved in 
 
 In `--purpose full` runs, an identical request (same model, settings and text) is sent only once. The answer is kept in `paper1_results/saved_answers.jsonl` and reused by later runs, marked `reused`. This keeps the runs within Groq's free limit of 200,000 tokens a day per model ([Groq rate limits](https://console.groq.com/docs/rate-limits), read on 2026-12-13). If the limit is reached, continue the next day with `--resume`.
 
+### Follow-up search
+
+A check of the app made on 2026-12-24 (`c501f86`), not a Paper 1 result. It used the 60 answerable (A) questions, the real BGE-M3 model and Postgres, and no AI calls. It counts how often a gold page is among the 6 chunks. The script and its output were not saved.
+
+| Message | Earlier question | Message only | With the earlier question (now used) |
+|---|---|---|---|
+| "Explain that more" or "Can you give an example of it?" | The dataset question | 17 / 60 | 56 / 60 |
+| The dataset question | Another question of the course, chosen at random | 59 / 60 | 59 / 60 |
+
+### Citation support
+
+A check made on 2026-12-24 (`21c7c09`), not a Paper 1 result. The app has the 120b judge as an option that is off by default ([PROJECT_CONTEXT.md §4.6](PROJECT_CONTEXT.md#46-citation-checking)). Question: can code or an AI model notice that the cited page does not support the answer? It used the 18 answers in `paper1_data/ratings_sample40.csv`. Both raters gave "yes" to 14 of them; the other 4 are listed in the table. "Swapped" cases are **constructed**: a "yes" answer, made to cite another retrieved page that is neither cited nor a gold page.
+
+| Check | False alarms on the 14 | `fpga-A-009-ta` (no, no) | `fpga-A-002-ta` (partly, partly) | `ai-A-007-en` (yes, partly) | `ai-A-013-ta` (yes, partly) | Swapped found |
+|---|---|---|---|---|---|---|
+| Shared words, no AI | 1 | found | missed | missed | missed | 61 / 62 |
+| BGE-M3 similarity, no AI | 1 | found | missed | missed | found | 61 / 62 |
+| Both of these agree, no AI | 0 | found | missed | missed | missed | 60 / 62 |
+| AI judge, Groq `openai/gpt-oss-120b` | 0 | found | found | found | missed | 6 / 6 |
+| AI judge, Groq `openai/gpt-oss-20b` | 1 | found | missed | missed | missed | 6 / 6 |
+
+- The checks without AI flag an answer when an uncited retrieved page matches it better than every cited page. No threshold was tuned. They can find a wrong page number, not a claim that is on no page.
+- **Too small to prove a check works.** Only one real answer has a clear "no". The combined rule was chosen after seeing the first two rows. All 18 answers were written in English by `gpt-oss-20b`, so Tanglish answers were not tested.
+- **JSON mode makes the 120b judge worse.** With Groq's JSON mode it missed both "partly" answers that it finds without it, in two tries out of two. So the app does not use JSON mode here.
+- **The app's judge was not run on all 24 cases again.** It sends the same messages as the measured one, but Groq refused more calls that day after two answers (`ai-A-007-en`: "partly"; `ai-A-013-ta`: "yes", the same as in the table).
+- **Live, with an earlier JSON-mode version:** three Tanglish dataset questions got Tanglish answers that cited the gold page and passed the judge. Before that, two of them were hidden, because the judge call came too soon after the answer for Groq's limit per minute.
+- **The backup models are weaker or unmeasured as judges.** When `gpt-oss-120b` is over its limit, OpenRouter's `llama-3.3-70b-instruct` or, last, `gpt-oss-20b` (row above) gives the verdict. Llama could not be measured: OpenRouter refused most calls (HTTP 402). On one good answer (`ai-A-015-ta`) it wrongly said "partly".
+- The script and its output were not saved.
+
 ### What to know when reading the numbers
 
+- **The runs used an older answer check.** Until 2026-12-24 an answer without any citation counted as grounded; now it counts as `unverified`. The saved runs hold no grounded answer without a citation, so this rule would not have changed them. The prompt for one PDF without chat history is the same as before.
 - **The harness computes the keyword index in the query; the app reads `chunks.tsv`** ([PROJECT_CONTEXT.md §4.4](PROJECT_CONTEXT.md#44-hybrid-search)). Both index the heading and text, so the `english` hybrid condition matches the app once migration `012` is applied. Without it, the app matches the **vector** condition.
 - **Keyword search needs every word to match.** `plainto_tsquery` joins all words with AND, so a full question finds little, above all with the `simple` config or in Tanglish. It is a weaker baseline than BM25.
 - **The scope check only knows the uploaded units.** Topics are made from the uploaded PDF, not from the syllabus. A G question about a withheld unit may look off-topic to it.

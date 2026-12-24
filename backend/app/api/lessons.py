@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
+from app.ai.guardrails.input_guard import check_input_guardrails
 from app.ai.lesson.lesson_gen import generate_lesson_for_task
 from app.ai.tutor.graph import tutor_app
 from app.api.schemas import (
@@ -346,6 +347,13 @@ async def lesson_chat_tutor(
         user_tone_setting=payload.user_tone_setting,
     )
 
+    # Lesson chats are not stored, so the browser sends the earlier messages: scan them like new ones.
+    history = []
+    for turn in payload.history:
+        checked = check_input_guardrails(turn.content)
+        if not (checked.is_blocked or checked.injection_flag):
+            history.append(turn.model_dump())
+
     result = await tutor_app.ainvoke(
         {
             "db": db,
@@ -354,6 +362,7 @@ async def lesson_chat_tutor(
             "message": enriched_query,
             # Fixed, because a section title such as "Practice Questions" would pick the quiz.
             "intent": "tutor",
+            "history": history,
             "tone_context": tone_ctx,
         }
     )

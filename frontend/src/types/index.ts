@@ -138,7 +138,7 @@ export interface RoadmapProgress {
 }
 
 export interface SourceReference {
-  document_id: number;
+  document_id?: number; // not known for saved chat messages
   document_name: string;
   page: number;
   chunk_id?: number | null;

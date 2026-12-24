@@ -65,8 +65,9 @@ def get_topic_chunks(
     topic_id: int,
     user_id: int,
     limit: int = 10,
+    after: int = 0,
 ) -> list[Chunk]:
-    """Retrieve grounded chunks associated with a course topic for this user."""
+    """Grounded chunks of a topic for this user, starting after chunk ID ``after`` and wrapping."""
     # 1. Primary: Chunks mapped via chunk_topics
     chunks = (
         db.query(Chunk)
@@ -76,6 +77,7 @@ def get_topic_chunks(
             Chunk.course_id == course_id,
             Chunk.user_id == user_id,
         )
+        .order_by(Chunk.id <= after, Chunk.id)
         .limit(limit)
         .all()
     )
@@ -91,6 +93,7 @@ def get_topic_chunks(
                     Chunk.course_id == course_id,
                     Chunk.user_id == user_id,
                 )
+                .order_by(Chunk.id <= after, Chunk.id)
                 .all()
             )
             matched = [
@@ -213,8 +216,10 @@ async def _generate_questions(
     existing: list[Question],
 ) -> list[Question]:
     """Generate, validate and save new questions that do not repeat the existing ones."""
-    # Retrieve source chunks
-    chunks = get_topic_chunks(db, course_id, topic.id, user_id)
+    # Go on where the newest question stopped, so a big topic is covered bit by bit. Not "unused
+    # chunks first": a title page never gives a question and would keep its place forever.
+    after = max(existing[-1].source_chunk_ids) if existing else 0
+    chunks = get_topic_chunks(db, course_id, topic.id, user_id, after=after)
     if not chunks:
         raise ValueError("No study materials available to generate questions for this topic.")
 

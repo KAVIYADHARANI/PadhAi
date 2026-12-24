@@ -27,11 +27,11 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.ai.flashcards.flashcard_gen import normalize_card_text
+from app.ai.flashcards.flashcard_gen import get_flashcard_topic_chunks, normalize_card_text
 from app.ai.harness.fake import FakeLLM
 from app.ai.harness.gateway import LLMGateway
 from app.api.flashcards import get_llm_gateway
-from app.db.models import Chunk, Course, Document, Flashcard, Topic, User
+from app.db.models import Chunk, ChunkTopic, Course, Document, Flashcard, Topic, User
 from app.learning.srs import MIN_EASE_FACTOR, calculate_sm2
 from app.main import app
 
@@ -290,3 +290,57 @@ def test_cross_user_isolation(client: TestClient, test_course_with_chunks: Cours
         headers=headers_user_2,
     )
     assert resp_del.status_code == 404
+
+
+def test_generate_rejects_a_topic_of_another_course(
+    client: TestClient, test_course_with_chunks: Course, db_session: Session
+):
+    other = Course(user_id=test_course_with_chunks.user_id, name="Other course")
+    db_session.add(other)
+    db_session.commit()
+    foreign = Topic(course_id=other.id, name="Not here")
+    db_session.add(foreign)
+    db_session.commit()
+    for topic_id in (foreign.id, 999_999):
+        res = client.post(
+            "/api/flashcards/generate",
+            json={"course_id": test_course_with_chunks.id, "topic_id": topic_id, "count": 1},
+            headers={"Authorization": "Bearer token_user_1"},
+        )
+        assert res.status_code == 404
+
+
+def test_next_deck_starts_after_the_newest_card(db_session: Session, test_course_with_chunks: Course):
+    course = test_course_with_chunks
+    topic = db_session.query(Topic).filter(Topic.course_id == course.id).one()
+    db_session.query(Chunk).delete()
+    doc = db_session.query(Document).filter(Document.course_id == course.id).one()
+    chunks = [
+        Chunk(document_id=doc.id, course_id=course.id, user_id=course.user_id, page=i, text="t")
+        for i in range(1, 5)
+    ]
+    db_session.add_all(chunks)
+    db_session.flush()
+    db_session.add_all(ChunkTopic(chunk_id=c.id, topic_id=topic.id) for c in chunks)
+    db_session.commit()
+
+    def pages() -> list[int]:
+        return [
+            c.page
+            for c in get_flashcard_topic_chunks(db_session, course.id, topic.id, course.user_id, 2)[2]
+        ]
+
+    assert pages() == [1, 2]
+    db_session.add(
+        Flashcard(
+            user_id=course.user_id,
+            course_id=course.id,
+            topic_id=topic.id,
+            front="Q",
+            back="A",
+            source_chunk_ids=[chunks[1].id],
+            due_date=datetime.now(UTC),
+        )
+    )
+    db_session.commit()
+    assert pages() == [3, 4]

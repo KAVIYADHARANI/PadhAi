@@ -20,6 +20,7 @@ import {
   RoadmapProgress,
   Topic,
   User,
+  SourceReference,
 } from "../types";
 import { getAuthToken } from "./firebase";
 
@@ -45,6 +46,13 @@ export class ApiError extends Error {
     this.status = status;
     this.data = data;
   }
+}
+
+/** The backend's error detail as text; validation errors arrive as a list of {loc, msg}. */
+function detailText(detail: unknown): string | null {
+  if (typeof detail === "string") return detail || null;
+  if (!Array.isArray(detail)) return null;
+  return detail.map((d) => `${d.loc?.slice(-1)[0] ?? "input"}: ${d.msg}`).join("; ") || null;
 }
 
 async function request<T>(
@@ -74,9 +82,7 @@ async function request<T>(
     let errorDetail = `Request failed with status ${response.status}`;
     try {
       const errJson = await response.json();
-      if (errJson && errJson.detail) {
-        errorDetail = errJson.detail;
-      }
+      errorDetail = detailText(errJson?.detail) ?? errorDetail;
     } catch {
       // Body not json
     }
@@ -98,6 +104,14 @@ async function request<T>(
   }
 
   return response.json();
+}
+
+/** The sources in a saved reply's list: "- [doc p.3] `notes.pdf` — Page 3" (output_guard.py). */
+function readSources(reply: string): SourceReference[] {
+  return [...reply.matchAll(/^- \[doc p\.(\d+)\] `(.+)` — Page \d+$/gm)].map(([, page, name]) => ({
+    document_name: name,
+    page: Number(page),
+  }));
 }
 
 export const api = {
@@ -221,7 +235,12 @@ export const api = {
 
   // Chat / Assistant
   async getChatHistory(courseId: number): Promise<ChatHistoryResponse> {
-    return request<ChatHistoryResponse>(`/api/courses/${courseId}/chat/history`);
+    const history = await request<ChatHistoryResponse>(`/api/courses/${courseId}/chat/history`);
+    // The server saves the source list as text only: read the PDF names back from it.
+    const messages = history.messages.map((msg) =>
+      msg.role === "assistant" ? { ...msg, sources: readSources(msg.content) } : msg
+    );
+    return { ...history, messages };
   },
 
   async streamChatMessage(
@@ -448,6 +467,7 @@ export const api = {
     taskId: string,
     payload: {
       message: string;
+      history?: Array<{ role: "user" | "assistant"; content: string }>;
       current_section_title?: string;
       current_exercise_id?: string;
       user_tone_setting?: "full" | "balanced" | "serious" | "english_only";

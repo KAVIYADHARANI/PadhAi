@@ -30,7 +30,7 @@ npm run build       # tsc && vite build
 
 - On Windows, run vitest from a path that starts with an uppercase `C:\` (for example `Set-Location C:\PROJECTS\PadhAi\frontend`). With a lowercase `c:\`, vitest reports "No test suite found in file".
 - Use `python -m <tool>` rather than the `.exe` shims if `.venv` was copied or renamed.
-- CI (`.github/workflows/ci.yml`) runs a secret-file scan and the brand lint, then `ruff check backend` and pytest, and the frontend build (`tsc && vite build`). **CI does not run vitest or lint `scripts/`**, so run those yourself.
+- CI (`.github/workflows/ci.yml`) runs a secret-file scan and the brand lint, then ruff on the backend and `scripts/`, pytest, vitest and the frontend build (`tsc && vite build`).
 - `ruff format` is not a gate; many files are not formatted. Do not reformat files you are not otherwise changing.
 - Full setup and test instructions: [docs/SETUP.md](docs/SETUP.md).
 
