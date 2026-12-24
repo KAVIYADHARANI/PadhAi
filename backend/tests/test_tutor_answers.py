@@ -8,10 +8,17 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.ai.guardrails.output_guard import SAFE_VERIFY_FALLBACK, check_output_guardrails
-from app.ai.tutor.graph import build_answer_messages, finalize_answer, rewrite_query, tutor_node
+from app.ai.tutor.graph import (
+    build_answer_messages,
+    finalize_answer,
+    rewrite_query,
+    tutor_app,
+    tutor_node,
+)
 from app.core.auth import get_current_user
 from app.db.models import ChatMessageRecord, ChatThread, Course, User
 from app.main import app
+from app.persona.small_talk import small_talk_reply
 from app.retrieval.search import SearchResult
 
 
@@ -94,7 +101,7 @@ async def test_follow_up_also_searches_with_the_earlier_question(db_session):
         "What is a mutex?\nExplain that more": [result(i, 7, i) for i in (1, 6, 8, 9)],
     }
     embedder = SimpleNamespace(embed_texts=AsyncMock(side_effect=lambda t: [[0.0]] * len(t)))
-    gateway = SimpleNamespace(chat_completion=AsyncMock(return_value=SimpleNamespace(text="x")))
+    gateway = SimpleNamespace(chat_completion=AsyncMock(return_value=SimpleNamespace(text="x [doc p.1]")))
     with (
         patch("app.ai.tutor.graph.get_embedder", return_value=embedder),
         patch("app.ai.tutor.graph.hybrid_search", side_effect=lambda **kw: found[kw["query_text"]]),
@@ -156,3 +163,61 @@ def test_blocked_messages_are_left_out_of_the_history(client, db_session):
     finally:
         app.dependency_overrides.pop(get_current_user, None)
     assert [m["content"] for m in run.call_args.args[0]["history"]] == ["What is a mutex?", "A lock."]
+
+
+async def ask(db_session, message: str, replies: list[str], chunks=ONE_PDF):
+    """Run the whole graph with scripted AI replies. Returns the result and the AI mock."""
+    embedder = SimpleNamespace(embed_texts=AsyncMock(return_value=[[0.0]]))
+    llm = AsyncMock(side_effect=[SimpleNamespace(text=r) for r in replies])
+    with (
+        patch("app.ai.tutor.graph.get_embedder", return_value=embedder),
+        patch("app.ai.tutor.graph.hybrid_search", return_value=chunks),
+    ):
+        state = {
+            "db": db_session,
+            "gateway": SimpleNamespace(chat_completion=llm),
+            "user_id": 1,
+            "course_id": 1,
+            "message": message,
+            "intent": "tutor",
+        }
+        return await tutor_app.ainvoke(state), llm
+
+
+@pytest.mark.asyncio
+async def test_answer_without_a_citation_gets_one_more_try(db_session):
+    res, llm = await ask(db_session, "What is it?", ["A lock.", "A lock [doc p.3]."])
+    assert res["grounding_status"] == "grounded" and res["clean_answer"] == "A lock."
+    assert [s["page"] for s in res["sources"]] == [3]
+    assert llm.await_args_list[1].kwargs["messages"][-2]["content"] == "A lock."
+
+    res, llm = await ask(db_session, "What is it?", ["A lock.", "Still a lock."])
+    assert res["grounding_status"] == "unverified" and llm.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_good_answers_and_declines_are_not_asked_again(db_session):
+    for reply in ("A lock [doc p.3].", "The uploaded materials do not cover this topic."):
+        _, llm = await ask(db_session, "What is it?", [reply])
+        assert llm.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_failed_second_try_keeps_the_could_not_verify_reply(db_session):
+    llm_replies = ["A lock."]  # the mock raises StopAsyncIteration on the second call
+    with patch("app.ai.tutor.graph.HarnessError", (StopAsyncIteration,)):
+        res, _ = await ask(db_session, "What is it?", llm_replies)
+    assert res["final_reply"] == SAFE_VERIFY_FALLBACK
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("message", ["hi", "Hello!!", "vanakkam", "Thanks a lot", "good morning", "bye 👋"])
+async def test_small_talk_gets_a_reply_without_the_ai(db_session, message):
+    res, llm = await ask(db_session, message, [])
+    assert llm.await_count == 0
+    assert res["final_reply"] and "verify" not in res["final_reply"] and res["sources"] == []
+
+
+@pytest.mark.parametrize("message", ["hi, what is a mutex?", "what is hi?", "hello world program", "ok", ""])
+def test_questions_are_not_small_talk(message):
+    assert small_talk_reply(message) is None

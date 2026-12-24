@@ -47,6 +47,7 @@ from app.ai.guardrails.output_guard import (
     document_numbers,
     is_model_decline,
 )
+from app.ai.harness.exceptions import HarnessError
 from app.ai.harness.gateway import LLMGateway
 from app.ai.insights.insights_gen import generate_insights_summary
 from app.ai.router.router import format_confirmation_chip, route_message
@@ -61,6 +62,7 @@ from app.buddy.tone import ToneContext, select_tone
 from app.core.config import settings
 from app.db.models import GuardrailEvent
 from app.persona.prompt_builder import build_language_instruction, build_tutor_system_prompt
+from app.persona.small_talk import small_talk_reply
 from app.retrieval.search import SearchResult, broad_course_search, hybrid_search, is_broad_query
 from app.retrieval.sufficiency import check_sufficiency
 
@@ -73,6 +75,13 @@ INSUFFICIENT_REFUSAL = (
 
 
 HISTORY_MAX_CHARS = 600  # per earlier message in the prompt
+
+CITATION_RETRY_PROMPT = (
+    "Your answer does not cite a page of the study materials. Write the answer again and keep only "
+    "claims that the materials support, each with its page citation in the format given above. If "
+    "the materials do not support an answer, begin with exactly: "
+    '"The uploaded materials do not cover this topic." Do not mention this message.'
+)
 
 
 class TutorState(TypedDict, total=False):
@@ -142,6 +151,19 @@ def guard_in_node(state: TutorState) -> dict[str, Any]:
             "audit_records": records,
         }
 
+    small_talk = small_talk_reply(message) if state.get("intent") != "confirm" else None
+    if small_talk:
+        return {
+            "is_blocked": False,
+            "final_reply": small_talk,
+            "clean_answer": small_talk,
+            "citations": [],
+            "sources": [],
+            "is_sufficient": True,
+            "grounding_status": "grounded",
+            "audit_records": records,
+        }
+
     # Check academic integrity option
     integrity_enabled = state.get("academic_integrity", True)
     integrity_res = check_academic_integrity(message, integrity_enabled=integrity_enabled)
@@ -159,7 +181,7 @@ def guard_in_node(state: TutorState) -> dict[str, Any]:
 
 def route_after_guard_in(state: TutorState) -> str:
     """Routing condition after guard_in."""
-    if state.get("is_blocked", False):
+    if "final_reply" in state:  # blocked, or small talk
         return "guard_out"
     return "router"
 
@@ -569,13 +591,33 @@ async def tutor_node(state: TutorState) -> dict[str, Any]:
         role="smart",
         temperature=0.2,
     )
+    answer = llm_res.text
+
+    # 6. A good answer can lack its citations: ask once more. guard_out still decides.
+    if answer.strip() and not check_output_guardrails(answer, results).is_grounded:
+        records.append(
+            GuardrailAuditRecord(layer="output", rule="citation_retry", action="asked_again")
+        )
+        try:
+            retry = await gateway.chat_completion(
+                messages=[
+                    *messages,
+                    {"role": "assistant", "content": answer},
+                    {"role": "user", "content": CITATION_RETRY_PROMPT},
+                ],
+                role="smart",
+                temperature=0.2,
+            )
+            answer = retry.text or answer
+        except HarnessError as exc:
+            logger.warning("Citation retry failed: %s", type(exc).__name__)
 
     return {
         "is_sufficient": True,
         "grounding_status": "grounded",
         "tone": chosen_tone,
         "retrieved_chunks": results,
-        "raw_response": llm_res.text,
+        "raw_response": answer,
         "audit_records": records,
     }
 
