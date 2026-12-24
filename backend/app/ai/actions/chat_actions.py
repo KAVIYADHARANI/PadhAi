@@ -9,6 +9,8 @@ action runs the real generator here. The reply links to the result in its tab vi
 from __future__ import annotations
 
 import logging
+import os
+import re
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -30,10 +32,33 @@ DEFAULT_QUIZ_COUNT = 5
 DEFAULT_FLASHCARD_COUNT = 5
 
 
+def _same_word(a: str, b: str) -> bool:
+    """True for forms of one word: "pipelining" and "pipeline", not "mitosis" and "meiosis"."""
+    shared = len(os.path.commonprefix([a, b]))
+    return shared >= 4 and shared >= 0.75 * min(len(a), len(b)) and shared >= 0.55 * max(len(a), len(b))
+
+
+def _match_topic(topics: list[Topic], hint: str | None) -> Topic | None:
+    """The topic the student named, or None. Every longer word of the hint must be in the name."""
+    h = (hint or "").strip().lower()
+    if not h:
+        return None
+    names = [(t, (t.name or "").lower()) for t in topics]
+    for t, name in names:
+        if h in name or (name and name in h):
+            return t
+    words = re.findall(r"\w{4,}", h)
+    for t, name in names:
+        name_words = re.findall(r"\w{4,}", name)
+        if words and all(any(_same_word(w, n) for n in name_words) for w in words):
+            return t
+    return None
+
+
 def resolve_topic(db: Session, course_id: int, user_id: int, hint: str | None) -> Topic | None:
     """Pick the topic for a chat action.
 
-    1. A course topic whose name contains the hint (or vice versa), case-insensitive.
+    1. A course topic that matches the hint (see ``_match_topic``).
     2. Otherwise the student's weakest topic (lowest mastery score; unseen topics first).
     3. Otherwise the first topic of the course.
     """
@@ -41,13 +66,9 @@ def resolve_topic(db: Session, course_id: int, user_id: int, hint: str | None) -
     if not topics:
         return None
 
-    if hint:
-        h = hint.strip().lower()
-        if h:
-            for t in topics:
-                name = (t.name or "").lower()
-                if h in name or (name and name in h):
-                    return t
+    named = _match_topic(topics, hint)
+    if named:
+        return named
 
     scores = {
         m.topic_id: m.score
@@ -105,6 +126,11 @@ async def run_write_action(
             count = len(items)
             plural = "" if count == 1 else "s"
             reply = f"Done! {count} {noun}{plural} on \"{topic.name}\" are ready."
+            if topic_hint and topic_hint.strip() and _match_topic([topic], topic_hint) is None:
+                reply += (
+                    " I couldn't find the topic you asked for in this course, "
+                    "so I used your weakest one."
+                )
             return reply, {
                 "agent": agent,
                 "tab": tab,
