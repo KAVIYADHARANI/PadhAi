@@ -26,7 +26,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigateHome, onNavigatePrivac
           <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#4F46E5] to-[#6366F1] flex items-center justify-center shadow-md shadow-indigo-500/15 group-hover:scale-105 transition-transform shrink-0">
             <BookOpen className="w-5 h-5 text-white" />
           </div>
-          <div>
+          <div className="hidden sm:block">
             <div className="flex items-center gap-2">
               <span className="font-extrabold text-xl tracking-tight text-heading">
                 {PRODUCT_NAME}
@@ -59,7 +59,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigateHome, onNavigatePrivac
               )}
 
               <div
-                className="hidden md:flex items-center gap-2 px-3 py-2 min-h-[44px] rounded-btn bg-subtle border border-line text-xs text-body"
+                className="hidden lg:flex items-center gap-2 px-3 py-2 min-h-[44px] rounded-btn bg-subtle border border-line text-xs text-body"
                 title={displayUser}
               >
                 <UserCircle className="w-4 h-4 text-primary shrink-0" />

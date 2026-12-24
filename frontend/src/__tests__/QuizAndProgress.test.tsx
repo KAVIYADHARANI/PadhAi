@@ -301,6 +301,8 @@ describe("Quiz and Progress Views", () => {
       // Same element, only hidden: Buddy (and its session) stays mounted.
       expect(screen.getByTestId("materials-panel")).toBe(panel);
       expect(panel).toHaveAttribute("hidden");
+      // jsdom loads no Tailwind: a display class here would make the panel visible in a browser.
+      expect(panel.className.split(" ")).not.toContain("grid");
 
       fireEvent.click(screen.getByText("Knowledge Base"));
       expect(screen.getByTestId("materials-panel")).toBe(panel);

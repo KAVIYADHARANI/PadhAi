@@ -166,7 +166,8 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, onBack }) => {
       {/* Kept mounted on every tab so the companion's study session (timer, pomodoros,
           persisted study_sessions row) survives tab switches; hidden when not on materials. */}
       <div
-        className="grid grid-cols-1 lg:grid-cols-3 gap-8 min-w-0"
+        // A display class would override `hidden`, so "grid" is only set while the tab is open.
+        className={`${activeTab === "materials" ? "grid" : ""} grid-cols-1 lg:grid-cols-3 gap-8 min-w-0`}
         hidden={activeTab !== "materials"}
         data-testid="materials-panel"
       >

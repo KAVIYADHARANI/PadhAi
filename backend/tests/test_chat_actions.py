@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
-from app.ai.actions.chat_actions import resolve_topic
+from app.ai.actions.chat_actions import _match_topic, resolve_topic
 from app.db.models import Course, Mastery, Question, Topic, User
 
 H = {"Authorization": "Bearer token_user_1"}
@@ -173,3 +173,37 @@ def test_resolve_topic_hint_then_weakest_then_none(db_session, course_with_topic
     db_session.add(empty)
     db_session.commit()
     assert resolve_topic(db_session, empty.id, user.id, None) is None
+
+
+@pytest.mark.parametrize(
+    ("hint", "expected"),
+    [
+        ("pipelining", "Pipeline Hazards in Processors"),
+        ("processor pipelines", "Pipeline Hazards in Processors"),
+        ("mitosis", None),
+        ("photosystem", None),
+        ("pipeline costs", None),
+        ("  ", None),
+    ],
+)
+def test_match_topic_accepts_word_forms_only(hint, expected):
+    topics = [
+        SimpleNamespace(name=n)
+        for n in ("Photosynthesis Overview", "Meiosis", "Pipeline Hazards in Processors")
+    ]
+    match = _match_topic(topics, hint)
+    assert (match.name if match else None) == expected
+
+
+@pytest.mark.parametrize(("hint", "told"), [("volcanoes", True), ("genetics", False), (None, False)])
+def test_reply_says_when_the_asked_topic_was_not_found(
+    client: TestClient, course_with_topics, hint, told
+):
+    _, course, *_ = course_with_topics
+    with patch("app.ai.quiz.quiz_gen.generate_quiz", new=AsyncMock(return_value=[1])):
+        res = client.post(
+            f"/api/courses/{course.id}/chat",
+            json={"message": "ok", "intent": "confirm", "action": {"agent": "quiz_gen", "topic_hint": hint}},
+            headers=H,
+        )
+    assert ("couldn't find the topic" in res.json()["reply"]) is told

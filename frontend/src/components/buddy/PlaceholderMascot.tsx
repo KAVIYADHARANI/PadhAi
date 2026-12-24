@@ -4,7 +4,7 @@
  * Uses MascotRenderer interface matching future Rive state machine inputs.
  */
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import { MASCOT_NAME } from "../../brand";
 import { BuddyState } from "../../buddy/types";
 
@@ -25,6 +25,8 @@ export const PlaceholderMascot: React.FC<MascotRendererProps> = ({
   title = `Chat with ${MASCOT_NAME}`,
   ariaLabel,
 }) => {
+  // Shared ids would all point at the first mascot, which draws nothing while its panel is hidden.
+  const uid = useId();
   const [pupilOffset, setPupilOffset] = useState({ x: 0, y: 0 });
   const [isTapped, setIsTapped] = useState(false);
 
@@ -84,16 +86,16 @@ export const PlaceholderMascot: React.FC<MascotRendererProps> = ({
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
-          <radialGradient id="mascotGlow" cx="50%" cy="40%" r="60%">
+          <radialGradient id={`${uid}mascotGlow`} cx="50%" cy="40%" r="60%">
             <stop offset="0%" stopColor="#818cf8" />
             <stop offset="70%" stopColor="#4f46e5" />
             <stop offset="100%" stopColor="#3730a3" />
           </radialGradient>
-          <linearGradient id="cheekGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+          <linearGradient id={`${uid}cheekGlow`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.5" />
             <stop offset="100%" stopColor="#fb7185" stopOpacity="0.2" />
           </linearGradient>
-          <linearGradient id="glassesFrame" x1="0%" y1="0%" x2="100%" y2="100%">
+          <linearGradient id={`${uid}glassesFrame`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#fbbf24" />
             <stop offset="100%" stopColor="#d97706" />
           </linearGradient>
@@ -105,7 +107,7 @@ export const PlaceholderMascot: React.FC<MascotRendererProps> = ({
         {/* Mascot Body: Friendly curved blob */}
         <path
           d="M 60 14 C 88 14 104 36 104 68 C 104 96 86 108 60 108 C 34 108 16 96 16 68 C 16 36 32 14 60 14 Z"
-          fill="url(#mascotGlow)"
+          fill={`url(#${uid}mascotGlow)`}
         />
 
         {/* Belly highlight */}
@@ -116,8 +118,8 @@ export const PlaceholderMascot: React.FC<MascotRendererProps> = ({
         />
 
         {/* Rosy Cheeks */}
-        <circle cx="34" cy="74" r="7" fill="url(#cheekGlow)" />
-        <circle cx="86" cy="74" r="7" fill="url(#cheekGlow)" />
+        <circle cx="34" cy="74" r="7" fill={`url(#${uid}cheekGlow)`} />
+        <circle cx="86" cy="74" r="7" fill={`url(#${uid}cheekGlow)`} />
 
         {/* EYES */}
         {isSleeping ? (
@@ -152,7 +154,7 @@ export const PlaceholderMascot: React.FC<MascotRendererProps> = ({
 
         {/* Study Glasses accessory when studying */}
         {isStudying && (
-          <g stroke="url(#glassesFrame)" strokeWidth="2.5" fill="none">
+          <g stroke={`url(#${uid}glassesFrame)`} strokeWidth="2.5" fill="none">
             <circle cx="44" cy="62" r="14" fill="#60a5fa" fillOpacity="0.15" />
             <circle cx="76" cy="62" r="14" fill="#60a5fa" fillOpacity="0.15" />
             <line x1="58" y1="62" x2="62" y2="62" />

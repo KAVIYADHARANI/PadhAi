@@ -59,6 +59,7 @@ IGNORED_DIR_PARTS = {
     "test_storage",
     "results",
     "paper1_results",  # verbatim model replies, which may contain the mascot name
+    "graphify-out",  # generated knowledge graph of this repo, gitignored
 }
 
 

@@ -94,6 +94,18 @@ describe("ChatView write actions (I7)", () => {
     expect(api.streamChatMessage).toHaveBeenCalledTimes(1);
   });
 
+  it("formats the reply and leaves the written source list to the source buttons", async () => {
+    vi.mocked(api.streamChatMessage).mockImplementationOnce(async (_c, _p, cb) => {
+      cb.onToken?.("**Key points**\n- Water moves [doc p.1]\n\n**Sources:**\n- [doc p.1] `notes.pdf`");
+      cb.onDone?.();
+    });
+    render(<ChatView course={course} />);
+    await ask("explain osmosis");
+    expect((await screen.findByText("Key points")).tagName).toBe("STRONG");
+    await waitFor(() => expect(screen.queryByText("notes.pdf")).not.toBeInTheDocument());
+    expect(screen.getByText("Water moves")).toBeInTheDocument();
+  });
+
   it("shows the error and does not resend a message that failed", async () => {
     vi.mocked(api.streamChatMessage).mockRejectedValueOnce(new Error("connection lost"));
     render(<ChatView course={course} />);
