@@ -158,7 +158,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
           {!cameraState.isEnabled ? (
             <>
               <CameraOff className="w-3.5 h-3.5 text-muted" />
-              <span className="max-sm:sr-only">Camera Off</span>
+              <span className="max-md:sr-only">Camera Off</span>
             </>
           ) : focusState === "looking_away" ? (
             <>
@@ -166,7 +166,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
               </span>
-              <span className="max-sm:sr-only">Looking Away</span>
+              <span className="max-md:sr-only">Looking Away</span>
             </>
           ) : focusState === "drowsy" ? (
             <>
@@ -174,7 +174,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
               </span>
-              <span className="max-sm:sr-only">Drowsiness Alert</span>
+              <span className="max-md:sr-only">Drowsiness Alert</span>
             </>
           ) : cameraState.isLowQuality || focusState === "uncertain" ? (
             <>
@@ -182,7 +182,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
               </span>
-              <span className="truncate max-w-[120px] max-sm:sr-only">Low Light (Presence)</span>
+              <span className="truncate max-w-[120px] max-md:sr-only">Low Light (Presence)</span>
             </>
           ) : (
             <>
@@ -190,7 +190,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
-              <span className="max-sm:sr-only">Sensor Active</span>
+              <span className="max-md:sr-only">Sensor Active</span>
             </>
           )}
 
