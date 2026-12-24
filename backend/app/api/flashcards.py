@@ -33,7 +33,7 @@ from app.api.schemas import (
 )
 from app.core.auth import get_current_user
 from app.core.quota import check_daily_llm_quota, check_rate_limit
-from app.db.models import Course, Flashcard, User
+from app.db.models import Course, Flashcard, Topic, User
 from app.db.session import get_db
 from app.learning.srs import calculate_sm2
 
@@ -67,6 +67,16 @@ async def generate_flashcards(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Course not found",
+        )
+
+    if payload.topic_id is not None and not (
+        db.query(Topic.id)
+        .filter(Topic.id == payload.topic_id, Topic.course_id == course.id)
+        .first()
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Topic not found in this course",
         )
 
     try:

@@ -290,3 +290,21 @@ def test_cross_user_isolation(client: TestClient, test_course_with_chunks: Cours
         headers=headers_user_2,
     )
     assert resp_del.status_code == 404
+
+
+def test_generate_rejects_a_topic_of_another_course(
+    client: TestClient, test_course_with_chunks: Course, db_session: Session
+):
+    other = Course(user_id=test_course_with_chunks.user_id, name="Other course")
+    db_session.add(other)
+    db_session.commit()
+    foreign = Topic(course_id=other.id, name="Not here")
+    db_session.add(foreign)
+    db_session.commit()
+    for topic_id in (foreign.id, 999_999):
+        res = client.post(
+            "/api/flashcards/generate",
+            json={"course_id": test_course_with_chunks.id, "topic_id": topic_id, "count": 1},
+            headers={"Authorization": "Bearer token_user_1"},
+        )
+        assert res.status_code == 404
