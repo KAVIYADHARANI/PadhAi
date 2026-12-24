@@ -33,7 +33,7 @@ These show the code works as written. **They are not quality measurements.** The
 | 2026-12-12 | `12cc0e5` | Frontend `tsc --noEmit`, `vite build` | clean, builds |
 | 2026-12-12 | `daff99b` branch state | Clean clone on an empty Postgres (pgvector), emulator sign-in | All 9 migrations applied (`010` added later), backend started, sign-up and signed-in calls worked, a 3-page PDF reached `ready` in 12 s |
 | 2026-12-12 | `d435cd7` | Backup and restore into a scratch database | Alembic revision and row counts matched |
-| 2026-12-24 | `90ba987` | Backend `pytest`; `ruff check` (backend and `scripts/`) | 409 passed; clean |
+| 2026-12-24 | `90ba987` | Backend `pytest`; `ruff check` (backend and `scripts/`) | 410 passed; clean |
 | 2026-12-24 | `90ba987` | Frontend `vitest`; `tsc && vite build` | 176 passed; builds |
 | 2026-12-24 | `90ba987` | Parallel requests on Postgres with a scripted fake AI (no browser) | Four roadmap clicks saved one plan, also while an upload was open; eight first buddy requests all gave 200; re-extracted topics were still there after the request |
 

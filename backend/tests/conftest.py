@@ -37,6 +37,7 @@ settings.RATE_LIMIT_CHAT_RPM = 100
 settings.RATE_LIMIT_UPLOAD_RPM = 100
 settings.RATE_LIMIT_BUDDY_RPM = 100
 
+from app.ai.recap.recap_gen import _recap_cache  # noqa: E402
 from app.core.storage import LocalStorageBackend, get_storage  # noqa: E402
 from app.db.session import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
@@ -89,6 +90,12 @@ def client(db_session: Session, tmp_path) -> Generator[TestClient, None, None]:
         yield test_client
 
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def empty_recap_cache():
+    """Every test starts again with user 1 and course 1, so a kept recap would leak."""
+    _recap_cache.clear()
 
 
 @pytest.fixture(autouse=True)
