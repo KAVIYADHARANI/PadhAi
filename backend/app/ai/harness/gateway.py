@@ -16,7 +16,7 @@ import random
 import re
 import time
 from collections.abc import Callable, Coroutine
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import httpx
@@ -319,6 +319,11 @@ class LLMGateway:
                             cb.record_failure()
                         break  # Fail over to next provider
 
+        # Limits are per model, so the fast model often still answers when the smart one cannot.
+        if "SMART" in str(request.role).upper() and settings.LLM_SMART_FALLS_BACK_TO_FAST:
+            logger.warning("Every smart model failed: using the fast model")
+            return await self.complete(replace(request, role=ModelRole.FAST))
+
         raise ProviderUnavailableError(
             f"All providers in chain [{', '.join(self.chain)}] failed. Last error: {last_error}"
         )
@@ -351,6 +356,9 @@ class LLMGateway:
         }
         if request.max_tokens is not None:
             payload["max_tokens"] = request.max_tokens
+        elif provider == "openrouter":
+            # Without a limit it reserves credit for the longest reply: 402 with a small balance.
+            payload["max_tokens"] = settings.OPENROUTER_MAX_TOKENS
         if request.response_format is not None:
             payload["response_format"] = request.response_format
         if provider == "groq" and "gpt-oss" in model:
@@ -369,8 +377,8 @@ class LLMGateway:
 
         latency_ms = (time.time() - start_time) * 1000
 
-        if res.status_code == 429:
-            raise RateLimitExceededError(f"Provider {provider} returned 429")
+        if res.status_code in (402, 429):  # no credit or over the limit: asking again does not help
+            raise RateLimitExceededError(f"Provider {provider} returned {res.status_code}")
         if res.status_code >= 500:
             raise ProviderUnavailableError(
                 f"Provider {provider} returned server error {res.status_code}"

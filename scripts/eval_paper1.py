@@ -807,6 +807,7 @@ async def run(args: argparse.Namespace, db: Session) -> Path:
     gateway = None
     if needs_llm(args):
         settings.LLM_CHAIN = args.provider.strip().lower()  # no failover to another model
+        settings.LLM_SMART_FALLS_BACK_TO_FAST = False
         gateway = LLMGateway()
         if not gateway.get_api_key(gateway.chain[0]):
             raise SetupError(f"No API key is configured for provider '{args.provider}'.")

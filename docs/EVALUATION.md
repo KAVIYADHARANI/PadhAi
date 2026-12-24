@@ -358,6 +358,7 @@ A check made on 2026-12-24 (`21c7c09`), not a Paper 1 result. The app has the 12
 - **JSON mode makes the 120b judge worse.** With Groq's JSON mode it missed both "partly" answers that it finds without it, in two tries out of two. So the app does not use JSON mode here.
 - **The app's judge was not run on all 24 cases again.** It sends the same messages as the measured one, but Groq refused more calls that day after two answers (`ai-A-007-en`: "partly"; `ai-A-013-ta`: "yes", the same as in the table).
 - **Live, with an earlier JSON-mode version:** three Tanglish dataset questions got Tanglish answers that cited the gold page and passed the judge. Before that, two of them were hidden, because the judge call came too soon after the answer for Groq's limit per minute.
+- **The backup models are weaker or unmeasured as judges.** When `gpt-oss-120b` is over its limit, OpenRouter's `llama-3.3-70b-instruct` or, last, `gpt-oss-20b` (row above) gives the verdict. Llama could not be measured: OpenRouter refused most calls (HTTP 402). On one good answer (`ai-A-015-ta`) it wrongly said "partly".
 - The script and its output were not saved.
 
 ### What to know when reading the numbers
