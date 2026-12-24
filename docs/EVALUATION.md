@@ -187,11 +187,13 @@ The Tanglish detector marked 49 of the 50 Tanglish paper questions and none of t
 | Quiz from chat | 5 questions after confirming. The first try used the wrong topic; correct after the fix |
 | Plan from chat | A new 14-day plan, then a re-plan, both after confirming |
 | "Re-plan from Mastery" | The day with a ticked task was kept; the other days were replaced |
-| Screen sizes | Dashboard and all six course tabs at 390 px, and the plan tab at 360, 640, 768 and 1024 px: no sideways scrolling after the fix |
+| Screen sizes | Dashboard, all six course tabs and all eight lesson tabs at 390 px: no sideways scrolling after the fix. The top bar with the camera on also fits at ten widths from 360 to 1024 px |
+| Lesson tutor | Answer formatted, no raw `**` marks |
+| Break pop-up | With the browser clock moved 26 minutes ahead, it showed on the quiz tab and closed when dismissed |
 
-**Bugs found and fixed:** a quiz on the wrong topic when the student used another form of the word, raw `**` marks and a repeated source list in chat answers, the Knowledge Base panel showing on every tab, and a top bar wider than phone and tablet screens.
+**Bugs found and fixed:** a quiz on the wrong topic when the student used another form of the word, raw `**` marks and a repeated source list in chat answers, the Knowledge Base panel showing on every tab, a top bar wider than phone and tablet screens, and chat asking to "replan" when there was no plan yet.
 
-**Not tested:** a real phone (only Chrome windows of that size), the lesson screen on a phone, the top bar on a phone with the camera on, the lesson tutor's new formatting, the break pop-up on other tabs (unit test only), and what 3.1 lists except re-planning and quiz and plan actions.
+**Not tested:** a real phone (only Chrome windows of that size), and what 3.1 lists except re-planning and quiz and plan actions.
 
 ---
 
