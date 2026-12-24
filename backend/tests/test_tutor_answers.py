@@ -8,7 +8,9 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.ai.guardrails.output_guard import SAFE_VERIFY_FALLBACK, check_output_guardrails
+from app.ai.harness.exceptions import ProviderUnavailableError
 from app.ai.tutor.graph import (
+    PARTLY_SUPPORTED_NOTE,
     build_answer_messages,
     finalize_answer,
     rewrite_query,
@@ -16,6 +18,7 @@ from app.ai.tutor.graph import (
     tutor_node,
 )
 from app.core.auth import get_current_user
+from app.core.config import Settings, settings
 from app.db.models import ChatMessageRecord, ChatThread, Course, User
 from app.main import app
 from app.persona.small_talk import small_talk_reply
@@ -165,7 +168,7 @@ def test_blocked_messages_are_left_out_of_the_history(client, db_session):
     assert [m["content"] for m in run.call_args.args[0]["history"]] == ["What is a mutex?", "A lock."]
 
 
-async def ask(db_session, message: str, replies: list[str], chunks=ONE_PDF):
+async def ask(db_session, message: str, replies: list[str], chunks=ONE_PDF, judge=None):
     """Run the whole graph with scripted AI replies. Returns the result and the AI mock."""
     embedder = SimpleNamespace(embed_texts=AsyncMock(return_value=[[0.0]]))
     llm = AsyncMock(side_effect=[SimpleNamespace(text=r) for r in replies])
@@ -175,7 +178,7 @@ async def ask(db_session, message: str, replies: list[str], chunks=ONE_PDF):
     ):
         state = {
             "db": db_session,
-            "gateway": SimpleNamespace(chat_completion=llm),
+            "gateway": SimpleNamespace(chat_completion=llm, complete=judge),
             "user_id": 1,
             "course_id": 1,
             "message": message,
@@ -221,3 +224,77 @@ async def test_small_talk_gets_a_reply_without_the_ai(db_session, message):
 @pytest.mark.parametrize("message", ["hi, what is a mutex?", "what is hi?", "hello world program", "ok", ""])
 def test_questions_are_not_small_talk(message):
     assert small_talk_reply(message) is None
+
+
+def scripted_judge(*verdicts: str) -> AsyncMock:
+    return AsyncMock(
+        side_effect=[SimpleNamespace(content=f'{{"support": "{v}"}}') for v in verdicts]
+    )
+
+
+@pytest.fixture
+def support_check_on(monkeypatch):
+    monkeypatch.setattr(settings, "SUPPORT_CHECK_ENABLED", True)
+
+
+@pytest.mark.asyncio
+async def test_support_check_is_off_by_default(db_session):
+    assert Settings.model_fields["SUPPORT_CHECK_ENABLED"].default is False
+    judge = scripted_judge()
+    res, _ = await ask(db_session, "What is it?", ["A lock [doc p.3]."], judge=judge)
+    assert res["grounding_status"] == "grounded" and judge.await_count == 0
+
+
+@pytest.mark.asyncio
+async def test_judge_reads_only_the_cited_pages(db_session, support_check_on):
+    judge = scripted_judge("yes")
+    replies = ["A lock [doc 2 p.3]."]
+    res, llm = await ask(db_session, "What is it?", replies, chunks=TWO_PDFS, judge=judge)
+    prompt = judge.await_args.args[0].messages[-1].content
+    assert "text of chunk 2" in prompt and "A lock." in prompt
+    assert "text of chunk 1" not in prompt and "text of chunk 3" not in prompt
+    assert res["clean_answer"] == "A lock." and llm.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_unsupported_answer_gets_one_more_try(db_session, support_check_on):
+    judge = scripted_judge("no", "yes")
+    replies = ["A lock [doc p.3].", "A lock [doc p.4]."]
+    res, _ = await ask(db_session, "What is it?", replies, judge=judge)
+    assert res["grounding_status"] == "grounded" and [s["page"] for s in res["sources"]] == [4]
+
+    judge = scripted_judge("no", "no")
+    res, llm = await ask(db_session, "What is it?", replies, judge=judge)
+    assert res["final_reply"] == res["clean_answer"] == SAFE_VERIFY_FALLBACK
+    assert res["grounding_status"] == "unverified" and res["sources"] == res["citations"] == []
+    assert llm.await_count == judge.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_partly_supported_answer_stays_with_a_note(db_session, support_check_on):
+    res, llm = await ask(
+        db_session, "What is it?", ["A lock [doc p.3]."], judge=scripted_judge("partly")
+    )
+    assert res["clean_answer"] == f"{PARTLY_SUPPORTED_NOTE}\n\nA lock."
+    assert res["final_reply"].startswith(PARTLY_SUPPORTED_NOTE) and llm.await_count == 1
+    assert [s["page"] for s in res["sources"]] == [3]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "judge",
+    [AsyncMock(side_effect=ProviderUnavailableError("down")), scripted_judge("maybe")],
+    ids=["provider down", "unreadable verdict"],
+)
+async def test_failed_judge_never_shows_the_unchecked_answer(db_session, support_check_on, judge):
+    res, llm = await ask(db_session, "What is it?", ["A lock [doc p.3]."], judge=judge)
+    assert res["final_reply"] == SAFE_VERIFY_FALLBACK and res["sources"] == []
+    assert res["grounding_status"] == "unverified" and llm.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_declines_are_not_judged(db_session, support_check_on):
+    judge = scripted_judge()
+    reply = "The uploaded materials do not cover this topic. [doc p.3]"
+    res, _ = await ask(db_session, "What is it?", [reply], judge=judge)
+    assert res["grounding_status"] == "insufficient" and judge.await_count == 0

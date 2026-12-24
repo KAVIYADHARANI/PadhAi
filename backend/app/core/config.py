@@ -202,6 +202,11 @@ class Settings(BaseSettings):
         description="Min cosine(question, course topic) to count as in-course; required if FALLBACK_ENABLED",
     )
 
+    SUPPORT_CHECK_ENABLED: bool = Field(
+        default=False,
+        description="Let MODEL_SMART check that the cited pages support each answer (extra AI calls)",
+    )
+
     @model_validator(mode="after")
     def _fallback_needs_threshold(self) -> "Settings":
         if self.FALLBACK_ENABLED and self.FALLBACK_SCOPE_THRESHOLD is None:

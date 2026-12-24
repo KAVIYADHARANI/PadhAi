@@ -19,7 +19,8 @@ Security & Grounding Guarantees:
    FALLBACK_ENABLED is true and the question is in the course's scope: then one labelled
    general-knowledge answer without citations (see fallback.py).
 5. An answer must cite, and its [doc p.N] citations must map to retrieved source chunks;
-   any other answer falls back to a safe "could not verify" message.
+   any other answer falls back to a safe "could not verify" message. With SUPPORT_CHECK_ENABLED
+   a second AI call also checks that the cited pages support the answer (see support_check.py).
 6. Guardrail events recorded to DB with layer, rule, action — NO message/document text.
 7. Router classifies queries via UI intent -> rules -> cache -> fast LLM, ensuring
    write agents require confirmation when confidence < ROUTER_CONFIRM_BELOW.
@@ -42,11 +43,13 @@ from app.ai.guardrails.input_guard import (
 )
 from app.ai.guardrails.integrity_guard import check_academic_integrity
 from app.ai.guardrails.output_guard import (
+    SAFE_VERIFY_FALLBACK,
     SOURCES_SECTION_PATTERN,
     check_output_guardrails,
     document_numbers,
     is_model_decline,
 )
+from app.ai.guardrails.support_check import judge_support
 from app.ai.harness.exceptions import HarnessError
 from app.ai.harness.gateway import LLMGateway
 from app.ai.insights.insights_gen import generate_insights_summary
@@ -83,6 +86,14 @@ CITATION_RETRY_PROMPT = (
     '"The uploaded materials do not cover this topic." Do not mention this message.'
 )
 
+SUPPORT_RETRY_PROMPT = (
+    "The pages you cited do not support your answer. Write the answer again, use only what the "
+    "study materials say, and cite the page that each claim really comes from, in the format given "
+    "above. If the materials do not support an answer, begin with exactly: "
+    '"The uploaded materials do not cover this topic." Do not mention this message.'
+)
+PARTLY_SUPPORTED_NOTE = "Note: parts of this answer may not be in your notes. Check the cited pages."
+
 
 class TutorState(TypedDict, total=False):
     """Execution state flowing through the orchestrator graph."""
@@ -118,6 +129,7 @@ class TutorState(TypedDict, total=False):
     tone: str
     retrieved_chunks: list[SearchResult]
     raw_response: str
+    partly_supported: bool
     clean_answer: str
     final_reply: str
     citations: list[str]
@@ -470,6 +482,22 @@ async def _fallback_reply(
     }
 
 
+async def _answer_support(gateway: LLMGateway, answer: str, chunks: list[SearchResult]) -> str:
+    """'uncited' (guard_out rejects it), 'yes', 'partly', 'no', or 'failed' (the judge gave no verdict)."""
+    checked = check_output_guardrails(answer, chunks)
+    if not checked.is_grounded:
+        return "uncited"
+    cited = {(s["document_id"], s["page"]) for s in checked.sources}
+    if not settings.SUPPORT_CHECK_ENABLED or not cited or is_model_decline(checked.clean_answer):
+        return "yes"
+    pages = [c.text for c in chunks if (c.document_id, c.page) in cited]
+    try:
+        return await judge_support(gateway, checked.clean_answer, pages)
+    except HarnessError as exc:
+        logger.warning("Support check failed: %s", type(exc).__name__)
+        return "failed"
+
+
 async def tutor_node(state: TutorState) -> dict[str, Any]:
     """Retrieval, sufficiency gating, and grounded answer generation."""
     db: Session = state["db"]
@@ -593,24 +621,42 @@ async def tutor_node(state: TutorState) -> dict[str, Any]:
     )
     answer = llm_res.text
 
-    # 6. A good answer can lack its citations: ask once more. guard_out still decides.
-    if answer.strip() and not check_output_guardrails(answer, results).is_grounded:
-        records.append(
-            GuardrailAuditRecord(layer="output", rule="citation_retry", action="asked_again")
-        )
+    # 6. A good answer can lack its citations or cite the wrong page: ask once more.
+    support = await _answer_support(gateway, answer, results)
+    if answer.strip() and support in ("uncited", "no"):
+        rule = "citation_retry" if support == "uncited" else "support_retry"
+        retry_prompt = CITATION_RETRY_PROMPT if support == "uncited" else SUPPORT_RETRY_PROMPT
+        records.append(GuardrailAuditRecord(layer="output", rule=rule, action="asked_again"))
         try:
             retry = await gateway.chat_completion(
                 messages=[
                     *messages,
                     {"role": "assistant", "content": answer},
-                    {"role": "user", "content": CITATION_RETRY_PROMPT},
+                    {"role": "user", "content": retry_prompt},
                 ],
                 role="smart",
                 temperature=0.2,
             )
-            answer = retry.text or answer
+            if retry.text:
+                answer = retry.text
+                support = await _answer_support(gateway, answer, results)
         except HarnessError as exc:
             logger.warning("Citation retry failed: %s", type(exc).__name__)
+
+    if support in ("partly", "no", "failed"):
+        records.append(GuardrailAuditRecord(layer="output", rule="support_check", action=support))
+    if support in ("no", "failed"):
+        return {
+            "is_sufficient": True,
+            "grounding_status": "unverified",
+            "final_reply": SAFE_VERIFY_FALLBACK,
+            "clean_answer": SAFE_VERIFY_FALLBACK,
+            "citations": [],
+            "sources": [],
+            "tone": chosen_tone,
+            "retrieved_chunks": results,
+            "audit_records": records,
+        }
 
     return {
         "is_sufficient": True,
@@ -618,6 +664,7 @@ async def tutor_node(state: TutorState) -> dict[str, Any]:
         "tone": chosen_tone,
         "retrieved_chunks": results,
         "raw_response": answer,
+        "partly_supported": support == "partly",
         "audit_records": records,
     }
 
@@ -647,6 +694,9 @@ def guard_out_node(state: TutorState) -> dict[str, Any]:
         grounding_status = final["grounding_status"]
         sufficient_override = final.get("is_sufficient")
         records.extend(final["audit_records"])
+        if state.get("partly_supported"):
+            final_reply = f"{PARTLY_SUPPORTED_NOTE}\n\n{final_reply}"
+            clean_answer = f"{PARTLY_SUPPORTED_NOTE}\n\n{clean_answer}"
 
     # Persist all audit events without text
     for r in records:
