@@ -36,6 +36,8 @@ These show the code works as written. **They are not quality measurements.** The
 | 2026-12-24 | `90ba987` | Backend `pytest`; `ruff check` (backend and `scripts/`) | 410 passed; clean |
 | 2026-12-24 | `90ba987` | Frontend `vitest`; `tsc && vite build` | 176 passed; builds |
 | 2026-12-24 | `90ba987` | Parallel requests on Postgres with a scripted fake AI (no browser) | Four roadmap clicks saved one plan, also while an upload was open; eight first buddy requests all gave 200; re-extracted topics were still there after the request |
+| 2026-12-24 | `c501f86` | Backend `pytest`; `ruff check` (backend and `scripts/`) | 423 passed; clean |
+| 2026-12-24 | `c501f86` | Frontend `vitest`; `tsc && vite build` | 178 passed; builds |
 
 Notable test groups:
 
@@ -313,8 +315,18 @@ All options and definitions are in the header of each script. Runs are saved in 
 
 In `--purpose full` runs, an identical request (same model, settings and text) is sent only once. The answer is kept in `paper1_results/saved_answers.jsonl` and reused by later runs, marked `reused`. This keeps the runs within Groq's free limit of 200,000 tokens a day per model ([Groq rate limits](https://console.groq.com/docs/rate-limits), read on 2026-12-13). If the limit is reached, continue the next day with `--resume`.
 
+### Follow-up search
+
+A check of the app made on 2026-12-24 (`c501f86`), not a Paper 1 result. It used the 60 answerable (A) questions, the real BGE-M3 model and Postgres, and no AI calls. It counts how often a gold page is among the 6 chunks. The script and its output were not saved.
+
+| Message | Earlier question | Message only | With the earlier question (now used) |
+|---|---|---|---|
+| "Explain that more" or "Can you give an example of it?" | The dataset question | 17 / 60 | 56 / 60 |
+| The dataset question | Another question of the course, chosen at random | 59 / 60 | 59 / 60 |
+
 ### What to know when reading the numbers
 
+- **The runs used an older answer check.** Until 2026-12-24 an answer without any citation counted as grounded; now it counts as `unverified`. The saved runs hold no grounded answer without a citation, so this rule would not have changed them. The prompt for one PDF without chat history is the same as before.
 - **The harness computes the keyword index in the query; the app reads `chunks.tsv`** ([PROJECT_CONTEXT.md §4.4](PROJECT_CONTEXT.md#44-hybrid-search)). Both index the heading and text, so the `english` hybrid condition matches the app once migration `012` is applied. Without it, the app matches the **vector** condition.
 - **Keyword search needs every word to match.** `plainto_tsquery` joins all words with AND, so a full question finds little, above all with the `simple` config or in Tanglish. It is a weaker baseline than BM25.
 - **The scope check only knows the uploaded units.** Topics are made from the uploaded PDF, not from the syllabus. A G question about a withheld unit may look off-topic to it.

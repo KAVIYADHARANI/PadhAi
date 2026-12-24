@@ -73,7 +73,7 @@ Status words:
 | Topic grouping | Group chunks into syllabus topics | A fast AI model groups chunks; if it fails, a rule groups them by heading and the UI shows a notice. | Working (browser run used the AI path; fallback covered by unit tests) | `backend/app/ai/topics/topic_grouping.py` |
 | Tutor chat ("Ask Parama-AI") | Answer questions from the notes, with page citations | Hybrid search, sufficiency check, AI answer, citation check. See [4.4](#44-hybrid-search) to [4.6](#46-citation-checking). | Partly working. Answers and the off-notes decline worked in the browser run. The sufficiency check never blocks in practice ([4.5](#45-sufficiency-check)). Citations from a 17-page PDF and the source-free decline were seen in the [second browser run](EVALUATION.md#31-second-browser-run-2026-12-23). | `backend/app/ai/tutor/graph.py`, `backend/app/api/chat.py` |
 | Chat routing and actions | Send a chat message to the right helper; let chat create quizzes, flashcards or plans after the student confirms | Rules first, then a fast AI classifier. "Write" actions always ask for confirmation. | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23): flashcards made from chat after confirming, progress report; [third run](EVALUATION.md#32-third-browser-run-2026-12-24): quiz and plan). If a topic name does not match a course topic, the weakest topic is used and the reply says so. | `backend/app/ai/router/`, `backend/app/ai/tutor/graph.py` |
-| Quiz | Multiple-choice questions from the notes | A smart AI model writes questions from a topic's chunks; code checks that each answer is one of the options and each question cites real chunks. | Working (browser run: 5 questions in 13.7 s, attempts saved) | `backend/app/ai/quiz/quiz_gen.py`, `backend/app/api/quizzes.py` |
+| Quiz | Multiple-choice questions from the notes | A smart AI model writes questions from 10 of a topic's chunks; the next new questions use the chunks after those; code checks that each answer is one of the options and each question cites real chunks. | Working (browser run: 5 questions in 13.7 s, attempts saved) | `backend/app/ai/quiz/quiz_gen.py`, `backend/app/api/quizzes.py` |
 | Mastery and weak topics | Score each topic and rank weak ones | Fixed formulas ([4.7](#47-mastery-score), [4.8](#48-weak-topics)). | Working in tests; scores were saved in the browser run | `backend/app/learning/mastery.py`, `weak_topics.py` |
 | Flashcards | Question/answer cards with review dates | AI writes cards; duplicates are removed; SM-2 schedules reviews ([4.9](#49-sm-2-spaced-repetition)). | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23)) | `backend/app/ai/flashcards/flashcard_gen.py`, `backend/app/learning/srs.py` |
 | Study plan (roadmap) | Day-by-day plan | A fixed planner decides days, topics and minutes ([4.10](#410-study-planner)); AI only writes titles and descriptions. | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23)) | `backend/app/learning/planner.py`, `backend/app/ai/roadmap/roadmap_gen.py` |
@@ -201,24 +201,27 @@ sufficient = (best RRF score >= RETRIEVAL_MIN_SCORE) OR (best dense similarity >
 
 There is no default threshold: the app refuses to start if the fallback is on without one. Because the check above never blocks, turning the fallback on changes almost nothing until the check itself is recalibrated.
 
+**Follow-up questions.** The last 3 questions and replies of the course chat (at most 600 characters each) go into the prompt as context, not as evidence. The search also runs a second time with the earlier questions added, and its best 2 new chunks take the last 2 of the 6 places. So "explain that more" finds the pages of the question before it ([check](EVALUATION.md#follow-up-search)). Blocked messages are left out. The chat inside a lesson does not send its earlier messages.
+
 ### 4.6 Citation checking
 
 File: `backend/app/ai/guardrails/output_guard.py` (plus `guard_out_node` in `backend/app/ai/tutor/graph.py`).
 
-The tutor prompt asks the model to cite pages as `[doc p.N]`. Each chunk is sent inside `<document_chunk … page="N" untrusted="…">` tags. The output check then works like this:
+The tutor prompt asks the model to cite pages as `[doc p.N]`. Each chunk is sent inside `<document_chunk … page="N" untrusted="…">` tags. If the chunks come from several PDFs, each PDF gets a number and the model cites `[doc K p.N]` instead. The output check then works like this:
 
 1. **Clean.** Remove Markdown images, web links (the link text is kept), bare URLs and HTML tags.
 2. **Find citations.** Match `[doc p.N]` or `[p.N]`, and ranges and lists such as `[doc p.1-2]` and `[doc p.1, doc p.2]`.
-3. **Compare pages.** Compare cited page numbers with the page numbers of the retrieved chunks.
+3. **Compare pages.** Compare the cited pages (and PDF numbers) with the retrieved chunks. A citation without a PDF number matches every PDF that has the page.
+   - If the answer cites **nothing**, replace it with the same "could not verify" text. A decline (step 5) needs no citation.
    - If the answer cites pages and **none** of them were retrieved, replace the whole answer with "I could not verify this answer against the source documents."
    - If **some** cited pages were not retrieved, drop those and keep the rest.
-4. **Build sources.** List one source per page: document name, page, chunk ID and a 280-character excerpt. A "Sources" list is added to the reply.
+4. **Build sources.** List one source per PDF and page: document name, page, chunk ID and a 280-character excerpt. A "Sources" list is added to the reply.
 5. **Model decline.** If the answer starts with "The uploaded materials do not cover/contain…", remove all citations and sources and mark it "insufficient" (commit `12cc0e5`).
 
 **What this check does not do:**
 
-- It compares **page numbers only**. It does not check the document, or that the sentence really says what the page says.
-- If the answer has **no** citations, every retrieved page is listed as a source and the answer is marked "grounded". This is a known weakness ([7](#7-known-limitations)).
+- It does not check that the sentence really says what the page says.
+- One correct citation is enough for the whole answer. Other sentences without a citation are not marked.
 
 **Other safety checks** (`backend/app/ai/guardrails/`):
 
@@ -471,7 +474,7 @@ The in-app privacy page is `frontend/src/pages/PrivacyPage.tsx`.
 **Retrieval and answers**
 
 1. The sufficiency check never blocks in practice ([4.5](#45-sufficiency-check)), and keyword search needs every word of the question to match ([4.4](#44-hybrid-search)).
-2. The citation check compares page numbers only. An answer with no citations is still marked grounded ([4.6](#46-citation-checking)).
+2. The citation check looks at pages, not at meaning: it does not check that the page supports the sentence ([4.6](#46-citation-checking)). A correct answer without any citation is hidden, and so is a friendly reply to "hi" if the model does not cite.
 3. Documents uploaded before commit `ff5c861` keep their old chunks, which can carry the wrong page number. Re-upload them.
 
 4. Tanglish questions are found by a word list (`TANGLISH_WORDS` in `backend/app/persona/prompt_builder.py`). A spelling that is not in the list can still get an English answer.
