@@ -341,6 +341,22 @@ A check of the app made on 2026-12-24 (`c501f86`), not a Paper 1 result. It used
 | "Explain that more" or "Can you give an example of it?" | The dataset question | 17 / 60 | 56 / 60 |
 | The dataset question | Another question of the course, chosen at random | 59 / 60 | 59 / 60 |
 
+### Citation support
+
+A check made on 2026-12-24 (`21c7c09`), not a Paper 1 result. **Nothing in the app uses it yet.** Question: can code or an AI model notice that the cited page does not support the answer? It used the 18 answers in `paper1_data/ratings_sample40.csv`. Both raters gave "yes" to 14 of them; the other 4 are listed in the table. "Swapped" cases are **constructed**: a "yes" answer, made to cite another retrieved page that is neither cited nor a gold page.
+
+| Check | False alarms on the 14 | `fpga-A-009-ta` (no, no) | `fpga-A-002-ta` (partly, partly) | `ai-A-007-en` (yes, partly) | `ai-A-013-ta` (yes, partly) | Swapped found |
+|---|---|---|---|---|---|---|
+| Shared words, no AI | 1 | found | missed | missed | missed | 61 / 62 |
+| BGE-M3 similarity, no AI | 1 | found | missed | missed | found | 61 / 62 |
+| Both of these agree, no AI | 0 | found | missed | missed | missed | 60 / 62 |
+| AI judge, Groq `openai/gpt-oss-120b` | 0 | found | found | found | missed | 6 / 6 |
+| AI judge, Groq `openai/gpt-oss-20b` | 1 | found | missed | missed | missed | 6 / 6 |
+
+- The checks without AI flag an answer when an uncited retrieved page matches it better than every cited page. No threshold was tuned. They can find a wrong page number, not a claim that is on no page.
+- **Too small to prove a check works.** Only one real answer has a clear "no". The combined rule was chosen after seeing the first two rows. All 18 answers were written in English by `gpt-oss-20b`, so Tanglish answers were not tested.
+- The script and its output were not saved.
+
 ### What to know when reading the numbers
 
 - **The runs used an older answer check.** Until 2026-12-24 an answer without any citation counted as grounded; now it counts as `unverified`. The saved runs hold no grounded answer without a citation, so this rule would not have changed them. The prompt for one PDF without chat history is the same as before.
