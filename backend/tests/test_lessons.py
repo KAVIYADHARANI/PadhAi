@@ -773,3 +773,10 @@ def test_ai_failure_reaches_the_browser_as_a_readable_error(
     assert res.status_code == 503
     assert res.headers["access-control-allow-origin"] == "http://localhost:5173"
     assert "groq" not in res.json()["detail"]
+
+    # No API key at all (the test settings): say so, trying again does not help.
+    res = client.post(
+        f"/api/courses/{course.id}/roadmap/{item.id}/tasks/d1_t1/lesson", headers=auth_headers_user1
+    )
+    assert res.status_code == 400
+    assert "API key" in res.json()["detail"]

@@ -12,7 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.ai.embedding.embedder import validate_embedding_config
-from app.ai.harness.exceptions import HarnessError
+from app.ai.harness.exceptions import AuthenticationError, HarnessError
 from app.ai.harness.usage import llm_usage_scope
 from app.api import buddy as api_buddy
 from app.api import chat as api_chat
@@ -110,6 +110,8 @@ async def log_request_timing(request: Request, call_next):
 async def ai_call_failed(request: Request, exc: HarnessError) -> JSONResponse:
     """Without a handler the 500 has no CORS headers and the browser shows a network error."""
     logger.error("AI call failed: %s", type(exc).__name__)
+    if isinstance(exc, AuthenticationError):  # no API key set: waiting does not help
+        return JSONResponse(status_code=400, content={"detail": str(exc)})
     return JSONResponse(
         status_code=503,
         content={"detail": "The AI could not answer just now. Please try again in a minute."},
