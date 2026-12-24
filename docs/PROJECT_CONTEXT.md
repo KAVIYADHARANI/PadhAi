@@ -492,24 +492,22 @@ The in-app privacy page is `frontend/src/pages/PrivacyPage.tsx`.
 **Chat**
 
 8. Chat "streaming" is simulated. The full answer is made first, then sent word by word.
-9. Replying "yes" to the fixed refusal ("…answer from general knowledge?") does not work. Nothing remembers the earlier question. The optional fallback ([4.5](#45-sufficiency-check)) answers directly and does not use this "yes".
 
 **Learning features**
 
-10. Lesson self-check scores update the lesson's progress, not topic mastery (the browser calculates them).
+9. Lesson self-check scores update the lesson's progress, not topic mastery (the browser calculates them).
 
 **Buddy**
 
-11. All buddy lines are marked `reviewed_by: "pending"`. A native-speaker review is not done.
-12. The mascot is a placeholder drawing. The Rive artwork is not made.
-13. Focus and drowsiness thresholds have not been checked against real people.
+10. All buddy lines are marked `reviewed_by: "pending"`. A native-speaker review is not done.
+11. The mascot is a placeholder drawing. The Rive artwork is not made.
+12. Focus and drowsiness thresholds have not been checked against real people.
 
 **Operations**
 
-14. Each AI provider is limited to 60 requests per minute in code, not read from settings.
-15. The frontend tests are not run in CI (CI runs the type check and build only).
-16. The backend Docker image does not include local embeddings ([OPERATIONS.md](OPERATIONS.md#2-limits-of-the-current-code-that-affect-hosting)).
-17. Brand name clearance (trademark, domains) is not done ([OPERATIONS.md](OPERATIONS.md#7-before-a-public-launch)).
+13. Each AI provider is limited to 60 requests per minute in code, not read from settings.
+14. The backend Docker image does not include local embeddings ([OPERATIONS.md](OPERATIONS.md#2-limits-of-the-current-code-that-affect-hosting)).
+15. Brand name clearance (trademark, domains) is not done ([OPERATIONS.md](OPERATIONS.md#7-before-a-public-launch)).
 
 ---
 
@@ -526,7 +524,6 @@ Taken from the limitations above. **No plans or order have been decided.** This 
 - Commission the Rive mascot artwork.
 - Validate focus and drowsiness signals with real users, with consent.
 - Consider FSRS instead of SM-2 (`srs.py` is built so it can be swapped).
-- Run the frontend tests in CI.
 
 ---
 

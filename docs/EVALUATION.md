@@ -219,7 +219,7 @@ The Tanglish detector marked 49 of the 50 Tanglish paper questions and none of t
 
 ## 4. Not measured
 
-- Retrieval quality with the real embedder (BGE-M3) on Postgres and pgvector.
+- Retrieval quality beyond the two courses of the [Paper 1 evaluation](#7-paper-1-evaluation).
 - Answer correctness and faithfulness: whether answers say only what the notes say.
 - Citation accuracy after the `ff5c861` fix (pages were seen in a browser, not checked one by one).
 - The refusal rate on unanswerable questions with real retrieval. Given the finding above, it is expected to depend entirely on the AI model.
@@ -235,6 +235,8 @@ The Tanglish detector marked 49 of the 50 Tanglish paper questions and none of t
 ---
 
 ## 5. What is still missing for a paper
+
+This list was written before the [Paper 1 evaluation](#7-paper-1-evaluation), which now covers part of items 1 to 4 and 6, for two courses.
 
 1. **A real retrieval dataset.** Real course PDFs (with permission), questions written by people who did not write the code, expected pages, and unanswerable questions. None exists yet. The current `eval/retrieval_set.json` (30 items) has an unknown source, so it should not be used as paper evidence.
 2. **A valid retrieval run.** BGE-M3, Postgres with pgvector, the current chunker. Report Hit@k, MRR and top-1 page accuracy, with the commit and a saved result file.
