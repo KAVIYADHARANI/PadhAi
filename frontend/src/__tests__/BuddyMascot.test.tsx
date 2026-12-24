@@ -36,6 +36,18 @@ describe("Study Companion Mascot and UI", () => {
     expect(container.querySelector("svg")).toBeInTheDocument();
   });
 
+  it("gives each mascot its own gradients, so hiding one does not blank the others", () => {
+    const { container } = render(
+      <>
+        <PlaceholderMascot state="idle" />
+        <PlaceholderMascot state="idle" />
+      </>
+    );
+    const ids = [...container.querySelectorAll("[id]")].map((el) => el.id);
+    expect(ids).toHaveLength(6);
+    expect(new Set(ids).size).toBe(6);
+  });
+
   it("renders Buddy component with Pomodoro status and opens quick-action menu", () => {
     const handleQuizNav = vi.fn();
     render(<Buddy courseId={1} onNavigateToQuiz={handleQuizNav} />);
@@ -75,7 +87,7 @@ describe("Study Companion Mascot and UI", () => {
 
   it("offers flashcards after two misses on a topic and navigates on click", () => {
     const handleFlashcardsNav = vi.fn();
-    const { rerender } = render(
+    const { container, rerender } = render(
       <Buddy courseId={1} onNavigateToFlashcards={handleFlashcardsNav} />
     );
 
@@ -99,6 +111,8 @@ describe("Study Companion Mascot and UI", () => {
 
     // Verify modal appeared with flashcard offer
     expect(screen.getByText("Review with Flashcards?")).toBeInTheDocument();
+    // Drawn outside the companion, which the course page hides on other tabs.
+    expect(container).not.toContainElement(screen.getByText("Review with Flashcards?"));
     expect(screen.getByText("Review flashcards")).toBeInTheDocument();
 
     // Click "Review flashcards"

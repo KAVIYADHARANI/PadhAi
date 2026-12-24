@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { MASCOT_NAME } from "../../brand";
 import { getBuddyLine, PersonaPackName } from "../../buddy/lines";
 import { ActiveReminder, reminderManager } from "../../buddy/reminderManager";
@@ -410,8 +411,9 @@ export const Buddy: React.FC<BuddyProps> = ({
         </div>
       )}
 
-      {/* Break Time Banner / Active Suggestion Modal */}
-      {snapshot.active_suggestion && (
+      {/* Break Time Banner / Active Suggestion Modal.
+          In a portal, so it still shows when the course page hides this panel on other tabs. */}
+      {snapshot.active_suggestion && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in">
           <div className="bg-surface border border-line rounded-2xl p-6 max-w-sm w-full shadow-dropdown space-y-4">
             <div className="flex items-start gap-3">
@@ -446,7 +448,8 @@ export const Buddy: React.FC<BuddyProps> = ({
               ))}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* In-Break Active View */}
