@@ -41,7 +41,11 @@ from app.ai.guardrails.input_guard import (
     check_input_guardrails,
 )
 from app.ai.guardrails.integrity_guard import check_academic_integrity
-from app.ai.guardrails.output_guard import check_output_guardrails, is_model_decline
+from app.ai.guardrails.output_guard import (
+    check_output_guardrails,
+    document_numbers,
+    is_model_decline,
+)
 from app.ai.harness.gateway import LLMGateway
 from app.ai.insights.insights_gen import generate_insights_summary
 from app.ai.router.router import format_confirmation_chip, route_message
@@ -319,10 +323,13 @@ def build_answer_messages(
 ) -> tuple[list[dict[str, str]], str]:
     """Build the grounded tutor prompt. Returns the chat messages and the chosen tone."""
     formatted_chunks: list[str] = ["<study_material>"]
+    numbers = document_numbers(results)
+    several = len(numbers) > 1  # two PDFs can share a page number, so the tag must name the PDF
     for chunk in results:
+        doc = f'doc="{numbers[chunk.document_id]}" ' if several else ""
         untrusted_str = "true" if chunk.injection_flag else "false"
         formatted_chunks.append(
-            f'<document_chunk id="{chunk.chunk_id}" document="{chunk.document_name or ""}" '
+            f'<document_chunk id="{chunk.chunk_id}" {doc}document="{chunk.document_name or ""}" '
             f'page="{chunk.page}" heading="{chunk.heading_path or ""}" untrusted="{untrusted_str}">\n'
             f"{chunk.text}\n"
             f"</document_chunk>"
@@ -338,6 +345,11 @@ def build_answer_messages(
     if language:
         # is_model_decline looks for the English sentence.
         language += " If the materials do not cover it, still begin with the exact English sentence from the rules."
+    token = (
+        "[doc K p.N] (it replaces [doc p.N]), where K is the doc attribute and N is"
+        if several
+        else "[doc p.N], where N is"
+    )
     integrity_block = f"{integrity_directive}\n\n" if integrity_directive else ""
     user_prompt = (
         f"{integrity_block}{context_block}\n\n"
@@ -345,7 +357,7 @@ def build_answer_messages(
         f"Answer the question thoroughly, clearly, and concisely using the study materials above. "
         f"Do not invent facts or extrapolate beyond what is supported. "
         f"Write in clean, natural paragraphs. After each claim, cite the page it came from "
-        f"using the exact token [doc p.N], where N is the page attribute of the supporting "
+        f"using the exact token {token} the page attribute of the supporting "
         f"document_chunk. Only cite pages that appear in the study materials above."
         f"{language}"
     )

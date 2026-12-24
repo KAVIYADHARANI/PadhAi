@@ -57,6 +57,20 @@ describe("API Service Client", () => {
     expect(capturedUrl).toContain(`tz=${encodeURIComponent(browserTz)}`);
   });
 
+  it("reads the PDF names of a saved reply back from its source list", async () => {
+    const content =
+      "Cells divide.\n\n**Sources:**\n- [doc p.3] `bio.pdf` — Page 3\n- [doc p.3] `lab (1).pdf` — Page 3";
+    const messages = [{ role: "user", content: "Why?" }, { role: "assistant", content }];
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({ messages }) });
+
+    const history = await api.getChatHistory(1);
+    expect(history.messages[0].sources).toBeUndefined();
+    expect(history.messages[1].sources).toEqual([
+      { document_name: "bio.pdf", page: 3 },
+      { document_name: "lab (1).pdf", page: 3 },
+    ]);
+  });
+
   it("sends request without Authorization header when no user is signed in", async () => {
     vi.mocked(firebaseService.getAuthToken).mockResolvedValueOnce(null);
 

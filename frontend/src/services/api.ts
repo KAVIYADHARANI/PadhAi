@@ -20,6 +20,7 @@ import {
   RoadmapProgress,
   Topic,
   User,
+  SourceReference,
 } from "../types";
 import { getAuthToken } from "./firebase";
 
@@ -103,6 +104,14 @@ async function request<T>(
   }
 
   return response.json();
+}
+
+/** The sources in a saved reply's list: "- [doc p.3] `notes.pdf` — Page 3" (output_guard.py). */
+function readSources(reply: string): SourceReference[] {
+  return [...reply.matchAll(/^- \[doc p\.(\d+)\] `(.+)` — Page \d+$/gm)].map(([, page, name]) => ({
+    document_name: name,
+    page: Number(page),
+  }));
 }
 
 export const api = {
@@ -226,7 +235,12 @@ export const api = {
 
   // Chat / Assistant
   async getChatHistory(courseId: number): Promise<ChatHistoryResponse> {
-    return request<ChatHistoryResponse>(`/api/courses/${courseId}/chat/history`);
+    const history = await request<ChatHistoryResponse>(`/api/courses/${courseId}/chat/history`);
+    // The server saves the source list as text only: read the PDF names back from it.
+    const messages = history.messages.map((msg) =>
+      msg.role === "assistant" ? { ...msg, sources: readSources(msg.content) } : msg
+    );
+    return { ...history, messages };
   },
 
   async streamChatMessage(

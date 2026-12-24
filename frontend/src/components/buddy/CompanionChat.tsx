@@ -621,7 +621,10 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                       <BookOpen className="w-2.5 h-2.5 text-primary" />
                       Sources:
                     </span>
-                    {msg.citations.map((cite, cIdx) => (
+                    {(msg.sources?.length
+                      ? msg.sources.map((src) => `${src.document_name} p.${src.page}`)
+                      : msg.citations
+                    ).map((cite, cIdx) => (
                       <span
                         key={cIdx}
                         className="px-1.5 py-0.5 rounded bg-primary-light border border-primary/20 text-[10px] font-medium text-primary"
