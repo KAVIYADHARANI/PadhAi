@@ -73,3 +73,6 @@ desktop.ini
 eval/buddy_recordings/
 eval/results/
 storage/
+
+# Generated knowledge graph (/graphify)
+graphify-out/
