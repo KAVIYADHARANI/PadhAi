@@ -2,7 +2,7 @@
 
 SECURITY RULES:
 1. Every cited page must map to a retrieved chunk's page.
-2. If citations fail verification (e.g. hallucinated pages), return the safe fallback:
+2. If citations are missing or fail verification (e.g. hallucinated pages), return the safe fallback:
    "I could not verify this answer against the source documents."
 3. Strip external URLs, images, and HTML.
 4. Clean answer body: remove inline citation markers like [doc p.N] from paragraph text.
@@ -48,6 +48,27 @@ SOURCES_SECTION_PATTERN = re.compile(
 
 SAFE_VERIFY_FALLBACK = "I could not verify this answer against the source documents."
 EXCERPT_MAX_CHARS = 280
+
+# An optional greeting, then the decline in English or Tanglish ("... notes la illa").
+_MODEL_DECLINE_RE = re.compile(
+    r"^\W*"
+    r"(?:(?:hi|hey|hello|vanakkam|sorry|unfortunately|aiyo|hmm|seri|ok(?:ay)?|boss|"
+    r"(?:good|great|nice|super|semma) question)\b[^.,:!?\n]{0,60}\W*){0,3}"
+    r"(?:(?:the |your |these )?(?:uploaded )?(?:study )?(?:materials?|notes|documents?) "
+    r"(?:do(?:es)? not|don['’]t|doesn['’]t) (?:cover|contain|include|mention)\b"
+    r"|[^.!?\n]{0,60}\b(?:materials?|notes|documents?|pdf)[ -]?la\b[^.!?\n]{0,60}"
+    r"\b(?:illa(?:i|ye)?|cover (?:aagala|pannala))(?: (?:pa|da|boss))?\s*(?:[.,!?\n]|$))",
+    re.IGNORECASE,
+)
+
+
+def is_model_decline(answer: str) -> bool:
+    """True when the answer opens by saying the notes do not cover the question.
+
+    Only the opening is checked, so an answer that covers part of a question and
+    mentions a gap later is not treated as a decline.
+    """
+    return bool(_MODEL_DECLINE_RE.match(answer or ""))
 
 
 def cited_pages(text: str) -> set[int]:
@@ -137,12 +158,14 @@ def check_output_guardrails(
     valid_pages = unique_pages.intersection(retrieved_pages)
     invalid_pages = unique_pages - retrieved_pages
 
-    # If the reply made explicit citations, but NONE of them exist in retrieved chunks:
-    if unique_pages and not valid_pages:
+    # Nothing the student can check: no cited page was retrieved, or no page was cited at all.
+    # A decline needs no citation, and without chunks there is nothing to cite.
+    uncited = not unique_pages and retrieved_chunks and not is_model_decline(sanitized)
+    if uncited or (unique_pages and not valid_pages):
         audit_records.append(
             GuardrailAuditRecord(
                 layer="output",
-                rule="citation_validation",
+                rule="citation_missing" if uncited else "citation_validation",
                 action="unverified_fallback",
             )
         )
@@ -164,7 +187,7 @@ def check_output_guardrails(
             )
         )
 
-    citations_list = [f"[doc p.{p}]" for p in sorted(valid_pages)] if valid_pages else []
+    citations_list = [f"[doc p.{p}]" for p in sorted(valid_pages)]
 
     # 3. Separate answer body from citations: remove inline citation brackets
     # Remove any pre-existing Sources section in the raw LLM output to avoid duplicates
@@ -178,13 +201,10 @@ def check_output_guardrails(
     clean_body = re.sub(r"[ \t]{2,}", " ", clean_body).strip()
 
     # 4. Build structured sources from retrieved chunks
-    target_pages = (
-        valid_pages if valid_pages else (unique_pages if unique_pages else retrieved_pages)
-    )
     structured_sources: list[dict[str, Any]] = []
     seen_sources: set[tuple[int, int]] = set()
 
-    for p in sorted(target_pages):
+    for p in sorted(valid_pages):
         matching = [c for c in retrieved_chunks if c.page == p]
         if matching:
             c = matching[0]
@@ -203,10 +223,6 @@ def check_output_guardrails(
                     }
                 )
 
-    # If no explicit citations were cited, also ensure citations_list has retrieved pages
-    if not citations_list and structured_sources:
-        citations_list = [f"[doc p.{s['page']}]" for s in structured_sources]
-
     # 5. Format standardized Sources section at the bottom of clean_reply
     if structured_sources:
         source_lines = [
@@ -214,9 +230,6 @@ def check_output_guardrails(
             for s in structured_sources
         ]
         sources_section = "\n\n**Sources:**\n" + "\n".join(source_lines)
-        clean_reply = f"{clean_body}{sources_section}"
-    elif citations_list:
-        sources_section = "\n\n**Sources:**\n" + "\n".join(f"- {c}" for c in citations_list)
         clean_reply = f"{clean_body}{sources_section}"
     else:
         clean_reply = clean_body

@@ -18,8 +18,8 @@ Security & Grounding Guarantees:
 4. If retrieval is insufficient, returns fixed refusal with 0 MODEL_SMART calls, unless
    FALLBACK_ENABLED is true and the question is in the course's scope: then one labelled
    general-knowledge answer without citations (see fallback.py).
-5. All [doc p.N] citations must map to retrieved source chunks; ungrounded answers
-   fall back to a safe "could not verify" message.
+5. An answer must cite, and its [doc p.N] citations must map to retrieved source chunks;
+   any other answer falls back to a safe "could not verify" message.
 6. Guardrail events recorded to DB with layer, rule, action — NO message/document text.
 7. Router classifies queries via UI intent -> rules -> cache -> fast LLM, ensuring
    write agents require confirmation when confidence < ROUTER_CONFIRM_BELOW.
@@ -28,7 +28,6 @@ Security & Grounding Guarantees:
 from __future__ import annotations
 
 import logging
-import re
 from dataclasses import replace
 from typing import Any, TypedDict
 
@@ -42,7 +41,7 @@ from app.ai.guardrails.input_guard import (
     check_input_guardrails,
 )
 from app.ai.guardrails.integrity_guard import check_academic_integrity
-from app.ai.guardrails.output_guard import check_output_guardrails
+from app.ai.guardrails.output_guard import check_output_guardrails, is_model_decline
 from app.ai.harness.gateway import LLMGateway
 from app.ai.insights.insights_gen import generate_insights_summary
 from app.ai.router.router import format_confirmation_chip, route_message
@@ -66,28 +65,6 @@ INSUFFICIENT_REFUSAL = (
     "The uploaded materials do not cover this topic. "
     "Would you like me to search other documents or answer from general knowledge?"
 )
-
-
-# An optional greeting, then the decline in English or Tanglish ("... notes la illa").
-_MODEL_DECLINE_RE = re.compile(
-    r"^\W*"
-    r"(?:(?:hi|hey|hello|vanakkam|sorry|unfortunately|aiyo|hmm|seri|ok(?:ay)?|boss|"
-    r"(?:good|great|nice|super|semma) question)\b[^.,:!?\n]{0,60}\W*){0,3}"
-    r"(?:(?:the |your |these )?(?:uploaded )?(?:study )?(?:materials?|notes|documents?) "
-    r"(?:do(?:es)? not|don['’]t|doesn['’]t) (?:cover|contain|include|mention)\b"
-    r"|[^.!?\n]{0,60}\b(?:materials?|notes|documents?|pdf)[ -]?la\b[^.!?\n]{0,60}"
-    r"\b(?:illa(?:i|ye)?|cover (?:aagala|pannala))(?: (?:pa|da|boss))?\s*(?:[.,!?\n]|$))",
-    re.IGNORECASE,
-)
-
-
-def is_model_decline(answer: str) -> bool:
-    """True when the answer opens by saying the notes do not cover the question.
-
-    Only the opening is checked, so an answer that covers part of a question and
-    mentions a gap later is not treated as a decline.
-    """
-    return bool(_MODEL_DECLINE_RE.match(answer or ""))
 
 
 class TutorState(TypedDict, total=False):
