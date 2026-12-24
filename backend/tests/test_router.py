@@ -404,7 +404,7 @@ async def test_langgraph_routes_confirmation_chip(db_session: Session, router_us
     result = await tutor_app.ainvoke(state)
 
     assert result["confirmation_chip"] is not None
-    assert "Replan your study roadmap?" in result["confirmation_chip"]
+    assert "Create or update your study roadmap?" in result["confirmation_chip"]
     assert "Before I proceed:" in result["final_reply"]
 
 

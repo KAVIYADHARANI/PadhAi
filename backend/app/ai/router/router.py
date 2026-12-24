@@ -84,7 +84,7 @@ def format_confirmation_chip(agent: AgentType, topic_hint: str | None) -> str:
     elif agent == "flashcards":
         return f"Create study flashcards{topic}?"
     elif agent == "roadmap":
-        return "Replan your study roadmap?"
+        return "Create or update your study roadmap?"
     return "Would you like to proceed?"
 
 
