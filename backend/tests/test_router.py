@@ -425,3 +425,44 @@ def test_overview_does_not_praise_a_student_without_quiz_attempts(
     )
     assert "Not known yet" in format_deterministic_insights_overview(aggregates)
     assert "on track" in format_deterministic_insights_overview({**aggregates, "quiz_attempts": 3})
+
+
+@pytest.mark.asyncio
+async def test_failed_classification_is_not_cached():
+    """One provider outage must not send the same message to the tutor for the next hour."""
+    cache = InMemoryCache()
+    message = "I would love some help with my upcoming material"
+
+    async def down(request, provider, model):
+        raise RuntimeError("no provider")
+
+    broken = LLMGateway(caller=down, base_backoff_s=0.0, max_backoff_s=0.0)
+    first = await route_message(message, gateway=broken, cache=cache)
+    assert first.reason_code in ("llm_fallback", "low_confidence_fallback")
+
+    fake = FakeLLM(default_response=json.dumps(
+        {"agent": "insights", "confidence": 0.9, "reason_code": "progress"}))
+    second = await route_message(
+        message, gateway=LLMGateway(caller=fake.complete, base_backoff_s=0.0), cache=cache
+    )
+    assert second.agent == "insights"
+
+
+@pytest.mark.asyncio
+async def test_cached_route_depends_on_the_chat_before_it():
+    """"Another one please" means a quiz after a quiz and cards after cards."""
+    cache = InMemoryCache()
+
+    async def follow(request, provider, model):
+        agent = "quiz_gen" if "quiz" in request.messages[-2].content else "flashcards"
+        return await FakeLLM(default_response=json.dumps(
+            {"agent": agent, "confidence": 0.9, "reason_code": "follow_up"}
+        )).complete(request, provider, model)
+
+    gateway = LLMGateway(caller=follow, base_backoff_s=0.0)
+    for said, agent in (("Your quiz is ready", "quiz_gen"), ("Your cards are ready", "flashcards")):
+        decision = await route_message(
+            "Another one please", history=[{"role": "assistant", "content": said}],
+            gateway=gateway, cache=cache,
+        )
+        assert decision.agent == agent
