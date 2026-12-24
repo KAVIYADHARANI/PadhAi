@@ -753,3 +753,23 @@ def test_lesson_chat_always_goes_to_the_tutor(client, db_session, auth_headers_u
     assert res.status_code == 200, res.text
     assert "Before I proceed" not in res.json()["reply"]
     write.assert_not_called()
+
+
+def test_ai_failure_reaches_the_browser_as_a_readable_error(
+    client: TestClient, db_session: Session, auth_headers_user1
+):
+    """An unhandled error skips the CORS headers, so the browser would only see a network error."""
+    from app.ai.harness.exceptions import ProviderUnavailableError
+
+    _, course, item = _seed_course_and_roadmap(db_session)
+    with patch(
+        "app.ai.lesson.lesson_gen.StructuredCall.execute",
+        new=AsyncMock(side_effect=ProviderUnavailableError("groq returned HTTP 500")),
+    ):
+        res = client.post(
+            f"/api/courses/{course.id}/roadmap/{item.id}/tasks/d1_t1/lesson",
+            headers={**auth_headers_user1, "Origin": "http://localhost:5173"},
+        )
+    assert res.status_code == 503
+    assert res.headers["access-control-allow-origin"] == "http://localhost:5173"
+    assert "groq" not in res.json()["detail"]
