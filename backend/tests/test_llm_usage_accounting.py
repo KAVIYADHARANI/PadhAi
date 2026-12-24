@@ -7,6 +7,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
+from app.ai.harness.budget import DailyUserBudget
 from app.ai.harness.exceptions import BudgetExhaustedError, ProviderUnavailableError
 from app.ai.harness.fake import FakeLLM
 from app.ai.harness.gateway import LLMGateway
@@ -183,3 +184,22 @@ async def test_one_request_cannot_exceed_the_call_cap(db_session):
             await gateway.chat_completion(message)
     with bind_usage_scope(user.id, db_session):
         await gateway.chat_completion(message)  # the next request starts at zero
+
+
+def test_parallel_calls_are_all_counted(session_per_request):
+    """Two requests read the same row, then both add their call to it."""
+    with session_per_request() as db:
+        user_id = _make_user(db).id
+
+    def record(db):
+        DailyUserBudget.record_usage(db, user_id=user_id, provider="groq", model="m")
+
+    with session_per_request() as db:
+        record(db)
+    with session_per_request() as first:
+        row = first.query(LLMUsage).one()  # loaded before the other request writes
+        with session_per_request() as second:
+            record(second)
+        record(first)
+        first.refresh(row)
+        assert row.calls == 3
