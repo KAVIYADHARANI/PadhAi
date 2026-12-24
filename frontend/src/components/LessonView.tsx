@@ -20,6 +20,7 @@ import {
   Video,
   XCircle,
 } from "lucide-react";
+import { renderMarkdownContent } from "./buddy/CompanionChat";
 import { MASCOT_NAME } from "../brand";
 import { api, ApiError } from "../services/api";
 import {
@@ -1167,7 +1168,11 @@ export const LessonView: React.FC<LessonViewProps> = ({
                         : "bg-surface border border-line text-body rounded-bl-none shadow-sm"
                     }`}
                   >
-                    <p className="whitespace-pre-line">{msg.content}</p>
+                    {msg.role === "user" ? (
+                      <p className="whitespace-pre-line">{msg.content}</p>
+                    ) : (
+                      renderMarkdownContent(msg.content)
+                    )}
 
                     {msg.sources && msg.sources.length > 0 && (
                       <div className="mt-2 pt-2 border-t border-line text-[10px] text-primary">

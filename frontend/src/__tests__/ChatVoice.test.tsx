@@ -58,7 +58,8 @@ describe("ChatView Voice Input and Speech Synthesis Integration", () => {
     });
 
     // The written message retains the citation token
-    expect(screen.getByText("[doc p.14]")).toBeInTheDocument();
+    expect(screen.getByText(/Eigenvalues satisfy/)).toHaveTextContent("[doc p.14]");
+    expect(screen.getByRole("button", { name: "[doc p.14]" })).toBeInTheDocument();
 
     const listenBtn = screen.getByRole("button", { name: /listen to answer/i });
     expect(listenBtn).toBeInTheDocument();

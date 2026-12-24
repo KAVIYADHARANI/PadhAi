@@ -200,8 +200,10 @@ describe("RoadmapView and ChatView", () => {
     fireEvent.click(askButton);
 
     await waitFor(() => {
-      expect(screen.getByText("Vectors have both magnitude and direction [doc p.3].")).toBeInTheDocument();
-      expect(screen.getByText("[doc p.3]")).toBeInTheDocument();
+      expect(screen.getByText(/Vectors have both magnitude/)).toHaveTextContent(
+        "Vectors have both magnitude and direction [doc p.3]."
+      );
+      expect(screen.getByRole("button", { name: "[doc p.3]" })).toBeInTheDocument();
     });
   });
 

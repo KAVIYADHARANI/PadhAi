@@ -43,7 +43,7 @@ export interface CompanionChatProps {
  * Ensures code blocks scroll horizontally INSIDE the block only,
  * and text wraps naturally with zero horizontal scrolling on bubbles.
  */
-function renderMarkdownContent(content: string): React.ReactNode {
+export function renderMarkdownContent(content: string): React.ReactNode {
   const parts = content.split(/(```[\s\S]*?```)/g);
 
   return parts.map((part, pIdx) => {

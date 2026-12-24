@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { MASCOT_NAME } from "../brand";
+import { renderMarkdownContent } from "./buddy/CompanionChat";
 import { PlaceholderMascot } from "./buddy/PlaceholderMascot";
 import { speechService, useSpeechRecognition } from "../services/voice";
 import { api, ApiError } from "../services/api";
@@ -278,7 +279,6 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
       const assistantMsg: ChatMessage = {
         role: "assistant",
         content: accumulatedReply,
-        clean_answer: accumulatedReply,
         sources: sources,
         citations: citations,
         tone: toneSetting,
@@ -525,11 +525,12 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
                 <div className="whitespace-pre-wrap font-sans leading-relaxed">
                   {isUser
                     ? msg.content
-                    : (msg.clean_answer ||
-                       msg.content
-                         .replace(/\*\*Sources?:?\*\*[\s\S]*$/i, "")
-                         .replace(/\[(?:doc\s+)?p\.?\s*\d+\]/gi, "")
-                         .trim())}
+                    : renderMarkdownContent(
+                        // The source buttons below replace the written list; page markers stay.
+                        (msg.clean_answer || msg.content)
+                          .replace(/\*\*Sources?:?\*\*[\s\S]*$/i, "")
+                          .trim()
+                      )}
                 </div>
 
                 {/* Interactive Confirmation Chip */}
@@ -707,7 +708,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
 
               {streamingContent ? (
                 <div className="whitespace-pre-wrap font-sans leading-relaxed">
-                  {streamingContent}
+                  {renderMarkdownContent(streamingContent)}
                   <span className="inline-block w-1.5 h-3.5 bg-primary animate-pulse ml-0.5 align-middle" />
                 </div>
               ) : (
