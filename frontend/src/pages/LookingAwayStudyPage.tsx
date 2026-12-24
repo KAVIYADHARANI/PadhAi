@@ -1,0 +1,330 @@
+/**
+ * Paper 2 study page. Development server only: /?study=looking-away
+ *
+ * It uses the app's normal camera path, saves numbers only, and sends nothing to a server.
+ * Reminders and the camera badge are off here, so nobody reacts to them.
+ */
+
+import React, { useEffect, useRef, useState } from "react";
+import { focusEvaluator } from "../buddy/focusEvaluator";
+import { reminderManager } from "../buddy/reminderManager";
+import { signalManager } from "../buddy/signalManager";
+import { speechService } from "../services/voice";
+import { codeIsValid, Purpose } from "../study/protocol";
+import { RunnerView, StudyRunner } from "../study/runner";
+
+const TEXT_KEY = "study_reading_text";
+const NO_FRAMES_MS = 3000;
+const button = "rounded-card bg-primary px-5 py-3 font-semibold text-white disabled:opacity-40";
+const plainButton = "rounded-card border border-line px-4 py-2 text-sm";
+
+const TICKS: Record<"participant" | "rehearsal", string[]> = {
+  participant: [
+    "The written ethics answer from our guide is here, and it allows this.",
+    "This person is 18 or older and has signed the consent form.",
+  ],
+  rehearsal: ["This person is one of the two authors. This file is never a result."],
+};
+
+let audio: AudioContext | null = null;
+
+function beep(): void {
+  audio ??= new AudioContext();
+  const tone = audio.createOscillator();
+  const volume = audio.createGain();
+  tone.frequency.value = 880;
+  volume.gain.value = 0.3;
+  tone.connect(volume).connect(audio.destination);
+  tone.start();
+  tone.stop(audio.currentTime + 0.4);
+}
+
+const speak = (text: string) => void speechService.speak(text);
+const countWords = (text: string) => text.split(/\s+/).filter(Boolean).length;
+
+function download(runner: StudyRunner): void {
+  const file = runner.getFile();
+  const url = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `paper2_${file.code}_${file.startedAt.replace(/[:.]/g, "-")}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export const LookingAwayStudyPage: React.FC = () => {
+  const [purpose, setPurpose] = useState<"participant" | "rehearsal">("rehearsal");
+  const [code, setCode] = useState("");
+  const [glasses, setGlasses] = useState<boolean | null>(null);
+  const [observers, setObservers] = useState<1 | 2>(1);
+  const [text, setText] = useState(() => localStorage.getItem(TEXT_KEY) ?? "");
+  const [ticks, setTicks] = useState<boolean[]>([]);
+  const [soundOk, setSoundOk] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<RunnerView | null>(null);
+  const [now, setNow] = useState(Date.now());
+  const [ending, setEnding] = useState<"saved" | "deleted" | null>(null);
+  const runner = useRef<StudyRunner | null>(null);
+  const unsubscribe = useRef<(() => void) | null>(null);
+
+  const running = view !== null && view.phase !== "done";
+
+  useEffect(() => {
+    if (!running) return;
+    const active = runner.current!;
+    const clock = setInterval(() => setNow(Date.now()), 500);
+    const observerOf = (key: string) => (key === "z" ? 0 : key === "m" ? 1 : null);
+    const onDown = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      const key = e.key.toLowerCase();
+      const observer = observerOf(key);
+      if (key === "n") active.toggleNotFollowed();
+      else if (observer !== null) active.awayKey(observer, true);
+    };
+    const onUp = (e: KeyboardEvent) => {
+      const observer = observerOf(e.key.toLowerCase());
+      if (observer !== null) active.awayKey(observer, false);
+    };
+    // Without this, a key stays "held" if the window loses focus before it is released.
+    const onBlur = () => {
+      active.awayKey(0, false);
+      active.awayKey(1, false);
+    };
+    const onVisibility = () => active.setHidden(document.visibilityState !== "visible");
+    window.addEventListener("keydown", onDown);
+    window.addEventListener("keyup", onUp);
+    window.addEventListener("blur", onBlur);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(clock);
+      window.removeEventListener("keydown", onDown);
+      window.removeEventListener("keyup", onUp);
+      window.removeEventListener("blur", onBlur);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [running]);
+
+  const phase = view?.phase;
+  useEffect(() => {
+    if (phase !== "done") return;
+    speechService.cancel();
+    signalManager.stop();
+    unsubscribe.current?.();
+  }, [phase]);
+
+  const start = async () => {
+    setError(null);
+    localStorage.setItem(TEXT_KEY, text);
+    // For this page load only: no reminder can appear or speak. The user's own settings stay.
+    reminderManager.destroy();
+    const active = new StudyRunner(
+      {
+        purpose, code, glasses: glasses!, observers,
+        readingTextWords: countWords(text),
+        orderSeed: crypto.getRandomValues(new Uint32Array(1))[0],
+      },
+      { speak, beep },
+      setView
+    );
+    runner.current = active;
+    signalManager.setMode("screen");
+    // The signal manager runs the detector first, so getState() is the decision for this frame.
+    unsubscribe.current = signalManager.subscribeSignals((signals) =>
+      active.addSample({
+        ...signals,
+        liveState: focusEvaluator.getState(),
+        modelReady: signalManager.getState().modelStatus === "ready",
+      })
+    );
+    setView(active.getView());
+    if (!(await signalManager.start())) {
+      setError(`The camera did not start: ${signalManager.getState().error}`);
+      active.stop();
+    }
+  };
+
+  if (view === null) {
+    const ready =
+      codeIsValid(purpose, code) && glasses !== null && countWords(text) > 0 && soundOk &&
+      TICKS[purpose].every((_, i) => ticks[i]);
+    return (
+      <main className="mx-auto min-h-screen max-w-2xl space-y-5 bg-app p-8 text-body">
+        <h1 className="text-2xl font-bold text-heading">Looking away: study set-up</h1>
+        <p>For the observer. No video, photo or sound is saved. Reload this page before each new person.</p>
+
+        <label className="block">
+          Who sits here?{" "}
+          <select
+            className="border border-line bg-surface p-2"
+            value={purpose}
+            onChange={(e) => {
+              setPurpose(e.target.value as Exclude<Purpose, "synthetic">);
+              setTicks([]);
+            }}
+          >
+            <option value="rehearsal">An author, rehearsal (R01, R02)</option>
+            <option value="participant">A participant (P01 to P12)</option>
+          </select>
+        </label>
+        <label className="block">
+          Code, never a name:{" "}
+          <input
+            className="w-24 border border-line bg-surface p-2"
+            value={code}
+            onChange={(e) => setCode(e.target.value.trim().toUpperCase())}
+          />
+        </label>
+        <fieldset>
+          <legend>Glasses on during the test?</legend>
+          <label className="mr-4"><input type="radio" name="glasses" onChange={() => setGlasses(true)} /> Yes</label>
+          <label><input type="radio" name="glasses" onChange={() => setGlasses(false)} /> No</label>
+        </fieldset>
+        <label className="block">
+          Observers:{" "}
+          <select
+            className="border border-line bg-surface p-2"
+            value={observers}
+            onChange={(e) => setObservers(Number(e.target.value) as 1 | 2)}
+          >
+            <option value={1}>One</option>
+            <option value={2}>Two</option>
+          </select>
+        </label>
+        <label className="block">
+          Text for the 10 minutes of reading ({countWords(text)} words). Use the same text for everybody.
+          <textarea
+            className="mt-1 h-40 w-full border border-line bg-surface p-2"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </label>
+        <div className="space-x-3">
+          <button
+            className={plainButton}
+            onClick={() => {
+              speak("This is the voice. A beep follows.");
+              setTimeout(beep, 3000);
+            }}
+          >
+            Test the sound
+          </button>
+          <label><input type="checkbox" checked={soundOk} onChange={(e) => setSoundOk(e.target.checked)} /> Voice and beep are easy to hear</label>
+        </div>
+        <div>
+          {TICKS[purpose].map((label, i) => (
+            <label key={label} className="block">
+              <input
+                type="checkbox"
+                checked={ticks[i] ?? false}
+                onChange={(e) => setTicks(TICKS[purpose].map((_, j) => (j === i ? e.target.checked : ticks[j] ?? false)))}
+              />{" "}
+              {label}
+            </label>
+          ))}
+        </div>
+        <p className="text-sm text-muted">
+          Keys: N marks a trial as "not followed" (press again to undo). In the reading part, hold Z (observer 1)
+          or M (observer 2) while the person looks away.
+        </p>
+        <button className={button} disabled={!ready} onClick={start}>Turn on the camera</button>
+        <p className="text-sm text-muted">Press this only when the person sits normally and looks at the screen.</p>
+      </main>
+    );
+  }
+
+  const active = runner.current!;
+  const secondsLeft = view.untilMs === null ? 0 : Math.max(0, Math.ceil((view.untilMs - now) / 1000));
+  const clock = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
+  const lastSample = active.lastSampleAt();
+  // Loading the model blocks the worker for some seconds, so no numbers are normal then.
+  const noFrames =
+    running && view.phase !== "waiting_for_model" && lastSample !== null && now - lastSample > NO_FRAMES_MS;
+  const modelFailed = running && signalManager.getState().modelStatus === "fallback";
+  const showText = view.phase === "reading" || view.trial?.group === "normal";
+
+  return (
+    <main className="flex min-h-screen flex-col bg-app p-8 text-body">
+      <div className="mx-auto w-full max-w-3xl flex-1 space-y-6 text-center text-2xl">
+        {error && <p role="alert" className="text-lg text-red-600">{error}</p>}
+        {modelFailed && (
+          <p role="alert" className="text-lg text-red-600">
+            The face model did not load, so nothing can be measured. Stop, delete, and reload the page.
+          </p>
+        )}
+        {noFrames && (
+          <p role="alert" className="text-lg text-red-600">No numbers are coming from the camera. Observer: please check.</p>
+        )}
+
+        {view.phase === "waiting_for_model" && !modelFailed && <p>Loading the face model. Please wait.</p>}
+        {view.phase === "setup" && <p>The face model is ready. Sit normally and look at the screen for 15 seconds.</p>}
+        {view.phase === "ready_A" && (
+          <>
+            <p>Set-up is done. Part A has 30 short tasks. A voice tells you what to do. Come back at the beep.</p>
+            <button className={button} onClick={() => active.startPart("A")}>Start Part A (normal light)</button>
+          </>
+        )}
+        {view.phase === "rest" && <p>Look at the screen.</p>}
+        {view.phase === "trial" && <p>{view.trial!.show}</p>}
+        {view.phase === "break" && (
+          <>
+            <p>Break: {clock}</p>
+            <p>Observer: make the light dim now.</p>
+            <button className={button} disabled={secondsLeft > 0} onClick={() => active.startPart("B")}>
+              Start Part B (dim light)
+            </button>
+          </>
+        )}
+        {view.phase === "ready_C" && (
+          <>
+            <p>Observer: put the normal light back on. Next, read a text for 10 minutes as you normally do.</p>
+            <button className={button} onClick={() => active.startReading()}>Start reading</button>
+          </>
+        )}
+        {showText && <p className="whitespace-pre-wrap text-left text-lg leading-relaxed">{text}</p>}
+        {view.phase === "done" && (
+          <>
+            <p>{ending === "deleted" ? "The numbers are deleted." : "Finished. Thank you! The camera is off."}</p>
+            {ending !== "deleted" && (
+              <div className="space-x-3">
+                <button className={button} disabled={lastSample === null} onClick={() => { download(active); setEnding("saved"); }}>
+                  {ending === "saved" ? "Save the file again" : "Save the file"}
+                </button>
+                {ending === null && (
+                  <button
+                    className={plainButton}
+                    onClick={() => {
+                      if (!window.confirm("Delete all numbers of this person? This cannot be undone.")) return;
+                      runner.current = new StudyRunner(
+                        { purpose, code, glasses: glasses!, observers, readingTextWords: 0, orderSeed: 0 },
+                        { speak, beep },
+                        () => undefined
+                      );
+                      setEnding("deleted");
+                    }}
+                  >
+                    Delete the numbers
+                  </button>
+                )}
+              </div>
+            )}
+            {ending === "saved" && <p className="text-base">Keep the file off GitHub. Check that it is in your Downloads folder.</p>}
+            <p className="text-base">Reload the page for the next person.</p>
+          </>
+        )}
+      </div>
+
+      {running && (
+        <footer className="flex items-center justify-between text-sm text-muted">
+          <span>
+            {code}
+            {view.trialNumber > 0 && view.phase !== "reading" && ` · ${view.trialNumber}/${view.trialCount}`}
+            {view.notFollowed && " · marked: not followed"}
+          </span>
+          <button className={plainButton} onClick={() => active.stop()}>Stop</button>
+        </footer>
+      )}
+    </main>
+  );
+};
+
+export default LookingAwayStudyPage;

@@ -1,0 +1,152 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "../App";
+import { signalManager } from "../buddy/signalManager";
+import { LookingAwayStudyPage } from "../pages/LookingAwayStudyPage";
+import { buildOrder, checkStudyFile, seededRandom } from "../study/protocol";
+import { RunnerInfo, RunnerView, StudyRunner } from "../study/runner";
+import { frame } from "./helpers/syntheticStudy";
+
+const INFO: RunnerInfo = {
+  purpose: "rehearsal", code: "R01", glasses: false, observers: 2, readingTextWords: 10, orderSeed: 1,
+};
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  window.history.replaceState({}, "", "/");
+});
+
+describe("trial order", () => {
+  it("has the counts of the plan, in a random but repeatable order", () => {
+    const a = buildOrder("A", seededRandom(1));
+    const inGroup = (g: string) => a.filter((t) => t.group === g).length;
+    expect([a.length, inGroup("clear"), inGroup("hard"), inGroup("glance"), inGroup("normal")]).toEqual([30, 12, 6, 6, 6]);
+    const b = buildOrder("B", seededRandom(1)).map((t) => t.id).sort();
+    expect(b).toEqual(["head_down", "head_left", "head_right", "head_up", "reading"].flatMap((t) => [t, t]));
+    expect(buildOrder("A", seededRandom(1))).toEqual(a);
+    expect(buildOrder("A", seededRandom(2))).not.toEqual(a);
+  });
+});
+
+describe("StudyRunner", () => {
+  const speak = vi.fn();
+  const beep = vi.fn();
+  let views: RunnerView[];
+  let runner: StudyRunner;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    speak.mockClear();
+    beep.mockClear();
+    views = [];
+    runner = new StudyRunner(INFO, { speak, beep }, (v) => views.push(v));
+  });
+
+  const setUp = () => {
+    for (let ms = 0; ms <= 15_000; ms += 125) runner.addSample(frame(Date.now() + ms));
+  };
+  const seconds = (s: number) => vi.advanceTimersByTime(s * 1000);
+
+  it("waits for the face model, then for 15 seconds of set-up", () => {
+    runner.addSample(frame(Date.now(), { modelReady: false }));
+    expect(runner.getView().phase).toBe("waiting_for_model");
+    runner.startPart("A");
+    expect(runner.getView().phase).toBe("waiting_for_model");
+    runner.addSample(frame(Date.now()));
+    expect(runner.getView().phase).toBe("setup");
+    setUp();
+    expect(runner.getView().phase).toBe("ready_A");
+  });
+
+  it("runs all parts and saves every mark", () => {
+    setUp();
+    runner.startPart("A");
+    seconds(8);
+    expect(runner.getView()).toMatchObject({ phase: "trial", trialNumber: 1, trialCount: 30 });
+    runner.toggleNotFollowed();
+    expect(runner.getView().notFollowed).toBe(true);
+    // Trials: 24 of 15 s and 6 of 4 s, each followed by 8 s.
+    seconds(24 * 15 + 6 * 4 + 30 * 8);
+    expect(runner.getView().phase).toBe("break");
+    expect(speak).toHaveBeenCalledTimes(30);
+    expect(beep).toHaveBeenCalledTimes(30);
+
+    runner.startPart("B");
+    seconds(8 + 10 * (15 + 8));
+    expect(runner.getView().phase).toBe("ready_C");
+
+    runner.startReading();
+    seconds(100);
+    runner.awayKey(0, true);
+    seconds(5);
+    runner.setHidden(true);
+    seconds(1);
+    runner.setHidden(false);
+    runner.awayKey(0, false);
+    seconds(490);
+    runner.awayKey(1, true); // still held at the end
+    seconds(4);
+    expect(runner.getView().phase).toBe("done");
+
+    const file = checkStudyFile(JSON.parse(JSON.stringify(runner.getFile())), "file");
+    expect(file.finished).toBe(true);
+    expect(file.trials).toHaveLength(40);
+    expect(file.trials.map((t) => t.followed).filter((f) => !f)).toHaveLength(1);
+    const { startMs, endMs, away } = file.reading!;
+    expect(endMs - startMs).toBe(600_000);
+    expect(away.map((list) => list.map(([a, b]) => [a - startMs, b - startMs]))).toEqual([
+      [[100_000, 106_000]], [[596_000, 600_000]],
+    ]);
+    expect(file.hidden).toEqual([[startMs + 105_000, startMs + 106_000]]);
+  });
+
+  it("keeps an unfinished trial marked as unfinished when the person stops", () => {
+    setUp();
+    runner.startPart("A");
+    seconds(9);
+    runner.stop();
+    seconds(100);
+    expect(runner.getFile()).toMatchObject({ finished: false, reading: null });
+    expect(runner.getFile().trials.map((t) => t.endMs)).toEqual([null]);
+    expect(beep).not.toHaveBeenCalled();
+  });
+
+  it("saves numbers and marks only", () => {
+    setUp();
+    for (const value of Object.values(runner.getFile().samples[0])) {
+      expect(["number", "boolean", "string"]).toContain(typeof value);
+    }
+  });
+});
+
+describe("study page", () => {
+  const start = () => screen.getByRole("button", { name: "Turn on the camera" });
+
+  it("opens only at its own address", async () => {
+    window.history.replaceState({}, "", "/?study=looking-away");
+    render(<App />);
+    expect(await screen.findByText("Looking away: study set-up")).toBeInTheDocument();
+  });
+
+  it("does not start a participant without the ethics answer and the consent", async () => {
+    const camera = vi.spyOn(signalManager, "start").mockResolvedValue(true);
+    render(<LookingAwayStudyPage />);
+    fireEvent.change(screen.getByLabelText(/Who sits here/), { target: { value: "participant" } });
+    fireEvent.change(screen.getByLabelText(/Code, never a name/), { target: { value: "p01" } });
+    fireEvent.click(screen.getByLabelText("No"));
+    fireEvent.change(screen.getByLabelText(/Text for the 10 minutes/), { target: { value: "Some text to read." } });
+    fireEvent.click(screen.getByLabelText(/easy to hear/));
+    expect(start()).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(/written ethics answer/));
+    expect(start()).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(/signed the consent form/));
+    expect(start()).toBeEnabled();
+    fireEvent.change(screen.getByLabelText(/Code, never a name/), { target: { value: "Ravi" } });
+    expect(start()).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/Code, never a name/), { target: { value: "P01" } });
+    await act(async () => void fireEvent.click(start()));
+    expect(camera).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Loading the face model/)).toBeInTheDocument();
+  });
+});

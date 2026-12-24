@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { lazy, Suspense, useState } from "react";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { Navbar } from "./components/Navbar";
@@ -9,6 +9,9 @@ import { PrivacyPage } from "./pages/PrivacyPage";
 import { Course } from "./types";
 import { Loader2 } from "lucide-react";
 import { ScreenNotificationBanner } from "./components/buddy/ScreenNotificationBanner";
+
+// Paper 2 study page: only on the development server, never in a production build.
+const StudyPage = import.meta.env.DEV ? lazy(() => import("./pages/LookingAwayStudyPage")) : null;
 
 const MainContent: React.FC = () => {
   const { user, loading } = useAuth();
@@ -73,6 +76,14 @@ const MainContent: React.FC = () => {
 };
 
 export const App: React.FC = () => {
+  if (StudyPage && new URLSearchParams(window.location.search).get("study") === "looking-away") {
+    return (
+      <Suspense fallback={null}>
+        <StudyPage />
+      </Suspense>
+    );
+  }
+
   return (
     <ThemeProvider>
       <AuthProvider>
