@@ -17,7 +17,7 @@ from app.ai.tutor.fallback import (
     format_fallback_answer,
     scope_similarity,
 )
-from app.ai.tutor.graph import INSUFFICIENT_REFUSAL, tutor_app
+from app.ai.tutor.graph import INSUFFICIENT_REFUSAL, is_model_decline, tutor_app
 from app.core.config import Settings, settings
 from app.db.models import ChatMessageRecord, Course, GuardrailEvent, Topic, User
 
@@ -83,6 +83,12 @@ async def ask(db_session, course, message, scripted):
 
 def test_fallback_is_off_by_default():
     assert Settings.model_fields["FALLBACK_ENABLED"].default is False
+
+
+def test_refusal_offers_nothing_the_app_cannot_do():
+    """A reply of "yes" does nothing, so the refusal must not ask a question."""
+    assert "?" not in INSUFFICIENT_REFUSAL
+    assert is_model_decline(INSUFFICIENT_REFUSAL)
 
 
 def test_enabling_fallback_without_threshold_is_an_error():

@@ -70,7 +70,7 @@ logger = logging.getLogger(__name__)
 
 INSUFFICIENT_REFUSAL = (
     "The uploaded materials do not cover this topic. "
-    "Would you like me to search other documents or answer from general knowledge?"
+    "Try asking it another way, or upload notes that cover it."
 )
 
 
