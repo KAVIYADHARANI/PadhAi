@@ -370,6 +370,8 @@ async def test_two_generate_clicks_give_one_roadmap(
 
     monkeypatch.setattr(roadmap_gen, "_generate_wording_for_schedule", slow_wording)
     items = await generate()
+    # A lock that is still held here freezes the event loop of the next request (Postgres).
+    assert overwrite or not db_session.in_transaction()
     days = [i.day for i in db_session.query(RoadmapItem).order_by(RoadmapItem.day)]
     assert days == [1, 2]
     assert sorted(i.day for i in items) == [1, 2]
