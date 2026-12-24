@@ -17,7 +17,7 @@ When the backend runs locally, interactive docs are at `http://127.0.0.1:8000/do
 
   Over the limit, the reply is `429` with a `Retry-After` header.
 - **Daily AI quota.** AI endpoints also check the daily cap on AI calls (`429` when reached).
-- **AI keys.** Endpoints that need an AI model return `400` with a clear message if no provider key is set.
+- **AI keys.** Endpoints that need an AI model return `400` with a clear message if no provider key is set, and mostly `503` if the AI fails.
 
 ---
 
@@ -45,11 +45,11 @@ When the backend runs locally, interactive docs are at `http://127.0.0.1:8000/do
 | POST | `/api/courses/{course_id}/documents` | Upload one file (multipart field `file`). **PDF only.** Images return `400` ("not supported yet"). Max `MAX_UPLOAD_MB` (25). Starts background processing → `201` with status `queued`. |
 | GET | `/api/courses/{course_id}/documents` | List documents with `status`, `pages`, `pages_ocr`, `ocr_avg_conf`, `chunks_count`, `is_indexed` |
 | GET | `/api/documents/{document_id}` | One document's status (`queued`, `processing`, `ready`, `failed` with `error`). The UI polls this. |
-| DELETE | `/api/courses/{course_id}/documents/{document_id}` | Delete a document, its file, chunks and topic links → `204` |
+| DELETE | `/api/courses/{course_id}/documents/{document_id}` | Delete a document, its file, chunks, and the topics that nothing else uses → `204` |
 | POST | `/api/courses/{course_id}/documents/{document_id}/reprocess` | Process a stored document again (needs the original file on disk). `409` while a run is active |
 | GET | `/api/courses/{course_id}/topics` | Topics with `module_name`, `description`, `learning_objective`, `chunks_count`, `pages`, `grouping_method` (`llm` or `heuristic`) |
-| POST | `/api/courses/{course_id}/reprocess-topics` | Run topic grouping again over the course's chunks |
-| GET | `/api/courses/{course_id}/recap` | Weekly recap: numbers (`stats`, `has_activity`) plus a short summary. There is no AI call when there was no activity. |
+| POST | `/api/courses/{course_id}/reprocess-topics` | Group the course's chunks into topics again. Replaces the old grouping; topics with student work stay. `503` if the AI is down, and nothing changes. |
+| GET | `/api/courses/{course_id}/recap` | Weekly recap: numbers (`stats`, `has_activity`) plus a short summary. There is no AI call when there was no activity or the numbers did not change. |
 
 ## Chat
 
@@ -134,7 +134,7 @@ When the backend runs locally, interactive docs are at `http://127.0.0.1:8000/do
 
 | Method | Path | What it does |
 |---|---|---|
-| POST | `/api/flashcards/generate` | Make cards: `course_id`, optional `topic_id`, `count` (1–20). Duplicates are skipped. |
+| POST | `/api/flashcards/generate` | Make cards: `course_id`, optional `topic_id`, `count` (1–20). Duplicates are skipped. `404` for a topic of another course. |
 | GET | `/api/flashcards/due?course_id=…` | Cards due now |
 | GET | `/api/flashcards?course_id=…&topic_id=…` | All cards, with `total_count` and `due_count` |
 | POST | `/api/flashcards/{card_id}/review` | Rate recall 0–5; returns the new `reps`, `interval_days`, `ease_factor`, `next_due_date` (SM-2) |
