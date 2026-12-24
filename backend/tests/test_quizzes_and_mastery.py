@@ -25,6 +25,7 @@ from app.ai.quiz.quiz_gen import (
     GeneratedQuestion,
     GeneratedQuiz,
     generate_quiz,
+    get_topic_chunks,
     validate_generated_quiz,
 )
 from app.db.models import (
@@ -577,3 +578,63 @@ def test_answer_columns_have_no_length_limit():
     """SQLite ignores String(255), but Postgres refused a sentence-long answer."""
     assert Question.__table__.c.answer.type.length is None
     assert Attempt.__table__.c.selected_answer.type.length is None
+
+
+def test_topic_chunks_continue_after_the_last_used_one(db_session, test_user, course_with_materials):
+    """A big topic must not always give the same first chunks."""
+    course, topic, first = course_with_materials
+    for i in range(4):
+        chunk = Chunk(
+            document_id=first.document_id,
+            course_id=course.id,
+            user_id=test_user.id,
+            page=20 + i,
+            text=f"part {i}",
+        )
+        db_session.add(chunk)
+        db_session.flush()
+        db_session.add(ChunkTopic(chunk_id=chunk.id, topic_id=topic.id))
+    db_session.commit()
+
+    def pages(after: int = 0) -> list[int]:
+        chunks = get_topic_chunks(db_session, course.id, topic.id, test_user.id, 2, after=after)
+        return [c.page for c in chunks]
+
+    assert pages() == [12, 20]
+    assert pages(after=first.id + 1) == [21, 22]
+    assert pages(after=first.id + 3) == [23, 12]  # wraps around
+
+
+@pytest.mark.asyncio
+async def test_next_quiz_uses_the_next_chunks(db_session, test_user, course_with_materials):
+    course, topic, first = course_with_materials
+    second = Chunk(
+        document_id=first.document_id,
+        course_id=course.id,
+        user_id=test_user.id,
+        page=13,
+        text="Control hazards",
+    )
+    db_session.add(second)
+    db_session.flush()
+    db_session.add(ChunkTopic(chunk_id=second.id, topic_id=topic.id))
+    db_session.add(
+        Question(
+            course_id=course.id,
+            topic_id=topic.id,
+            stem="Old?",
+            question_type="mcq",
+            options=["a", "b", "c", "d"],
+            answer="a",
+            explanation="x",
+            source_chunk_ids=[first.id],
+            difficulty=0.5,
+        )
+    )
+    db_session.commit()
+    with (
+        patch("app.ai.quiz.quiz_gen.get_topic_chunks", return_value=[]) as picked,
+        pytest.raises(ValueError),
+    ):
+        await generate_quiz(db_session, AsyncMock(), course.id, topic.id, test_user.id, 2)
+    assert picked.call_args.kwargs["after"] == first.id
