@@ -177,6 +177,22 @@ This is a single run with one document and five questions. It is a smoke test, n
 
 The Tanglish detector marked 49 of the 50 Tanglish paper questions and none of the 50 English ones. It was not tuned on them. The Paper 1 results in [section 7](#7-paper-1-evaluation) were made **before** these fixes, so a new answer run will not match them.
 
+### 3.2 Third browser run, 2026-12-24
+
+**Setup:** as in 3.1, with a new empty database and one 3-page PDF (3 chunks, 3 topics). Code: `e85a971`, then the fixes below. One run, a smoke test.
+
+| Part | What was seen |
+|---|---|
+| Upload | Ready in 15 s. The real name, `Unit 1 - Bio & CPU notes (final).pdf`, showed in the file list and in the chat sources |
+| Quiz from chat | 5 questions after confirming. The first try used the wrong topic; correct after the fix |
+| Plan from chat | A new 14-day plan, then a re-plan, both after confirming |
+| "Re-plan from Mastery" | The day with a ticked task was kept; the other days were replaced |
+| Screen sizes | Dashboard and all six course tabs at 390 px, and the plan tab at 360, 640, 768 and 1024 px: no sideways scrolling after the fix |
+
+**Bugs found and fixed:** a quiz on the wrong topic when the student used another form of the word, raw `**` marks and a repeated source list in chat answers, the Knowledge Base panel showing on every tab, and a top bar wider than phone and tablet screens.
+
+**Not tested:** a real phone (only Chrome windows of that size), the lesson screen on a phone, the top bar on a phone with the camera on, the lesson tutor's new formatting, the break pop-up on other tabs (unit test only), and what 3.1 lists except re-planning and quiz and plan actions.
+
 ---
 
 ## 4. Not measured
