@@ -175,6 +175,8 @@ def delete_document(
             detail="Document not found",
         )
 
+    from app.ai.topics.topic_grouping import delete_unused_topics
+
     # Delete physical file
     try:
         storage.delete(doc.file_uri)
@@ -188,6 +190,8 @@ def delete_document(
         db.query(Chunk).filter(Chunk.document_id == doc.id).delete(synchronize_session=False)
 
     db.delete(doc)
+    db.flush()
+    delete_unused_topics(db, course_id)
     db.commit()
 
 
@@ -337,7 +341,7 @@ async def reprocess_course_topics(
 ) -> list[TopicResponse]:
     """Re-extracts and normalizes syllabus topics across all existing course chunks."""
     from app.ai.harness.gateway import LLMGateway
-    from app.ai.topics.topic_grouping import group_chunks_into_topics
+    from app.ai.topics.topic_grouping import delete_unused_topics, group_chunks_into_topics
 
     check_rate_limit(db, current_user.id, "generate")
     check_daily_llm_quota(db, current_user.id)
@@ -369,8 +373,16 @@ async def reprocess_course_topics(
         db=db,
         course_name=course.name,
     )
+    if any(t.grouping_method == "heuristic" for t in updated_topics):
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The AI could not read the topics just now. Your topics were not changed. Please try again later.",
+        )
+    delete_unused_topics(db, course_id)
+    db.commit()
 
-    return _topic_responses(db, updated_topics)
+    return _topic_responses(db, db.query(Topic).filter(Topic.course_id == course_id).all())
 
 
 @router.post(

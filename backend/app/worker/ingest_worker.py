@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from app.ai.embedding.embedder import Embedder, get_embedder
 from app.ai.harness.gateway import LLMGateway
 from app.ai.harness.usage import bind_usage_scope
-from app.ai.topics.topic_grouping import group_chunks_into_topics
+from app.ai.topics.topic_grouping import delete_unused_topics, group_chunks_into_topics
 from app.core.config import settings
 from app.core.storage import StorageBackend, get_storage
 from app.db.models import Chunk, Course, Document
@@ -176,6 +176,7 @@ async def process_document(
                         db=db,
                         course_name=course_name,
                     )
+                delete_unused_topics(db, document.course_id)
             except Exception as exc:
                 logging.getLogger("app.worker.ingest").warning(
                     "Topic grouping skipped or failed: %s", exc

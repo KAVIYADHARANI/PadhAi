@@ -16,12 +16,22 @@ import re
 from collections.abc import Sequence
 
 from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
+from sqlalchemy import exists
+from sqlalchemy.orm import Session, aliased
 
 from app.ai.harness.gateway import LLMGateway
 from app.ai.harness.models import ChatMessage, ModelRole
 from app.ai.harness.structured import StructuredCall
-from app.db.models import Chunk, ChunkTopic, Topic
+from app.db.models import (
+    Chunk,
+    ChunkTopic,
+    Flashcard,
+    Lesson,
+    Mastery,
+    Question,
+    RoadmapItem,
+    Topic,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -212,7 +222,7 @@ async def group_chunks_into_topics(
     prompt_content = (
         f"Analyze these {len(chunks)} chunks from course '{course_name}'.\n"
         "Synthesize them into clear educational syllabus topics organized by modules.\n"
-        "Every single chunk index (from 0 to {len(chunks) - 1}) MUST be included in the 'chunk_indices' "
+        f"Every single chunk index (from 0 to {len(chunks) - 1}) MUST be included in the 'chunk_indices' "
         "of at least one topic.\n\n"
         "STUDY CHUNKS:\n" + "\n".join(chunk_summaries)
     )
@@ -261,6 +271,7 @@ async def group_chunks_into_topics(
     cleaned_topics: list[TopicSpec] = []
 
     for topic_spec in result.topics:
+        topic_spec.chunk_indices = [i for i in topic_spec.chunk_indices if i in all_indices]
         # Normalize and filter out invalid names
         raw_name = topic_spec.name.strip()
         # Strip markdown bold/bullets if present
@@ -284,9 +295,7 @@ async def group_chunks_into_topics(
         if not topic_spec.module_name or topic_spec.module_name.strip() == "":
             topic_spec.module_name = "Module 1: Core Concepts"
 
-        valid_indices = [idx for idx in topic_spec.chunk_indices if 0 <= idx < len(chunks)]
-        topic_spec.chunk_indices = valid_indices
-        covered_indices.update(valid_indices)
+        covered_indices.update(topic_spec.chunk_indices)
         cleaned_topics.append(topic_spec)
 
     result.topics = cleaned_topics
@@ -376,24 +385,37 @@ async def group_chunks_into_topics(
             topic_map[spec.name] = existing
             created_topics.append(existing)
 
-    # Third pass: Associate chunks via ChunkTopic
-    for spec in result.topics:
-        topic_obj = topic_map.get(spec.name)
-        if not topic_obj:
-            continue
-        for idx in spec.chunk_indices:
-            chunk_id = chunks[idx].id
-            existing_link = (
-                db.query(ChunkTopic)
-                .filter(ChunkTopic.chunk_id == chunk_id, ChunkTopic.topic_id == topic_obj.id)
-                .first()
-            )
-            if not existing_link:
-                link = ChunkTopic(chunk_id=chunk_id, topic_id=topic_obj.id)
-                db.add(link)
+    # Third pass: Associate chunks via ChunkTopic, replacing what an earlier grouping said.
+    # A set, because the model may repeat a chunk or a topic.
+    links = {
+        (chunks[idx].id, topic_map[spec.name].id)
+        for spec in result.topics
+        for idx in spec.chunk_indices
+    }
+    db.query(ChunkTopic).filter(ChunkTopic.chunk_id.in_([c.id for c in chunks])).delete()
+    db.add_all([ChunkTopic(chunk_id=c, topic_id=t) for c, t in links])
 
     db.flush()
     return created_topics
+
+
+def delete_unused_topics(db: Session, course_id: int) -> None:
+    """Delete the course's topics that no chunk, subtopic or work of the student refers to."""
+    subtopic = aliased(Topic)
+    references = (
+        ChunkTopic.topic_id,
+        subtopic.parent_id,
+        Question.topic_id,
+        Mastery.topic_id,
+        Flashcard.topic_id,
+        RoadmapItem.topic_id,
+        Lesson.topic_id,
+    )
+    unused = db.query(Topic).filter(
+        Topic.course_id == course_id, *(~exists().where(ref == Topic.id) for ref in references)
+    )
+    while unused.delete(synchronize_session=False):  # again: a parent may be unused now
+        pass
 
 
 def _build_fallback_topic_grouping(chunks: Sequence[Chunk]) -> TopicGroupingResponse:

@@ -11,7 +11,7 @@ from app.ai.harness.cache import InMemoryCache
 from app.ai.harness.fake import FakeLLM
 from app.ai.harness.gateway import LLMGateway
 from app.ai.topics.topic_grouping import group_chunks_into_topics
-from app.db.models import Chunk, ChunkTopic, Course, Document, Topic, User
+from app.db.models import Chunk, ChunkTopic, Course, Document, Flashcard, Topic, User
 from app.worker.ingest_worker import process_document
 from tests.test_ingestion import create_minimal_text_pdf
 
@@ -315,3 +315,87 @@ def test_topics_api_exposes_grouping_method(client, db_session):
     res = client.get(f"/api/courses/{course.id}/topics", headers={"Authorization": "Bearer token_user_1"})
     assert res.status_code == 200
     assert res.json()[0]["grouping_method"] == "heuristic"
+
+
+def _grouping_gateway(*specs: dict) -> LLMGateway:
+    fake = FakeLLM(default_response=json.dumps({"topics": [
+        {"module_name": "Plant Biology", "description": "d", "learning_objective": "o", **s}
+        for s in specs]}))
+    return LLMGateway(caller=fake.complete, base_backoff_s=0.0)
+
+
+async def test_grouping_accepts_repeated_and_unknown_chunk_numbers(db_session: Session):
+    """The model may repeat a chunk, repeat a topic, or name a chunk that does not exist."""
+    course, chunks = _topic_fixture(db_session, "grouping_repeats")
+    gateway = _grouping_gateway(
+        {"name": "Light Reactions", "chunk_indices": [0, 0]},
+        {"name": "Light Reactions", "chunk_indices": [0, 1]},
+        {"name": "pip install torch", "chunk_indices": [99]},
+    )
+    topics = await group_chunks_into_topics(course.id, chunks, gateway, db_session)
+    light = next(t for t in topics if t.name == "Light Reactions")
+    links = db_session.query(ChunkTopic).filter(ChunkTopic.topic_id == light.id).all()
+    assert {link.chunk_id for link in links} == {c.id for c in chunks}
+
+
+async def test_grouping_tells_the_model_the_last_chunk_number(db_session: Session):
+    course, chunks = _topic_fixture(db_session, "grouping_prompt")
+    seen: list[str] = []
+
+    async def caller(request, provider, model):
+        seen.append(request.messages[-1].content)
+        raise RuntimeError("stop")
+
+    await group_chunks_into_topics(
+        course.id, chunks, LLMGateway(caller=caller, base_backoff_s=0.0, max_backoff_s=0.0), db_session
+    )
+    assert "(from 0 to 1)" in seen[0]
+
+
+def _reextract(client, monkeypatch, course_id: int, gateway: LLMGateway):
+    monkeypatch.setattr("app.ai.harness.gateway.LLMGateway", lambda: gateway)
+    return client.post(
+        f"/api/courses/{course_id}/reprocess-topics", headers={"Authorization": "Bearer token_user_1"}
+    )
+
+
+def _topic_names(client, course_id: int) -> set[str]:
+    res = client.get(f"/api/courses/{course_id}/topics", headers={"Authorization": "Bearer token_user_1"})
+    return {t["name"] for t in res.json()}
+
+
+def test_reextracted_topics_are_saved_and_replace_unused_ones(client, session_per_request, monkeypatch):
+    with session_per_request() as db:
+        course, chunks = _topic_fixture(db, "firebase_uid_1")
+        old = [Topic(course_id=course.id, name=n) for n in ("Old Unused", "Old With Card")]
+        db.add_all(old)
+        db.flush()
+        db.add_all([ChunkTopic(chunk_id=c.id, topic_id=t.id) for c in chunks for t in old])
+        db.add(Flashcard(user_id=course.user_id, course_id=course.id, topic_id=old[1].id,
+                         front="f", back="b", source_chunk_ids=[]))
+        db.commit()
+
+    res = _reextract(
+        client, monkeypatch, course.id, _grouping_gateway({"name": "Light Reactions", "chunk_indices": [0, 1]})
+    )
+    assert res.status_code == 200, res.text
+    # A topic the student already has cards for stays; the unused one does not pile up.
+    assert _topic_names(client, course.id) == {"Light Reactions", "Old With Card"}
+    with session_per_request() as db:
+        assert db.query(ChunkTopic).count() == 2
+
+
+def test_failed_reextract_keeps_the_topics_and_says_so(client, session_per_request, monkeypatch):
+    with session_per_request() as db:
+        course, _ = _topic_fixture(db, "firebase_uid_1")
+        db.add(Topic(course_id=course.id, name="Good Topic", grouping_method="llm"))
+        db.commit()
+
+    async def down(request, provider, model):
+        raise RuntimeError("no provider")
+
+    gateway = LLMGateway(caller=down, base_backoff_s=0.0, max_backoff_s=0.0)
+    res = _reextract(client, monkeypatch, course.id, gateway)
+    assert res.status_code == 503
+    assert "not changed" in res.json()["detail"]
+    assert _topic_names(client, course.id) == {"Good Topic"}

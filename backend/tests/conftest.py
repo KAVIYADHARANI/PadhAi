@@ -122,3 +122,24 @@ def auth_headers_user1():
 @pytest.fixture
 def auth_headers_user2():
     return {"Authorization": "Bearer token_user_2"}
+
+
+@pytest.fixture
+def session_per_request(client: TestClient, tmp_path):
+    """The app with a new database session per request, as in production.
+
+    ``client`` shares one session with the test, which hides a missing commit.
+    """
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'app.db'}", connect_args={"check_same_thread": False}
+    )
+    Base.metadata.create_all(bind=engine)
+    make_session = sessionmaker(autoflush=False, expire_on_commit=False, bind=engine)
+
+    def get_db_per_request():
+        with make_session() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = get_db_per_request
+    yield make_session
+    engine.dispose()
