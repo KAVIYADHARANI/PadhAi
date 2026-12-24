@@ -89,7 +89,10 @@ def test_prompt_holds_the_earlier_messages_without_their_sources():
 
 @pytest.mark.asyncio
 async def test_follow_up_also_searches_with_the_earlier_question(db_session):
-    found = {"Explain that more": [result(1, 7, 1)], "What is a mutex?\nExplain that more": [result(2, 7, 3)]}
+    found = {
+        "Explain that more": [result(i, 7, i) for i in range(1, 7)],
+        "What is a mutex?\nExplain that more": [result(i, 7, i) for i in (1, 6, 8, 9)],
+    }
     embedder = SimpleNamespace(embed_texts=AsyncMock(side_effect=lambda t: [[0.0]] * len(t)))
     gateway = SimpleNamespace(chat_completion=AsyncMock(return_value=SimpleNamespace(text="x")))
     with (
@@ -106,7 +109,7 @@ async def test_follow_up_also_searches_with_the_earlier_question(db_session):
                 "history": HISTORY,
             }
         )
-    assert [c.chunk_id for c in state["retrieved_chunks"]] == [1, 2]
+    assert [c.chunk_id for c in state["retrieved_chunks"]] == [1, 2, 3, 4, 6, 8]
     assert "A mutex is a lock." in gateway.chat_completion.call_args.kwargs["messages"][-1]["content"]
 
 

@@ -535,10 +535,11 @@ async def tutor_node(state: TutorState) -> dict[str, Any]:
             "audit_records": records,
         }
 
-    # "Explain that more" finds little on its own, so add a few chunks for the earlier questions too.
+    # "Explain that more" finds little on its own, so swap the last places for chunks that fit the earlier questions.
+    # The total stays the same: a longer prompt can pass the provider's tokens-per-minute limit.
     # The gate above does not see them: an off-topic question must not pass because of older ones.
     if earlier and not is_broad:
-        seen = {chunk.chunk_id for chunk in results}
+        kept = {chunk.chunk_id for chunk in results[:4]}
         related = hybrid_search(
             query_text=follow_up,
             query_vector=vectors[1],
@@ -547,7 +548,10 @@ async def tutor_node(state: TutorState) -> dict[str, Any]:
             db=db,
             limit=6,
         )
-        results = results + [chunk for chunk in related if chunk.chunk_id not in seen][:3]
+        added = [chunk for chunk in related if chunk.chunk_id not in kept][:2]
+        added_ids = {chunk.chunk_id for chunk in added}
+        rest = [chunk for chunk in results if chunk.chunk_id not in added_ids]
+        results = rest[: 6 - len(added)] + added
 
     # 4. Tone selection, untrusted-data delimiters and prompt building
     messages, chosen_tone = build_answer_messages(
