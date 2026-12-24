@@ -341,6 +341,23 @@ describe("LessonView Component", () => {
       expect(screen.getByText("Mastering Vector Spaces and Subspaces")).toBeInTheDocument();
     });
   });
+
+  it("says when the reflection was not saved and keeps the text", async () => {
+    vi.mocked(api.updateLessonProgress).mockRejectedValue(new ApiError(500, "Server down"));
+    render(
+      <LessonView
+        course={mockCourse}
+        roadmapItem={mockRoadmapItem}
+        taskId="d1_t1"
+        onBackToRoadmap={vi.fn()}
+      />
+    );
+    fireEvent.click(await screen.findByText("Reflection"));
+    const box = await screen.findByRole("textbox");
+    fireEvent.change(box, { target: { value: "My own notes" } });
+    fireEvent.click(screen.getByText("Save Reflection"));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Not saved: Server down");
+    expect(box).toHaveValue("My own notes");
+  });
 });
-
-
