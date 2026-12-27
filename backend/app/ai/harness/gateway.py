@@ -23,6 +23,7 @@ import httpx
 
 from app.ai.harness.exceptions import (
     AuthenticationError,
+    BadReplyError,
     ProviderUnavailableError,
     RateLimitExceededError,
     RequestRejectedError,
@@ -314,8 +315,10 @@ class LLMGateway:
                         attempt,
                         err,
                     )
-                    if attempt >= max_retries:
-                        if not isinstance(err, RequestRejectedError):
+                    refused = isinstance(err, RequestRejectedError)
+                    # A refused request (too long...) would be refused again: next provider at once.
+                    if attempt >= max_retries or (refused and not isinstance(err, BadReplyError)):
+                        if not refused:
                             cb.record_failure()
                         break  # Fail over to next provider
 
@@ -385,7 +388,10 @@ class LLMGateway:
             )
         if res.status_code != 200:
             # Only the code: the body can quote the prompt or the reply, and this is logged.
-            message = f"Provider {provider} returned HTTP {res.status_code}{_error_code(res)}"
+            code = _error_code(res)
+            message = f"Provider {provider} returned HTTP {res.status_code}{code}"
+            if "json_validate_failed" in code:  # Groq: the model wrote broken JSON
+                raise BadReplyError(message)
             if res.status_code in (400, 413, 422):
                 raise RequestRejectedError(message)
             raise ProviderUnavailableError(message)
@@ -394,7 +400,7 @@ class LLMGateway:
         choice = data["choices"][0]
         content = choice["message"].get("content")
         if not (content or "").strip():
-            raise RequestRejectedError(
+            raise BadReplyError(
                 f"Provider {provider} returned an empty reply "
                 f"(finish_reason={choice.get('finish_reason')})"
             )
