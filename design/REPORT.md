@@ -25,7 +25,7 @@ These replace anything above that says otherwise.
 - Lesson ask box and Back/Next sit under the board. Suggested questions show as buttons.
 - In lessons you drag the line between the tutor and the board to resize them, and there is a "Full screen study" mode.
 - The tutor hops, sways and jumps with what is happening, and correct answers get confetti. All of it stops with reduced motion.
-- The camera panel has only on/off and Screen or Book / Notes. **Removed:** the privacy text (one line remains, "Video stays on this device."), Presence Only and Camera Off modes, spoken focus reminder switches, test alerts, live signals and the recorder. A saved "spoken reminders on" setting is now ignored.
+- The camera panel has only on/off and Screen or Book / Notes. **Removed:** the privacy text (one line remains, "Video stays on this device."), Presence Only and Camera Off modes, spoken focus reminder switches, test alerts, live signals and the recorder. Saved "spoken reminders" and "quiet mode" settings are now ignored.
 - The camera now stops when you leave a course.
 - Tamil-English slang is read with an Indian English voice, Tamil script with a Tamil one, if the browser has them. Not heard by ear.
 - Tests changed with these: the camera panel tests, the top bar test and one title in `BuddyMascot.test.tsx`. The voice reminder toggle test was replaced by a study mode test.
@@ -68,13 +68,13 @@ All are in `frontend/src/buddy/engine.ts`, each with tests that failed first.
 - **Voice:** a woman's voice, and a different one for Tanglish, if the browser has them. Not heard by ear.
 - **Tutor card:** one 224 px square on home and course pages at all times, with one row of equal 44 px icons. The small closed figure is gone.
 - **Ready-made questions in the chat** show only where they fit: none on the study plan, "Explain this topic" in a lesson, and break or continue after a reminder. "I'm feeling sleepy" is gone.
-- **Strict and kind reactions**, only while the camera is on: she frowns when the student leaves the frame or looks away for 8 seconds and stays so until they are back, and comforts them when they might be tired. She is never strict during a break. The frown is the idle picture with the brows, eyelids and mouth redrawn (`strict.webp`). She does not speak these lines aloud.
+- **Strict and kind reactions**, only while the camera is on: she frowns when the student leaves the frame or looks away for 8 seconds and stays so until they are back, and comforts them when they might be tired. She is never strict during a break. The frown is the idle picture with the brows, eyelids and mouth redrawn (`strict.webp`). She speaks aloud only when the student leaves the frame, unless she is muted or something is already being read aloud.
 
 ## Checks run
 
 | Check | Result |
 |---|---|
-| `npm test` | 251 of 251 pass (179 before the work) |
+| `npm test` | 252 of 252 pass (179 before the work) |
 | `npm run lint`, `npm run build` | pass; the large-chunk warning from before is still there (main JS 946 kB) |
 | Brand lint | pass |
 | Backend tests and ruff | 462 pass; ruff passes |

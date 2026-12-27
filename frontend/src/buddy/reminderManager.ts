@@ -3,9 +3,9 @@
  *
  * Implements:
  * 1. Connects focus events (left the frame, sustained look-away, drowsiness) to visual mascot dialogue
- *    and optional spoken voice reminders.
- * 2. Strict user opt-in: proactive voice reminders are OFF by default and require explicit consent.
- * 3. Quiet mode toggle and adjustable cooldown (default 60s).
+ *    and speaks aloud only when the student left the frame.
+ * 2. Voice follows the mute button; the camera, which starts all of this, is opt-in.
+ * 3. Cooldown (default 60s).
  * 4. Non-interruptive: never interrupts active speech or active video playback.
  * 5. Wording comes from the reviewed line bank (never claims to diagnose medical or psychological states).
  * 6. Visual fallback: visual mascot reminder bubble is always displayed regardless of voice capability.
@@ -37,8 +37,6 @@ export type ReminderListener = (reminder: ActiveReminder | null) => void;
 
 export class ReminderManager {
   private activeReminder: ActiveReminder | null = null;
-  private proactiveVoiceEnabled = false;
-  private quietMode = false;
   private listeners: Set<ReminderListener> = new Set();
   private unsubFocus: (() => void) | null = null;
   private autoDismissTimeout: any = null;
@@ -52,52 +50,11 @@ export class ReminderManager {
   }
 
   private init(): void {
-    // Load persisted preferences if in browser
-    if (typeof window !== "undefined") {
-      try {
-        const savedQuiet = localStorage.getItem("padhai_quiet_mode");
-        if (savedQuiet !== null) {
-          this.quietMode = savedQuiet === "true";
-        }
-      } catch {
-        // ignore storage restrictions
-      }
-    }
-
     this.unsubFocus = focusEvaluator.subscribe((event) => this.handleFocusEvent(event));
   }
 
   public getActiveReminder(): ActiveReminder | null {
     return this.activeReminder;
-  }
-
-  public isProactiveVoiceEnabled(): boolean {
-    return this.proactiveVoiceEnabled;
-  }
-
-  public setProactiveVoiceEnabled(enabled: boolean): void {
-    this.proactiveVoiceEnabled = enabled;
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.setItem("padhai_proactive_voice", String(enabled));
-      } catch {}
-    }
-  }
-
-  public isQuietMode(): boolean {
-    return this.quietMode;
-  }
-
-  public setQuietMode(quiet: boolean): void {
-    this.quietMode = quiet;
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.setItem("padhai_quiet_mode", String(quiet));
-      } catch {}
-    }
-    if (quiet) {
-      speechService.cancel();
-    }
   }
 
   public subscribe(listener: ReminderListener): () => void {
@@ -173,7 +130,8 @@ export class ReminderManager {
       this.autoDismissTimeout = null;
     }
 
-    if (this.proactiveVoiceEnabled && !this.quietMode && !speechService.isSpeaking()) {
+    // Only here can the student not see her. speak() stays silent while she is muted.
+    if (type === "left_frame" && !speechService.isSpeaking()) {
       speechService.speak(reminder.spokenText);
     }
   }

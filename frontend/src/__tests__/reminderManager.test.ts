@@ -3,6 +3,7 @@ import type { FocusEvent } from "../buddy/focusEvaluator";
 import { LINE_PACKS } from "../buddy/lines";
 import { ReminderManager } from "../buddy/reminderManager";
 import { restTimer } from "../buddy/restTimer";
+import { speechService } from "../services/voice";
 
 const event = (type: FocusEvent["type"], state: FocusEvent["state"]): FocusEvent => ({ type, state, lookAwayDurationS: 0, timestamp: 0 });
 const LEFT = event("left_frame", "uncertain");
@@ -35,6 +36,26 @@ describe("reminders: strict when the student leaves or looks away, kind when tir
       expect(lines).toContain(manager.getActiveReminder()?.message);
       expect(manager.getActiveReminder()?.type).toBe(trigger);
     }
+  });
+
+  it("speaks aloud only when the student left the frame, and never over other speech", () => {
+    const speak = vi.spyOn(speechService, "speak").mockReturnValue(null);
+    const speaking = vi.spyOn(speechService, "isSpeaking").mockReturnValue(false);
+    localStorage.setItem("padhai_quiet_mode", "true"); // left by a switch that no longer exists
+    const fresh = new ReminderManager();
+    fresh.handleFocusEvent(AWAY);
+    fresh.handleFocusEvent(TIRED);
+    expect(speak).not.toHaveBeenCalled();
+    fresh.handleFocusEvent(LEFT);
+    expect(speak).toHaveBeenCalledTimes(1);
+    expect(speak).toHaveBeenCalledWith(fresh.getActiveReminder()?.message);
+    speaking.mockReturnValue(true);
+    fresh.handleFocusEvent(LEFT);
+    expect(speak).toHaveBeenCalledTimes(1);
+    fresh.destroy();
+    localStorage.removeItem("padhai_quiet_mode");
+    speak.mockRestore();
+    speaking.mockRestore();
   });
 
   it("stays strict until the student is back, then calms down", () => {
