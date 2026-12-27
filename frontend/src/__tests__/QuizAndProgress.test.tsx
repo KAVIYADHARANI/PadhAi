@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QuizView } from "../components/QuizView";
 import { ProgressView } from "../components/ProgressView";
 import { CoursePage } from "../pages/CoursePage";
@@ -14,6 +14,7 @@ vi.mock("../services/api", async (importOriginal) => {
     api: {
       ...actual.api,
       getCourseTopics: vi.fn(),
+      getCourseRoadmap: vi.fn().mockResolvedValue({ items: [] }),
       generateQuiz: vi.fn(),
       submitAttempt: vi.fn(),
       getCourseProgress: vi.fn(),
@@ -270,53 +271,52 @@ describe("Quiz and Progress Views", () => {
     // Tabs are addresses now, so render the page from the address, as the app does.
     const Routed = () => {
       const route = useRoute();
-      return route.name === "course" ? <CoursePage course={mockCourse} route={route} /> : null;
+      return route.name === "course" || route.name === "lesson" ? <CoursePage course={mockCourse} route={route} /> : null;
     };
     beforeEach(() => {
       window.location.hash = `#/course/${mockCourse.id}/materials`;
     });
 
-    it("switches tabs between Knowledge Base, Practice Quiz, and Mastery & Progress", async () => {
+    it("switches tabs between Notes, Practise and Progress", async () => {
       vi.mocked(api.getCourseTopics).mockResolvedValueOnce(mockTopics);
       vi.mocked(api.getCourseProgress).mockResolvedValueOnce(mockProgress);
 
       render(<Routed />);
 
-      // Default active tab is Knowledge Base
-      expect(screen.getByText("Knowledge Base")).toBeInTheDocument();
-      expect(screen.getByText("Course Knowledge Base")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Notes" })).toHaveAttribute("aria-current", "page");
+      expect(screen.getByText("Your notes")).toBeInTheDocument();
 
-      // Switch to Practice Quiz tab
-      fireEvent.click(screen.getByText("Practice Quiz"));
+      fireEvent.click(screen.getByRole("button", { name: "Practise" }));
       await waitFor(() => {
         expect(screen.getByText("Select Topic for Practice Quiz")).toBeInTheDocument();
       });
 
-      // Switch to Mastery & Progress tab
-      fireEvent.click(screen.getByText("Mastery & Progress"));
+      fireEvent.click(screen.getByRole("button", { name: "Progress" }));
       await waitFor(() => {
         expect(screen.getByText("Topic Mastery Breakdown")).toBeInTheDocument();
       });
     });
 
-    it("keeps the companion mounted across tabs so the study session is not restarted (I4)", async () => {
+    it("keeps the companion mounted across tabs and lessons so the study session is not restarted (I4)", async () => {
       vi.mocked(api.getCourseTopics).mockResolvedValue(mockTopics);
       render(<Routed />);
 
-      const panel = screen.getByTestId("materials-panel");
+      const panel = screen.getByTestId("buddy-panel");
+      const timer = screen.getByText(/Study:/);
+
+      fireEvent.click(screen.getByRole("button", { name: "Practise" }));
+      await waitFor(() => expect(screen.getByText("Select Topic for Practice Quiz")).toBeInTheDocument());
+      // Same nodes, still shown: the timer is on every course screen.
+      expect(screen.getByTestId("buddy-panel")).toBe(panel);
+      expect(screen.getByText(/Study:/)).toBe(timer);
       expect(panel).not.toHaveAttribute("hidden");
 
-      fireEvent.click(screen.getByText("Practice Quiz"));
-      await waitFor(() => expect(screen.getByText("Select Topic for Practice Quiz")).toBeInTheDocument());
-      // Same element, only hidden: Buddy (and its session) stays mounted.
-      expect(screen.getByTestId("materials-panel")).toBe(panel);
-      expect(panel).toHaveAttribute("hidden");
-      // jsdom loads no Tailwind: a display class here would make the panel visible in a browser.
-      expect(panel.className.split(" ")).not.toContain("grid");
-
-      fireEvent.click(screen.getByText("Knowledge Base"));
-      await waitFor(() => expect(panel).not.toHaveAttribute("hidden"));
-      expect(screen.getByTestId("materials-panel")).toBe(panel);
+      act(() => {
+        window.location.hash = `#/course/${mockCourse.id}/lesson/1/t1`;
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      });
+      await waitFor(() => expect(panel).toHaveAttribute("hidden"));
+      expect(screen.getByText(/Study:/)).toBe(timer);
     });
   });
 });

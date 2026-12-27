@@ -27,6 +27,8 @@ interface LessonViewProps {
   onLessonCompleted?: () => void;
   /** The study buddy's state, so the tutor here reacts to it. */
   buddyState?: BuddyState;
+  /** Pomodoro or break countdown, e.g. "Study 24:10". */
+  timer?: string;
   nextLesson?: { title: string; open: () => void };
 }
 
@@ -47,6 +49,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
   onBackToRoadmap,
   onLessonCompleted,
   buddyState = "studying",
+  timer,
   nextLesson,
 }) => {
   const [loading, setLoading] = useState<boolean>(true);
@@ -381,6 +384,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
             Day {roadmapItem.day} · {roadmapItem.topic_name} · about {task?.estimated_minutes || 30} min · {overallPercent}% done
           </p>
         </div>
+        {timer && <span className="rounded-full bg-subtle px-3 py-1 text-sm font-bold text-heading">{timer}</span>}
         {ready && panel === "lesson" && (
           <div className="flex w-full items-center gap-1 md:w-56" role="progressbar" aria-label="Lesson progress" aria-valuemin={1} aria-valuemax={last + 1} aria-valuenow={step + 1} aria-valuetext={`Step ${step + 1} of ${last + 1}`}>
             {Array.from({ length: last + 1 }, (_, i) => <span key={i} className={`h-2 flex-1 rounded-full ${i <= step ? "bg-primary" : "bg-subtle"}`} />)}

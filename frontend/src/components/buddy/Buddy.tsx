@@ -9,7 +9,7 @@ import { MASCOT_NAME } from "../../brand";
 import { getBuddyLine, PersonaPackName } from "../../buddy/lines";
 import { ActiveReminder, reminderManager } from "../../buddy/reminderManager";
 import { restTimer, RestTimerState } from "../../buddy/restTimer";
-import { BreakChoice, QuizEvent } from "../../buddy/types";
+import { BreakChoice, BuddyState, QuizEvent } from "../../buddy/types";
 import { useBuddyEngine } from "../../hooks/useBuddyEngine";
 import { speechService } from "../../services/voice";
 import { api } from "../../services/api";
@@ -41,6 +41,8 @@ export interface BuddyProps {
   onNavigateToChat?: () => void;
   onNavigateToFlashcards?: () => void;
   lastQuizEvent?: QuizEvent | null;
+  /** Lets screens without the buddy card (a lesson) show its state and timer. */
+  onStatus?: (state: BuddyState, timer: string) => void;
   className?: string;
   isFloating?: boolean;
   defaultCollapsed?: boolean;
@@ -56,6 +58,7 @@ export const Buddy: React.FC<BuddyProps> = ({
   className = "",
   isFloating = false,
   defaultCollapsed = false,
+  onStatus,
 }) => {
   const {
     snapshot,
@@ -177,6 +180,10 @@ export const Buddy: React.FC<BuddyProps> = ({
       }).catch(() => {});
     }
   };
+
+  const statusTimer = restState.isActive ? `Rest ${formatTime(restState.remainingS)}`
+    : `${snapshot.pomodoro_phase === "break" ? "Break" : "Study"} ${formatTime(snapshot.pomodoro_time_remaining_s)}`;
+  useEffect(() => onStatus?.(snapshot.state, statusTimer), [snapshot.state, statusTimer]);
 
   return (
     <div className={`relative flex flex-col items-center select-none ${className}`}>
