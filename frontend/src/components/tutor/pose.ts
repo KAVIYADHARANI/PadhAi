@@ -1,6 +1,7 @@
+import type { ReminderType } from "../../buddy/reminderManager";
 import type { BuddyState } from "../../buddy/types";
 
-export type Pose = "idle" | "explaining" | "thinking" | "celebrating" | "encouraging" | "break";
+export type Pose = "idle" | "explaining" | "thinking" | "celebrating" | "encouraging" | "break" | "strict";
 
 /** One place that turns engine states into art. No second state machine. */
 export const STATE_POSE: Record<BuddyState, Pose> = {
@@ -16,10 +17,12 @@ export interface PoseMoment {
   talking?: boolean; // a reply is being read aloud or written
   busy?: boolean; // the AI is generating or checking
   answer?: "correct" | "wrong" | null;
+  reminder?: ReminderType | null; // the camera noticed that the student left, looked away or may be tired
 }
 
-/** What the app is doing beats what the student is doing. First match wins. */
-export function poseFor({ state, talking, busy, answer }: PoseMoment): Pose {
+/** A reminder is meant to be noticed; after it, what the app is doing beats what the student is doing. First match wins. */
+export function poseFor({ state, talking, busy, answer, reminder }: PoseMoment): Pose {
+  if (reminder) return reminder === "drowsiness" ? "break" : "strict";
   if (busy) return "thinking";
   if (talking) return "explaining";
   if (state === "tired_check" || state === "break_time") return "break";

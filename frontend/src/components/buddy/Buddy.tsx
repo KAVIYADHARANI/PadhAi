@@ -97,12 +97,14 @@ export const Buddy: React.FC<BuddyProps> = ({
 
   // Subscribe to proactive reminders and rest timer
   useEffect(() => {
+    let reminded = false;
     const unsubReminder = reminderManager.subscribe((reminder) => {
       setActiveReminder(reminder);
-      if (reminder) {
-        setDialogueLine(reminder.message);
-        setIsTalking(true);
+      if (reminder || reminded) {
+        setDialogueLine(reminder?.message ?? "");
+        setIsTalking(!!reminder);
       }
+      reminded = !!reminder;
     });
     const unsubRest = restTimer.subscribe((rs) => {
       setRestState(rs);
@@ -112,6 +114,12 @@ export const Buddy: React.FC<BuddyProps> = ({
       unsubRest();
     };
   }, []);
+
+  useEffect(() => reminderManager.setPersona(addressTerm, linePack), [addressTerm, linePack]);
+  useEffect(() => {
+    reminderManager.setOnBreak(snapshot.pomodoro_phase === "break");
+    return () => reminderManager.setOnBreak(false);
+  }, [snapshot.pomodoro_phase]);
 
   // Load user settings and start session on mount
   useEffect(() => {
@@ -198,7 +206,7 @@ export const Buddy: React.FC<BuddyProps> = ({
   return (
     <div className={`relative flex flex-col items-center select-none ${className}`}>
       {collapsed ? (
-        <Tutor state={snapshot.state} onTap={() => onCollapsedChange?.(false)} title={statusTimer} ariaLabel={`Open ${MASCOT_NAME}`} className="h-20 w-20 sm:h-28 sm:w-28" />
+        <Tutor state={snapshot.state} reminder={activeReminder?.type} onTap={() => onCollapsedChange?.(false)} title={statusTimer} ariaLabel={`Open ${MASCOT_NAME}`} className="h-20 w-20 sm:h-28 sm:w-28" />
       ) : (
         <>
           {/* Floating Minimize Button */}
@@ -258,6 +266,7 @@ export const Buddy: React.FC<BuddyProps> = ({
             announce
             state={snapshot.state}
             isTalking={isTalking}
+            reminder={activeReminder?.type}
             onTap={handleMascotTap}
             title={`Chat with ${MASCOT_NAME}`}
             ariaLabel={`Chat with ${MASCOT_NAME}`}

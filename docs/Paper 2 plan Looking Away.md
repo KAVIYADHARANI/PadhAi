@@ -31,7 +31,7 @@ From `frontend/src/workers/face-signals.worker.ts`, `frontend/src/buddy/signalMa
 2. In "screen" mode the student counts as away when the head is turned more than 28° sideways, or tilted more than 25° up or down.
 3. After 8 seconds in a row the state becomes `looking_away`. Looking back resets the timer, even for one frame.
 4. A reminder appears, at most once every 60 seconds.
-5. No face, or a quality score under 35, gives the state `uncertain`. It is never counted as looking away, and it resets the timer.
+5. No face, or a quality score under 35, gives the state `uncertain`. It is never counted as looking away, and it resets the timer. Since 2026-12-27 a face that was seen and is then missing for 8 seconds also brings a "come back" reminder. It does not change the state, the timer or the 60-second pause of the look-away reminder.
 
 **What we expect to go wrong, written down before any test:**
 

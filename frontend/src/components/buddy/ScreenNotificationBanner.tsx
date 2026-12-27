@@ -7,27 +7,23 @@
  */
 
 import React, { useEffect, useState } from "react";
-import { Coffee, Eye, Play, X, PlusCircle } from "lucide-react";
+import { Coffee, Play, X, PlusCircle } from "lucide-react";
 import { MASCOT_NAME } from "../../brand";
-import { ActiveReminder, reminderManager } from "../../buddy/reminderManager";
+import { reminderManager } from "../../buddy/reminderManager";
 import { restTimer, RestTimerState } from "../../buddy/restTimer";
+import { useActiveReminder } from "../../hooks/useActiveReminder";
+import { Tutor } from "../tutor/Tutor";
 
 export const ScreenNotificationBanner: React.FC = () => {
-  const [activeReminder, setActiveReminder] = useState<ActiveReminder | null>(
-    reminderManager.getActiveReminder()
-  );
+  const activeReminder = useActiveReminder();
   const [restState, setRestState] = useState<RestTimerState>(restTimer.getState());
 
   useEffect(() => {
-    const unsubReminder = reminderManager.subscribe((reminder) => {
-      setActiveReminder(reminder);
-    });
     const unsubTimer = restTimer.subscribe((state) => {
       setRestState(state);
     });
 
     return () => {
-      unsubReminder();
       unsubTimer();
     };
   }, []);
@@ -133,41 +129,29 @@ export const ScreenNotificationBanner: React.FC = () => {
       <div
         className={`rounded-2xl shadow-2xl p-4 border-2 space-y-3 ${
           isDrowsy
-            ? "bg-surface border-error/50 shadow-error/10"
+            ? "bg-surface border-secondary/40"
             : "bg-surface border-warning/50 shadow-warning/10"
         }`}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
-            <div
-              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
-                isDrowsy
-                  ? "bg-error-light text-error border-error/25"
-                  : "bg-warning-light text-warning border-warning/25"
-              }`}
-            >
-              {isDrowsy ? (
-                <Coffee className="w-5 h-5 animate-pulse" />
-              ) : (
-                <Eye className="w-5 h-5 animate-pulse" />
-              )}
-            </div>
+            <Tutor size="head" reminder={activeReminder.type} className="h-16 w-16" />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-bold text-heading">
+                <span className="whitespace-nowrap text-xs font-bold text-heading">
                   {MASCOT_NAME}
                 </span>
                 <span
-                  className={`text-xs font-extrabold uppercase px-1.5 py-0.5 rounded-md ${
+                  className={`whitespace-nowrap text-xs font-bold px-1.5 py-0.5 rounded-md ${
                     isDrowsy
-                      ? "bg-error-light text-error"
+                      ? "bg-subtle text-secondary"
                       : "bg-warning-light text-warning"
                   }`}
                 >
                   {isDrowsy ? "Take Some Rest" : "Focus Check"}
                 </span>
               </div>
-              <p className="text-xs text-body font-medium leading-snug mt-1 break-words">
+              <p className="text-sm text-heading font-medium leading-snug mt-1 break-words">
                 {activeReminder.message}
               </p>
             </div>
@@ -189,7 +173,7 @@ export const ScreenNotificationBanner: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleStartRest(300)}
-                className="flex-1 py-2 px-3 rounded-xl bg-error hover:opacity-95 text-surface text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
+                className="flex-1 py-2 px-3 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
               >
                 <Coffee className="w-3.5 h-3.5" />
                 <span>Take 5m Rest</span>

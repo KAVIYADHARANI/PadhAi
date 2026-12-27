@@ -9,6 +9,7 @@ import { MASCOT_NAME } from "../brand";
 import { api, ApiError } from "../services/api";
 import { speechService, useSpeechRecognition } from "../services/voice";
 import type { BuddyState } from "../buddy/types";
+import { useActiveReminder } from "../hooks/useActiveReminder";
 import { Tutor } from "./tutor/Tutor";
 import { navigate } from "../router";
 import { CameraMonitor } from "./buddy/CameraMonitor";
@@ -59,6 +60,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
   timer,
   nextLesson,
 }) => {
+  const reminder = useActiveReminder()?.type;
   const [loading, setLoading] = useState<boolean>(true);
   const [generating, setGenerating] = useState<boolean>(false);
   const [lesson, setLesson] = useState<Lesson | null>(null);
@@ -324,7 +326,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
   const ready = !loading && !generating && !!lesson;
   const questions = content?.self_check_questions ?? [];
   const answer = !quizSubmitted ? null : questions.every((q) => quizAnswers[q.id] === q.answer) ? "correct" : "wrong";
-  const tutor = { state: buddyState, isTalking: talking, busy: generating || chatLoading, answer } as const;
+  const tutor = { state: buddyState, isTalking: talking, busy: generating || chatLoading, answer, reminder } as const;
 
   const stopReading = () => {
     speechService.cancel();

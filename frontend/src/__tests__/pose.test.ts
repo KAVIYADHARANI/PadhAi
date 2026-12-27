@@ -21,6 +21,14 @@ describe("poseFor: first match wins", () => {
     expect(STATE_POSE.curious_check).toBe("idle");
   });
 
+  it.each(["left_frame", "look_away"] as const)("a %s reminder shows the strict pose over everything else", (reminder) => {
+    expect(poseFor({ state: "studying", reminder })).toBe("strict");
+    expect(poseFor({ state: "celebrate", reminder, busy: true, talking: true, answer: "correct" })).toBe("strict");
+  });
+  it("a tired reminder shows the kind break pose, never the strict one", () => {
+    expect(poseFor({ state: "studying", reminder: "drowsiness", talking: true })).toBe("break");
+  });
+
   it("busy beats talking, a break and an answer", () => {
     expect(poseFor({ state: "break_time", busy: true, talking: true, answer: "wrong" })).toBe("thinking");
   });

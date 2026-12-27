@@ -2,9 +2,10 @@
  * Frontend tests for Study Buddy mascot component and interactivity.
  */
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { getBuddyLine } from "../buddy/lines";
+import { reminderManager } from "../buddy/reminderManager";
 import { Buddy } from "../components/buddy/Buddy";
 import { Tutor } from "../components/tutor/Tutor";
 import { MASCOT_NAME } from "../brand";
@@ -23,6 +24,15 @@ vi.mock("../services/api", () => ({
 describe("Study Companion Mascot and UI", () => {
   const shown = (root: ParentNode) =>
     [...root.querySelectorAll("img")].filter((img) => img.classList.contains("opacity-100")).map((img) => img.dataset.pose);
+
+  it.each([false, true])("turns strict when the student leaves and calms down after (closed: %s)", async (collapsed) => {
+    const { container } = render(<Buddy courseId={1} collapsed={collapsed} />);
+    await act(async () => reminderManager.triggerReminder("left_frame", "Come back!"));
+    expect(shown(container)).toEqual(["strict"]);
+    act(() => reminderManager.dismiss());
+    expect(shown(container)).toEqual(["idle"]);
+    expect(screen.queryByText("Come back!")).not.toBeInTheDocument();
+  });
 
   it("renders the tutor in ready state as a button that reports taps", () => {
     const handleTap = vi.fn();
@@ -50,7 +60,7 @@ describe("Study Companion Mascot and UI", () => {
     );
     expect(shown(screen.getByTestId("a"))).toEqual(["idle"]);
     expect(shown(screen.getByTestId("b"))).toEqual(["break"]);
-    expect(container.querySelectorAll("img")).toHaveLength(12);
+    expect(container.querySelectorAll("img")).toHaveLength(14); // every pose, twice
   });
 
   it("renders Buddy component with Pomodoro status and opens quick-action menu", () => {

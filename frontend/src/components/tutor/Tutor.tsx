@@ -7,13 +7,15 @@ import thinking from "../../assets/tutor/thinking.webp";
 import celebrating from "../../assets/tutor/celebrating.webp";
 import encouraging from "../../assets/tutor/encouraging.webp";
 import breakPose from "../../assets/tutor/break.webp";
+import strict from "../../assets/tutor/strict.webp";
 
 /** The one manifest: better art goes in by replacing the files. */
-export const POSES: Record<Pose, string> = { idle, explaining, thinking, celebrating, encouraging, break: breakPose };
+export const POSES: Record<Pose, string> = { idle, explaining, thinking, celebrating, encouraging, break: breakPose, strict };
 
 const SAYS: Record<Pose, string> = {
   idle: "waiting with you", explaining: "explaining", thinking: "thinking",
   celebrating: "celebrating", encouraging: "encouraging you", break: "suggesting a break",
+  strict: "asking you to come back to the lesson",
 };
 
 export interface TutorProps extends Omit<PoseMoment, "talking" | "state"> {
@@ -38,11 +40,11 @@ const BOX = {
 };
 
 export const Tutor: React.FC<TutorProps> = ({
-  state = "idle", isTalking = false, busy, answer, size = "medium", announce = false,
+  state = "idle", isTalking = false, busy, answer, reminder, size = "medium", announce = false,
   onTap, title, ariaLabel, className = "", beat = 0,
 }) => {
   const [taps, setTaps] = useState(0);
-  const pose = poseFor({ state, talking: isTalking, busy, answer });
+  const pose = poseFor({ state, talking: isTalking, busy, answer, reminder });
   const breathing = pose === "idle" && state !== "deep_focus" && size !== "head";
   const move = size === "head" ? "origin-top scale-[1.6]" : breathing ? "breathe" : `move-${pose}`;
   const art = (

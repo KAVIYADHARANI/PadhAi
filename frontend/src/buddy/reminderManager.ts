@@ -2,21 +2,32 @@
  * Proactive Reminder Manager for Study Buddy v2.
  *
  * Implements:
- * 1. Connects focus events (sustained look-away, drowsiness) to visual mascot dialogue
+ * 1. Connects focus events (left the frame, sustained look-away, drowsiness) to visual mascot dialogue
  *    and optional spoken voice reminders.
  * 2. Strict user opt-in: proactive voice reminders are OFF by default and require explicit consent.
  * 3. Quiet mode toggle and adjustable cooldown (default 60s).
  * 4. Non-interruptive: never interrupts active speech or active video playback.
- * 5. Deterministic supportive wording (never claims to diagnose medical or psychological states).
+ * 5. Wording comes from the reviewed line bank (never claims to diagnose medical or psychological states).
  * 6. Visual fallback: visual mascot reminder bubble is always displayed regardless of voice capability.
  */
 
 import { speechService } from "../services/voice";
 import { FocusEvent, focusEvaluator } from "./focusEvaluator";
+import { LINE_PACKS, PersonaPackName } from "./lines";
+import { restTimer } from "./restTimer";
+
+/** Also the trigger of its lines in the line bank. Leaving and looking away are strict, drowsiness is kind. */
+export type ReminderType = "left_frame" | "look_away" | "drowsiness";
+
+const EVENT_REMINDER: Partial<Record<FocusEvent["type"], ReminderType>> = {
+  left_frame: "left_frame",
+  sustained_look_away: "look_away",
+  possible_drowsiness: "drowsiness",
+};
 
 export interface ActiveReminder {
   id: string;
-  type: "look_away" | "drowsiness";
+  type: ReminderType;
   message: string;
   spokenText: string;
   timestamp: number;
@@ -32,17 +43,9 @@ export class ReminderManager {
   private unsubFocus: (() => void) | null = null;
   private autoDismissTimeout: any = null;
 
-  private lookAwayPhrases = [
-    "Hey, shall we get back to this topic?",
-    "Ready to continue learning?",
-    "Whenever you're ready, let's keep going!",
-  ];
-
-  private drowsinessPhrases = [
-    "Take a quick break if you're feeling tired.",
-    "Would you like to stretch for a couple of minutes?",
-    "A short break might help recharge your focus.",
-  ];
+  private addressTerm = "boss";
+  private pack: PersonaPackName = "tanglish";
+  private onBreak = false;
 
   constructor() {
     this.init();
@@ -117,79 +120,39 @@ export class ReminderManager {
     this.notify();
   }
 
+  /** The student's own name for themselves and language, from their saved settings. */
+  public setPersona(addressTerm: string, pack: PersonaPackName): void {
+    this.addressTerm = addressTerm;
+    this.pack = pack;
+  }
+
+  /** During a break the student is meant to leave, so nothing strict is said. */
+  public setOnBreak(onBreak: boolean): void {
+    this.onBreak = onBreak;
+  }
+
   public handleFocusEvent(event: FocusEvent): void {
-    if (event.type === "focus_restored" || event.type === "state_changed") {
-      // Never auto-dismiss a drowsiness reminder early just because eyes reopened;
-      // let it stay visible for the full 10s (or until dismissed/accepted by the user).
-      // For look-away reminders, keep visible at least 7s so the learner can notice it.
-      if (
-        this.activeReminder &&
-        this.activeReminder.type === "look_away" &&
-        event.state === "focused"
-      ) {
-        const elapsed = Date.now() - this.activeReminder.timestamp;
-        if (elapsed >= 7000) {
-          this.dismiss();
-        }
-      }
+    const type = EVENT_REMINDER[event.type];
+    if (type) {
+      if (type !== "drowsiness" && (this.onBreak || restTimer.getState().isActive)) return;
+      const lines = LINE_PACKS[this.pack].filter((l) => l.trigger === type);
+      const line = lines[Math.floor(Math.random() * lines.length)];
+      this.triggerReminder(type, line.text.replace(/\{\{address_term\}\}/g, this.addressTerm));
       return;
     }
+    // A tired reminder keeps its full 10s: eyes reopen right after a yawn.
+    if (!this.activeReminder || this.activeReminder.type === "drowsiness") return;
+    if (event.state === "disabled") this.dismiss();
+    else if (event.state === "focused") this.dismissIn(4000); // the student is back: time to see her face
+  }
 
-    if (event.type === "sustained_look_away") {
-      const phrase = this.lookAwayPhrases[Math.floor(Math.random() * this.lookAwayPhrases.length)];
-      const now = Date.now();
-      const reminder: ActiveReminder = {
-        id: `look_away_${now}`,
-        type: "look_away",
-        message: phrase,
-        spokenText: phrase,
-        timestamp: now,
-      };
-
-      this.activeReminder = reminder;
-      this.notify();
-
-      if (this.autoDismissTimeout !== null) {
-        clearTimeout(this.autoDismissTimeout);
-      }
-      this.autoDismissTimeout = setTimeout(() => {
-        this.dismiss();
-      }, 10000);
-
-      // Trigger optional voice if enabled and not quiet
-      if (this.proactiveVoiceEnabled && !this.quietMode && !speechService.isSpeaking()) {
-        speechService.speak(reminder.spokenText);
-      }
-    } else if (event.type === "possible_drowsiness") {
-      const phrase =
-        this.drowsinessPhrases[Math.floor(Math.random() * this.drowsinessPhrases.length)];
-      const now = Date.now();
-      const reminder: ActiveReminder = {
-        id: `drowsy_${now}`,
-        type: "drowsiness",
-        message: phrase,
-        spokenText: phrase,
-        timestamp: now,
-      };
-
-      this.activeReminder = reminder;
-      this.notify();
-
-      if (this.autoDismissTimeout !== null) {
-        clearTimeout(this.autoDismissTimeout);
-      }
-      this.autoDismissTimeout = setTimeout(() => {
-        this.dismiss();
-      }, 10000);
-
-      if (this.proactiveVoiceEnabled && !this.quietMode && !speechService.isSpeaking()) {
-        speechService.speak(reminder.spokenText);
-      }
-    }
+  private dismissIn(ms: number): void {
+    if (this.autoDismissTimeout !== null) clearTimeout(this.autoDismissTimeout);
+    this.autoDismissTimeout = setTimeout(() => this.dismiss(), ms);
   }
 
   public triggerReminder(
-    type: "look_away" | "drowsiness",
+    type: ReminderType,
     message: string,
     spokenText?: string
   ): void {
@@ -203,12 +166,12 @@ export class ReminderManager {
     this.activeReminder = reminder;
     this.notify();
 
-    if (this.autoDismissTimeout !== null) {
+    // Strict reminders stay until the student is back: nobody is there to read them in 10s.
+    if (type === "drowsiness") this.dismissIn(10000);
+    else if (this.autoDismissTimeout !== null) {
       clearTimeout(this.autoDismissTimeout);
+      this.autoDismissTimeout = null;
     }
-    this.autoDismissTimeout = setTimeout(() => {
-      this.dismiss();
-    }, 10000);
 
     if (this.proactiveVoiceEnabled && !this.quietMode && !speechService.isSpeaking()) {
       speechService.speak(reminder.spokenText);

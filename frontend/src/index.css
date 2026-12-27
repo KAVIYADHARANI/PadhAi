@@ -79,6 +79,8 @@
 .move-celebrating { animation: jump .7s ease-out 3; transform-origin: bottom; }
 .move-encouraging { animation: wiggle .6s ease-in-out 2; transform-origin: bottom; }
 .move-break { animation: breathe 2s ease-in-out 3; transform-origin: bottom; }
+.move-strict { animation: shake .5s ease-in-out 3; transform-origin: bottom; }
+@keyframes shake { 20%, 60% { transform: translateX(-3%) rotate(-1deg); } 40%, 80% { transform: translateX(3%) rotate(1deg); } }
 @keyframes hop { 30% { transform: translateY(-5%) scale(.98, 1.03); } 60% { transform: translateY(0) scale(1.03, .97); } }
 @keyframes bob { 50% { transform: translateY(-1.5%) rotate(-1deg); } }
 @keyframes sway { 25% { transform: rotate(-2deg); } 75% { transform: rotate(2deg); } }

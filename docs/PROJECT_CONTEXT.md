@@ -366,7 +366,7 @@ score = EMA(raw, alpha = 0.15)
 |---|---|
 | disabled | camera off |
 | paused | browser tab hidden |
-| uncertain | no face, or quality < 35. This is **never** counted as distraction. |
+| uncertain | no face, or quality < 35. This is **never** counted as distraction. If a face was seen and is then missing for 8 s, a `left_frame` reminder is shown (at most one per absence, 60 s apart); the state stays uncertain and nothing is counted |
 | drowsy | any of: yawn ≥ 900 ms; eye closure ≥ 850 ms; 3 slow blinks (≥ 280 ms) within 12 s; drowsiness score ≥ 60 |
 | looking away | head turned past the limits for ≥ **8 s** |
 | focused | otherwise |
