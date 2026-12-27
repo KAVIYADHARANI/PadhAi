@@ -1,0 +1,66 @@
+import React, { useEffect, useRef, useState } from "react";
+import { AlertCircle, WifiOff } from "lucide-react";
+
+const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
+/** Modal dialog: traps Tab, closes on Escape or backdrop click, returns focus to the opener. */
+export const Dialog: React.FC<{ label: string; onClose: () => void; children: React.ReactNode; className?: string }> = ({
+  label, onClose, children, className = "max-w-md",
+}) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    (ref.current?.querySelector<HTMLElement>("[autofocus]") ?? ref.current?.querySelector<HTMLElement>(FOCUSABLE) ?? ref.current)?.focus();
+    return () => opener?.focus();
+  }, []);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") return onClose();
+    if (e.key !== "Tab") return;
+    const all = Array.from(ref.current!.querySelectorAll<HTMLElement>(FOCUSABLE));
+    if (!all.length) return e.preventDefault();
+    const edge = e.shiftKey ? all[0] : all[all.length - 1];
+    if (document.activeElement === edge) {
+      e.preventDefault();
+      (e.shiftKey ? all[all.length - 1] : all[0]).focus();
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} onKeyDown={onKeyDown}
+        className={`max-h-full w-full overflow-y-auto rounded-lg border border-line bg-surface p-5 text-body shadow-3 ${className}`}>
+        {children}
+      </div>
+    </div>
+  );
+};
+
+/** A real error, with a way to retry. */
+export const ErrorNote: React.FC<{ message: string; onRetry?: () => void }> = ({ message, onRetry }) => (
+  <div role="alert" className="flex flex-wrap items-center gap-3 rounded border border-error/40 bg-error-tint p-3 text-error">
+    <AlertCircle size={20} aria-hidden className="shrink-0" />
+    <span className="min-w-0 flex-1 font-bold">{message}</span>
+    {onRetry && <button type="button" className="btn-quiet" onClick={onRetry}>Try again</button>}
+  </div>
+);
+
+export const OfflineBanner: React.FC = () => {
+  const [offline, setOffline] = useState(() => !navigator.onLine);
+  useEffect(() => {
+    const on = () => setOffline(false);
+    const off = () => setOffline(true);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  }, []);
+  if (!offline) return null;
+  return (
+    <div role="status" className="flex items-center justify-center gap-2 bg-warning-tint px-4 py-2 font-bold text-warning">
+      <WifiOff size={18} aria-hidden /> You are offline. Changes will not be saved until you reconnect.
+    </div>
+  );
+};
