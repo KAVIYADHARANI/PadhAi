@@ -17,6 +17,7 @@ import { speechService } from "../../services/voice";
 import { api } from "../../services/api";
 import { RoadmapItem } from "../../types";
 import { Tutor } from "../tutor/Tutor";
+import { MuteButton } from "../VoiceInput";
 import { useStudySessionSync } from "../../hooks/useStudySessionSync";
 import { CompanionChat } from "./CompanionChat";
 
@@ -30,7 +31,6 @@ import {
   RotateCcw,
   Settings,
   Volume2,
-  VolumeX,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -84,7 +84,6 @@ export const Buddy: React.FC<BuddyProps> = ({
   const currentSessionId = useStudySessionSync(courseId, snapshot);
   const [activeReminder, setActiveReminder] = useState<ActiveReminder | null>(null);
   const [restState, setRestState] = useState<RestTimerState>(restTimer.getState());
-  const [isMuted, setIsMuted] = useState(speechService.getMuted());
   const [isCompanionChatOpen, setIsCompanionChatOpen] = useState(() => window.location.search.includes("open_chat=true"));
 
   useEffect(() => onChatOpenChange?.(isCompanionChatOpen), [isCompanionChatOpen]);
@@ -158,9 +157,7 @@ export const Buddy: React.FC<BuddyProps> = ({
     const line = getBuddyLine("welcome_ready", tone, addressTerm, linePack);
     setDialogueLine(line);
     setIsTalking(true);
-    if (!isMuted) {
-      speechService.speak(line);
-    }
+    speechService.speak(line);
   };
 
   const formatTime = (seconds: number) => {
@@ -253,18 +250,7 @@ export const Buddy: React.FC<BuddyProps> = ({
       {/* One row: the time, then equal icons */}
       <div className="mt-1 flex w-full items-center border-t border-line pt-1">
         <span className="flex-1 whitespace-nowrap pl-2 text-sm font-bold tabular-nums text-heading">{statusTimer.replace(" ", ": ")}</span>
-        <button
-          type="button"
-          onClick={() => {
-            const nextMuted = !isMuted;
-            setIsMuted(nextMuted);
-            speechService.setMuted(nextMuted);
-          }}
-          className="btn px-0 text-muted hover:text-heading"
-          title={isMuted ? "Unmute spoken reminders" : "Mute spoken reminders"}
-        >
-          {isMuted ? <VolumeX size={20} aria-hidden /> : <Volume2 size={20} aria-hidden />}
-        </button>
+        <MuteButton />
         {camera}
         <button type="button" onClick={() => setShowQuickMenu(!showQuickMenu)} aria-expanded={showQuickMenu} className="btn px-0 text-muted hover:text-heading" title="Companion menu">
           <MoreHorizontal size={20} aria-hidden />

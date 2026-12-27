@@ -7,14 +7,14 @@ import {
 import { renderMarkdownContent } from "./buddy/CompanionChat";
 import { MASCOT_NAME } from "../brand";
 import { api, ApiError } from "../services/api";
-import { speechService, useSpeechRecognition } from "../services/voice";
+import { speechService, useMuted, useSpeechRecognition } from "../services/voice";
 import type { BuddyState } from "../buddy/types";
 import { useActiveReminder } from "../hooks/useActiveReminder";
 import { Tutor } from "./tutor/Tutor";
 import { navigate } from "../router";
 import { CameraMonitor } from "./buddy/CameraMonitor";
 import { Dialog, ErrorNote } from "./ui";
-import { MicButton, VoiceStatus } from "./VoiceInput";
+import { MicButton, MuteButton, VoiceStatus } from "./VoiceInput";
 import {
   Course,
   Lesson,
@@ -61,6 +61,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
   nextLesson,
 }) => {
   const reminder = useActiveReminder()?.type;
+  const muted = useMuted();
   const [loading, setLoading] = useState<boolean>(true);
   const [generating, setGenerating] = useState<boolean>(false);
   const [lesson, setLesson] = useState<Lesson | null>(null);
@@ -380,10 +381,10 @@ export const LessonView: React.FC<LessonViewProps> = ({
     done.current?.focus();
   };
 
-  const camera = <CameraMonitor />;
+  const camera = <><MuteButton /><CameraMonitor /></>;
   const controls = ready && (
     <>
-      <button type="button" className="btn-quiet" onClick={readAloud}><Volume2 size={20} aria-hidden /> <span className={talking ? "max-sm:sr-only" : ""}>Read aloud</span></button>
+      <button type="button" className="btn-quiet" onClick={readAloud} disabled={muted} title={muted ? "Unmute her voice first" : undefined}><Volume2 size={20} aria-hidden /> <span className={talking ? "max-sm:sr-only" : ""}>Read aloud</span></button>
       {talking && (
         <button type="button" className="btn-quiet" onClick={togglePause}>
           {paused ? <Play size={20} aria-hidden /> : <Pause size={20} aria-hidden />} <span>{paused ? "Resume" : "Pause"}</span>

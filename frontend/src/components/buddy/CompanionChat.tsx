@@ -19,7 +19,7 @@ import { MASCOT_NAME } from "../../brand";
 import { PersonaPackName, selectBuddyLine } from "../../buddy/lines";
 import { ActiveReminder, reminderManager } from "../../buddy/reminderManager";
 import { api, ApiError } from "../../services/api";
-import { speechService, useSpeechRecognition } from "../../services/voice";
+import { speechService, useMuted, useSpeechRecognition } from "../../services/voice";
 import { actionResultLinkLabel, ChatNavigate, tabForAgent } from "../../services/chatNavigation";
 import { ChatAction, ChatMessage, RoadmapItem, SourceReference } from "../../types";
 import { Tutor } from "../tutor/Tutor";
@@ -210,6 +210,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
 
   // Voice input recognition hook
   const voice = useSpeechRecognition();
+  const muted = useMuted();
   const { isListening, transcript, stopListening, resetTranscript } = voice;
 
   // Load existing course chat history on mount
@@ -731,12 +732,13 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                       <button
                         type="button"
                         onClick={() => handleToggleSpeech(idx, rawText)}
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md transition cursor-pointer ${
+                        disabled={muted}
+                        className={`disabled:opacity-50 inline-flex items-center gap-1 px-2 py-0.5 rounded-md transition cursor-pointer ${
                           speakingIdx === idx
                             ? "bg-primary-light text-primary border border-primary/25"
                             : "hover:bg-codeblock hover:text-heading"
                         }`}
-                        title={speakingIdx === idx ? (isSpeechPaused ? "Resume speech" : "Pause speech") : "Listen to answer"}
+                        title={muted ? "Unmute her voice first" : speakingIdx === idx ? (isSpeechPaused ? "Resume speech" : "Pause speech") : "Listen to answer"}
                         aria-label="Listen to answer"
                       >
                         {speakingIdx === idx && !isSpeechPaused ? (

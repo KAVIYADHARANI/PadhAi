@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MASCOT_NAME } from "../brand";
 import { LessonView } from "../components/LessonView";
 import { api, ApiError } from "../services/api";
+import { speechService } from "../services/voice";
 import { Course, Lesson, LessonProgress, RoadmapItem } from "../types";
 
 vi.mock("../services/api", () => ({
@@ -444,6 +445,18 @@ describe("LessonView Component", () => {
     expect(divider).toHaveAttribute("aria-valuenow", "43");
     for (let i = 0; i < 20; i++) fireEvent.keyDown(divider, { key: "ArrowLeft" });
     expect(divider).toHaveAttribute("aria-valuenow", "22");
+  });
+
+  it("mutes her from inside the lesson, in step with the other mute buttons", async () => {
+    render(<LessonView course={mockCourse} roadmapItem={mockRoadmapItem} taskId="d1_t1" onBackToRoadmap={vi.fn()} />);
+    expect((await screen.findAllByRole("button", { name: "Read aloud" }))[0]).toBeEnabled();
+    fireEvent.click(screen.getAllByRole("button", { name: "Mute voice" })[0]);
+    expect(speechService.getMuted()).toBe(true);
+    // Reading aloud would do nothing while muted, so it is not offered.
+    screen.getAllByRole("button", { name: "Read aloud" }).forEach((b) => expect(b).toBeDisabled());
+    act(() => speechService.setMuted(false)); // as the button on another screen does
+    expect(screen.getAllByRole("button", { name: "Mute voice" })[0]).toBeInTheDocument();
+    screen.getAllByRole("button", { name: "Read aloud" }).forEach((b) => expect(b).toBeEnabled());
   });
 
   it("opens the course's quiz and flashcards from inside a lesson", async () => {

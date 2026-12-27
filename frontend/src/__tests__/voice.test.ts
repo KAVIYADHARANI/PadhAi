@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { cleanTextForSpeech, pickVoice, speechService } from "../services/voice";
+import { cleanTextForSpeech, pickVoice, SpeechService, speechService } from "../services/voice";
 
 describe("Voice Utilities and SpeechService", () => {
   beforeEach(() => {
@@ -82,6 +82,13 @@ def sigmoid(x):
 
       const result = speechService.speak("Should not speak");
       expect(result).toBeNull();
+    });
+
+    it("remembers mute after a reload", () => {
+      speechService.setMuted(true);
+      expect(new SpeechService().getMuted()).toBe(true);
+      speechService.setMuted(false);
+      expect(new SpeechService().getMuted()).toBe(false);
     });
 
     it("supports pause and resume", () => {

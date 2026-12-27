@@ -1,7 +1,7 @@
 import React, { useState } from "react";
-import { Mic, MicOff } from "lucide-react";
+import { Mic, MicOff, Volume2, VolumeX } from "lucide-react";
 import { PRODUCT_NAME } from "../brand";
-import { useSpeechRecognition, VOICE_LANGS } from "../services/voice";
+import { speechService, useMuted, useSpeechRecognition, VOICE_LANGS } from "../services/voice";
 import { Dialog } from "./ui";
 
 type Voice = ReturnType<typeof useSpeechRecognition>;
@@ -13,6 +13,17 @@ const noteSeen = () => {
   } catch {
     return false;
   }
+};
+
+/** Turns her voice on or off everywhere, and is remembered. */
+export const MuteButton: React.FC = () => {
+  const muted = useMuted();
+  const label = muted ? "Unmute voice" : "Mute voice";
+  return (
+    <button type="button" className="btn px-0 text-muted hover:text-heading" title={label} aria-label={label} onClick={() => speechService.setMuted(!muted)}>
+      {muted ? <VolumeX size={20} aria-hidden /> : <Volume2 size={20} aria-hidden />}
+    </button>
+  );
 };
 
 /** The microphone button of every question box. The first use explains where the sound goes. */

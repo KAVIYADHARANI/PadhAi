@@ -11,7 +11,7 @@
  *    do so. Some voices for reading aloud are online too.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 /**
  * Cleans Markdown and citation tokens for speech synthesis so the mascot
@@ -86,9 +86,19 @@ export interface SpeechOptions {
   onError?: (err: any) => void;
 }
 
+const MUTE_KEY = "voice_muted";
+function readMuted(): boolean {
+  try {
+    return localStorage.getItem(MUTE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
 export class SpeechService {
   private currentUtterance: SpeechSynthesisUtterance | null = null;
-  private isMuted = false;
+  private isMuted = readMuted();
+  private muteListeners = new Set<() => void>();
 
   public isSupported(): boolean {
     return typeof window !== "undefined" && "speechSynthesis" in window;
@@ -96,10 +106,21 @@ export class SpeechService {
 
   public setMuted(muted: boolean): void {
     this.isMuted = muted;
+    try {
+      localStorage.setItem(MUTE_KEY, String(muted));
+    } catch {
+      // Private browsing: the choice lasts until the page closes.
+    }
     if (muted) {
       this.cancel();
     }
+    this.muteListeners.forEach((l) => l());
   }
+
+  public subscribeMuted = (listener: () => void): (() => void) => {
+    this.muteListeners.add(listener);
+    return () => this.muteListeners.delete(listener);
+  };
 
   public getMuted(): boolean {
     return this.isMuted;
@@ -191,6 +212,8 @@ export class SpeechService {
 }
 
 export const speechService = new SpeechService();
+/** Whether she is muted, the same on every screen. */
+export const useMuted = () => useSyncExternalStore(speechService.subscribeMuted, () => speechService.getMuted());
 // The first call only starts loading the voices. Without it, her first words use the default voice, often a man's.
 if (speechService.isSupported()) window.speechSynthesis.getVoices?.();
 
