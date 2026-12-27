@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor, act } from "@testing-library/react"
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { MASCOT_NAME } from "../brand";
 import { Buddy } from "../components/buddy/Buddy";
+import { getBuddyLine } from "../buddy/lines";
 import { CompanionChat } from "../components/buddy/CompanionChat";
 import { reminderManager } from "../buddy/reminderManager";
 import { api } from "../services/api";
@@ -108,7 +109,7 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
     fireEvent.click(breakBtn);
 
     expect(handleBreak).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/break timer started/i)).toBeInTheDocument();
+    expect(screen.getByText(getBuddyLine("break_prompt", "friendly_checkin", "boss"))).toBeInTheDocument();
   });
 
   it("handles 'Continue studying' quick reply: displays acknowledgment without resetting progress", async () => {
@@ -128,7 +129,7 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
     const continueBtn = screen.getByRole("button", { name: /continue studying/i });
     fireEvent.click(continueBtn);
 
-    expect(screen.getByText(/great determination/i)).toBeInTheDocument();
+    expect(screen.getByText(getBuddyLine("fallback", "friendly_checkin", "boss"))).toBeInTheDocument();
   });
 
   it("handles 'Explain this topic' quick reply with lesson context and queries tutor API", async () => {
@@ -170,7 +171,7 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
     });
   });
 
-  it("handles 'I\\'m feeling sleepy' quick reply with supportive advice without diagnosing", async () => {
+  it("handles 'I\\'m feeling sleepy' quick reply with the reviewed break line, without diagnosing", async () => {
     render(
       <CompanionChat
         courseId={1}
@@ -187,7 +188,9 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
     const sleepyBtn = screen.getByRole("button", { name: /i'm feeling sleepy/i });
     fireEvent.click(sleepyBtn);
 
-    expect(screen.getByText(/wash your face with cold water/i)).toBeInTheDocument();
+    const line = getBuddyLine("break_prompt", "friendly_checkin", "boss");
+    expect(screen.getByText(line)).toBeInTheDocument();
+    expect(screen.queryByText(/you (are|seem|might be|look)/i)).not.toBeInTheDocument();
   });
 
   it("sends custom typed question and displays tutor response with citations", async () => {
@@ -213,7 +216,7 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
     await waitFor(() => {
       expect(screen.getByText("What is an eigenvalue?")).toBeInTheDocument();
       expect(screen.getByText(/Here is the explanation grounded in your notes/)).toBeInTheDocument();
-      expect(screen.getByText("[doc p.4]")).toBeInTheDocument();
+      expect(screen.getAllByText("[doc p.4]")).toHaveLength(2); // in the sentence, and as its source
     });
   });
 

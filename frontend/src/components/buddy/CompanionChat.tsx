@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { MASCOT_NAME } from "../../brand";
+import { PersonaPackName, selectBuddyLine } from "../../buddy/lines";
 import { ActiveReminder, reminderManager } from "../../buddy/reminderManager";
 import { api, ApiError } from "../../services/api";
 import { speechService, useSpeechRecognition } from "../../services/voice";
@@ -218,6 +219,18 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
     loadHistory();
   }, [loadHistory]);
 
+  const [addressTerm, setAddressTerm] = useState("boss");
+  const [linePack, setLinePack] = useState<PersonaPackName>("tanglish");
+  useEffect(() => {
+    api.getBuddySettings?.()?.then(
+      (res) => {
+        if (res.address_term) setAddressTerm(res.address_term);
+        setLinePack(res.tone_mode === "english_only" ? "english" : "tanglish");
+      },
+      () => {}, // the defaults match the server's
+    );
+  }, []);
+
   // Inject active reminder into dialogue if new
   useEffect(() => {
     if (activeReminder && activeReminder.id !== lastHandledReminderId) {
@@ -282,41 +295,29 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
     setIsSpeechPaused(false);
   };
 
+  // Quick replies speak only lines from the reviewed bank; a pack without one stays quiet.
+  const reply = (said: string, trigger: string) => {
+    const line = selectBuddyLine(trigger, "friendly_checkin", linePack);
+    const answer = line?.trigger === trigger ? line.text.replace(/\{\{address_term\}\}/g, addressTerm) : "";
+    const now = new Date().toISOString();
+    setMessages((prev) => [
+      ...prev,
+      { role: "user", content: said, created_at: now },
+      ...(answer ? [{ role: "assistant" as const, content: answer, clean_answer: answer, created_at: now }] : []),
+    ]);
+  };
+
   // Quick reply chip click handler
   const handleQuickReply = (action: string) => {
     if (action === "break") {
       onRequestBreak();
-      const userMsg: ChatMessage = {
-        role: "user",
-        content: "Let's take a break",
-        created_at: new Date().toISOString(),
-      };
-      const botAck: ChatMessage = {
-        role: "assistant",
-        content: "Break timer started. Romba nalladhu! Take 5 minutes, stretch, and drink some water, boss.",
-        clean_answer: "Break timer started. Romba nalladhu! Take 5 minutes, stretch, and drink some water, boss.",
-        tone: "friendly_checkin",
-        created_at: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, userMsg, botAck]);
+      reply("Let's take a break", "break_prompt");
       return;
     }
 
     if (action === "continue") {
       reminderManager.dismiss();
-      const userMsg: ChatMessage = {
-        role: "user",
-        content: "Continue studying",
-        created_at: new Date().toISOString(),
-      };
-      const botAck: ChatMessage = {
-        role: "assistant",
-        content: "Great determination! Super! Back to focus mode. What should we tackle next?",
-        clean_answer: "Great determination! Super! Back to focus mode. What should we tackle next?",
-        tone: "hype",
-        created_at: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, userMsg, botAck]);
+      reply("Continue studying", "fallback");
       return;
     }
 
@@ -329,19 +330,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
     }
 
     if (action === "sleepy") {
-      const userMsg: ChatMessage = {
-        role: "user",
-        content: "I'm feeling sleepy",
-        created_at: new Date().toISOString(),
-      };
-      const botAck: ChatMessage = {
-        role: "assistant",
-        content: "You might be getting tired, boss. Wash your face with cold water or take a quick 5-minute break!",
-        clean_answer: "You might be getting tired, boss. Wash your face with cold water or take a quick 5-minute break!",
-        tone: "friendly_checkin",
-        created_at: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, userMsg, botAck]);
+      reply("I'm feeling sleepy", "break_prompt");
       return;
     }
 
@@ -575,18 +564,11 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
 
         {messages.map((msg, idx) => {
           const isUser = msg.role === "user";
-          const rawText = isUser
+          // Same as the main chat: the source buttons replace the written list; page markers stay.
+          const bodyToRender = isUser
             ? msg.content
-            : (msg.clean_answer ||
-               msg.content
-                 .replace(/\*\*Sources?:?\*\*[\s\S]*$/i, "")
-                 .replace(/\[(?:doc\s+)?p\.?\s*\d+\]/gi, "")
-                 .trim());
-
-          const bodyToRender =
-            !isUser && msg.citations && msg.citations.length > 0
-              ? rawText.replace(/\[(?:doc\s+)?p\.?\s*\d+\]/gi, "").trim()
-              : rawText;
+            : (msg.clean_answer || msg.content).replace(/\*\*Sources?:?\*\*[\s\S]*$/i, "").trim();
+          const rawText = bodyToRender.replace(/\[(?:doc\s+)?p\.?\s*\d+\]/gi, "").trim(); // for speech
 
           return (
             <div
