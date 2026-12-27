@@ -193,13 +193,13 @@ sufficient = (best RRF score >= RETRIEVAL_MIN_SCORE) OR (best dense similarity >
 - In the browser run, the off-notes cricket question passed this check. It was declined only because the AI model itself said the notes did not cover it.
 - Since commit `12cc0e5`, such a model decline is stored as "insufficient", with no citations ([4.6](#46-citation-checking)). The threshold itself has **not** been recalibrated; that needs an evaluation run first ([EVALUATION.md](EVALUATION.md#5-what-is-still-missing-for-a-paper)).
 
-**Optional labelled fallback** (`backend/app/ai/tutor/fallback.py`, off by default). With `FALLBACK_ENABLED=true`, when the check says "not sufficient":
+**Optional labelled fallback** (`backend/app/ai/tutor/fallback.py`, off by default). With `FALLBACK_ENABLED=true`, when the check says "not sufficient", or when the AI model itself says the notes do not cover the question:
 
 1. The question vector is compared with each course topic (name, description and learning objective).
 2. If the best similarity reaches `FALLBACK_SCOPE_THRESHOLD`, the smart model answers from general knowledge, without web search. It is told the course name and topic names, so that "pipelines" means the right thing. Code adds the label "Not from your notes:" and removes every citation. The reply is stored with `grounding_status` `fallback`.
-3. Otherwise the app sends the fixed refusal as before.
+3. Otherwise the app sends the refusal as before. It also does so for broad requests such as "summarise the course", and if the extra AI call after a model refusal fails.
 
-There is no default threshold: the app refuses to start if the fallback is on without one. Because the check above never blocks, turning the fallback on changes almost nothing until the check itself is recalibrated.
+There is no default threshold: the app refuses to start if the fallback is on without one. Because the check above never blocks, in practice the fallback runs after a model refusal, which costs one extra AI call. A small measurement points to 0.42 ([EVALUATION.md](EVALUATION.md#scope-threshold-for-the-labelled-fallback)).
 
 **Follow-up questions.** The last 3 questions and replies of the course chat (at most 600 characters each) go into the prompt as context, not as evidence. The search also runs a second time with the earlier questions added, and its best 2 new chunks take the last 2 of the 6 places. So "explain that more" finds the pages of the question before it ([check](EVALUATION.md#follow-up-search)). Blocked messages are left out. The chat inside a lesson is not stored, so the browser sends its last 6 messages; the server scans them like new messages and drops flagged ones.
 

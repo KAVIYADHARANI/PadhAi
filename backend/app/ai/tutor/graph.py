@@ -658,6 +658,22 @@ async def tutor_node(state: TutorState) -> dict[str, Any]:
             "audit_records": records,
         }
 
+    # 7. The search found pages, but the model says they do not answer the question.
+    if settings.FALLBACK_ENABLED and not is_broad:
+        if is_model_decline(check_output_guardrails(answer, results).clean_answer):
+            try:
+                fallback = await _fallback_reply(state, gateway, q_vec, embedder)
+            except HarnessError as exc:  # the refusal is still a true answer
+                logger.warning("Labelled fallback failed: %s", type(exc).__name__)
+                fallback = None
+            if fallback is not None:
+                records.append(
+                    GuardrailAuditRecord(
+                        layer="output", rule="model_decline", action="labelled_fallback"
+                    )
+                )
+                return {**fallback, "retrieved_chunks": results, "audit_records": records}
+
     return {
         "is_sufficient": True,
         "grounding_status": "grounded",
