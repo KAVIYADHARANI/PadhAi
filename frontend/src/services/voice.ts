@@ -60,14 +60,21 @@ export function cleanTextForSpeech(text: string): string {
 }
 
 // Words that mark Tamil-English slang written in Latin letters.
-const TANGLISH = /\b(da|dei|macha|thambi|vaa|vaanga|panna|pannu|pannalam|padikka|solren|sollu|innum|indha|enna|illa|seri|romba|konjam|puriyalaya|purinjudha|nalla)\b/i;
+const TANGLISH = /\b(da|dei|macha|thambi|vaa|vaanga|panna|pannu|pannalam|padikka|padikanum|solren|sollu|innum|indha|enna|epdi|eppadi|illa|irukku|iruku|seri|romba|konjam|podu|paaru|puriyalaya|purinjudha|nalla)\b/i;
 
-/** Slang gets an Indian voice; Tamil script gets a Tamil one. Null when the browser has neither. */
-export function pickIndianVoice(text: string, voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
-  const lang = /[\u0B80-\u0BFF]/.test(text) ? "ta-in" : TANGLISH.test(text) ? "en-in" : null;
-  if (!lang) return null;
-  const matching = voices.filter((v) => v.lang.replace("_", "-").toLowerCase() === lang);
-  return matching.find((v) => /Neerja|Pallavi|Heera|Natural/.test(v.name)) ?? matching[0] ?? null;
+// The browser does not say whether a voice is a man's or a woman's, so this goes by name.
+const WOMAN = /Neerja|Pallavi|Heera|Kalpana|Swara|Aria|Jenny|Ava|Emma|Michelle|Zira|Hazel|Susan|Sonia|Libby|Samantha|Veena|\bFemale\b|Google US English|Google हिन्दी/;
+
+/**
+ * She always sounds like a woman if the browser has such a voice, with a different one for
+ * Tanglish: Indian English, or Hindi where that is missing. Tamil script needs a Tamil voice.
+ */
+export function pickVoice(text: string, voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
+  const langs = /[\u0B80-\u0BFF]/.test(text) ? ["ta-in"] : TANGLISH.test(text) ? ["en-in", "hi-in", "en"] : ["en-us", "en-gb", "en"];
+  const byLang = langs.flatMap((l) => voices.filter((v) => v.lang.replace("_", "-").toLowerCase().startsWith(l)));
+  const women = byLang.filter((v) => WOMAN.test(v.name));
+  const first = women.filter((v) => v.lang === women[0].lang);
+  return first.find((v) => /Natural|Google/.test(v.name)) ?? first[0] ?? byLang[0] ?? voices[0] ?? null;
 }
 
 export interface SpeechOptions {
@@ -152,18 +159,10 @@ export class SpeechService {
       utterance.pitch = options.pitch ?? 1.0;
       utterance.volume = options.volume ?? 1.0;
 
-      // Select an English voice if available
-      const voices = window.speechSynthesis.getVoices();
-      if (voices.length > 0) {
-        const preferredVoice =
-          pickIndianVoice(cleanedText, voices) ||
-          voices.find((v) => v.lang.startsWith("en") && (v.name.includes("Google") || v.name.includes("Natural") || v.name.includes("Samantha"))) ||
-          voices.find((v) => v.lang.startsWith("en")) ||
-          voices[0];
-        if (preferredVoice) {
-          utterance.voice = preferredVoice;
-          utterance.lang = preferredVoice.lang;
-        }
+      const voice = pickVoice(cleanedText, window.speechSynthesis.getVoices());
+      if (voice) {
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
       }
 
       utterance.onstart = () => {
@@ -192,6 +191,8 @@ export class SpeechService {
 }
 
 export const speechService = new SpeechService();
+// The first call only starts loading the voices. Without it, her first words use the default voice, often a man's.
+if (speechService.isSupported()) window.speechSynthesis.getVoices?.();
 
 /** Languages the microphone can listen for. */
 export const VOICE_LANGS = [

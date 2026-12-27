@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { cleanTextForSpeech, pickIndianVoice, speechService } from "../services/voice";
+import { cleanTextForSpeech, pickVoice, speechService } from "../services/voice";
 
 describe("Voice Utilities and SpeechService", () => {
   beforeEach(() => {
@@ -96,20 +96,45 @@ def sigmoid(x):
   });
 });
 
-describe("pickIndianVoice", () => {
-  const voices = [
-    { name: "Google US English", lang: "en-US" },
-    { name: "Microsoft Neerja Online (Natural)", lang: "en-IN" },
-    { name: "Microsoft Pallavi Online (Natural)", lang: "ta-IN" },
-  ] as SpeechSynthesisVoice[];
+describe("pickVoice", () => {
+  const voice = (name: string, lang: string) => ({ name, lang }) as SpeechSynthesisVoice;
+  const edge = [
+    voice("Microsoft David - English (United States)", "en-US"),
+    voice("Microsoft Zira - English (United States)", "en-US"),
+    voice("Microsoft Prabhat Online (Natural) - English (India)", "en-IN"),
+    voice("Microsoft Neerja Online (Natural) - English (India)", "en-IN"),
+    voice("Microsoft Valluvar Online (Natural) - Tamil (India)", "ta-IN"),
+    voice("Microsoft Pallavi Online (Natural) - Tamil (India)", "ta-IN"),
+    voice("Microsoft Guy Online (Natural) - English (United States)", "en-US"),
+    voice("Microsoft Aria Online (Natural) - English (United States)", "en-US"),
+  ];
+  const chrome = [
+    voice("Microsoft David - English (United States)", "en-US"),
+    voice("Microsoft Zira - English (United States)", "en-US"),
+    voice("Google US English", "en-US"),
+    voice("Google हिन्दी", "hi-IN"),
+    voice("Google UK English Male", "en-GB"),
+  ];
 
-  it("uses an Indian voice for Tamil-English slang and a Tamil one for Tamil script", () => {
-    expect(pickIndianVoice("Padikka vaa, boss!", voices)?.lang).toBe("en-IN");
-    expect(pickIndianVoice("வணக்கம்", voices)?.lang).toBe("ta-IN");
+  it("is a woman's voice in English, and another woman's voice in Tanglish and Tamil", () => {
+    expect(pickVoice("The data is ready.", edge)?.name).toContain("Aria");
+    expect(pickVoice("Padikka vaa, boss!", edge)?.name).toContain("Neerja");
+    expect(pickVoice("வணக்கம்", edge)?.name).toContain("Pallavi");
   });
 
-  it("leaves plain English, and browsers without such a voice, to the usual choice", () => {
-    expect(pickIndianVoice("The data is ready.", voices)).toBeNull();
-    expect(pickIndianVoice("Padikka vaa", voices.slice(0, 1))).toBeNull();
+  it("uses other voices where the browser has no Indian English one", () => {
+    expect(pickVoice("The data is ready.", chrome)?.name).toBe("Google US English");
+    expect(pickVoice("Padikka vaa, boss!", chrome)?.name).toBe("Google हिन्दी");
+  });
+
+  it("never picks a man's voice while a woman's voice can read the text", () => {
+    expect(pickVoice("Hello", edge.slice(0, 2))?.name).toContain("Zira");
+    expect(pickVoice("Padikka vaa", edge.slice(0, 3))?.name).toContain("Zira");
+  });
+
+  it("still speaks when only a man's voice can read the text", () => {
+    expect(pickVoice("வணக்கம்", edge.slice(0, 5))?.name).toContain("Valluvar");
+    expect(pickVoice("Hello", edge.slice(0, 1))?.name).toContain("David");
+    expect(pickVoice("Hello", [])).toBeNull();
   });
 });
