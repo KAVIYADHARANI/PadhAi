@@ -54,16 +54,17 @@ Limits in the data, which need a backend change to lift:
 
 ## Study buddy fixes after round 2
 
-Both are in `frontend/src/buddy/engine.ts`, each with tests that failed first.
+All are in `frontend/src/buddy/engine.ts`, each with tests that failed first.
 
 - **After a break (H15):** the buddy shows `welcome_back` for 5 seconds, then goes back to `studying`, whether the break finished or was ended early. Focus samples start again. Prompts wait until those 5 seconds are over.
 - **Long-study prompt:** it now counts unbroken study, not the whole session. Break time is not counted, and a break of 3 minutes or more starts the 50 minutes again. Shorter breaks do not add up. A break on another tab counts; choosing "Keep studying" does not. `session_elapsed_s` means what it did before.
+- **"Keep studying":** this answer now ends the break and starts a new 25 minute countdown, so focus samples continue. The finished study block still counts. The next break offer comes 25 minutes after the answer; before, it came after 30. At 50 minutes the answer also covers the long-study prompt, so the two do not appear one after the other.
 
 ## Checks run
 
 | Check | Result |
 |---|---|
-| `npm test` | 227 of 227 pass (179 before the work) |
+| `npm test` | 232 of 232 pass (179 before the work) |
 | `npm run lint`, `npm run build` | pass; the large-chunk warning from before is still there (main JS 946 kB) |
 | Brand lint | pass |
 | Backend tests and ruff (backend code unchanged) | 447 pass, plus the brand lint; ruff passes |
@@ -111,7 +112,6 @@ No new buddy lines were written.
 
 ## Still open
 
-- **"Keep studying" does not end the break timer** (from reading the code): after that answer the timer stays in its break phase for the rest of the 5 minutes, so no focus samples are taken in that time.
 - **An unanswered "Pomodoro Complete!" box stays open after the break ends** (from reading the code), still offering a break. While it is open, no other break prompt can appear.
 - **The inactivity nudges never start in the app** (from reading the code): `useBuddyEngine.ts` only ever sends `input_active: true`, and the nudges need `false`.
 - The "Let's take a break" quick reply starts a break on course pages. On the dashboard it starts none, because no study timer runs there.

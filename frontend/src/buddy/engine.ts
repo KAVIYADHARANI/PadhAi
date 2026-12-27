@@ -49,7 +49,6 @@ export class BuddyEngine {
   private pomodoroCompletedCount: number = 0;
   private sessionElapsedS: number = 0;
   private unbrokenStudyS: number = 0; // work time since the last break of 3+ minutes
-  private resting: boolean = false; // unlike the timer phase, false once the student declines a break
   private breakElapsedMs: number = 0; // whole ms, so a 180 s break is never 179.999… s
 
   private activeSuggestion: BreakSuggestion | null = null;
@@ -175,7 +174,7 @@ export class BuddyEngine {
     this.lastTickMs = nowMs;
 
     // Before the hidden-tab return: time away from the tab during a break is still a break.
-    if (this.resting) {
+    if (this.pomodoroPhase === "break") {
       this.breakElapsedMs += deltaMs;
       if (this.breakElapsedMs >= 3 * 60_000) this.unbrokenStudyS = 0;
     } else {
@@ -194,7 +193,7 @@ export class BuddyEngine {
 
     // 2. Timers accumulation
     this.sessionElapsedS += deltaS;
-    if (!this.resting) this.unbrokenStudyS += deltaS;
+    if (this.pomodoroPhase === "work") this.unbrokenStudyS += deltaS;
 
     // Update attention from input recency if camera is not updating scores
     if (this.studyMode === "camera_off") {
@@ -506,7 +505,6 @@ export class BuddyEngine {
   public startBreak(durationS?: number, _breakType: BreakType = "user_initiated"): void {
     const breakDur = durationS ?? this.config.break_duration_s;
     this.pomodoroPhase = "break";
-    this.resting = true;
     this.pomodoroTimeRemainingS = breakDur;
     this.nudgeStep = 0;
     this.transitionTo("break_time");
@@ -524,7 +522,6 @@ export class BuddyEngine {
   }
 
   private welcomeBack(): void {
-    this.resting = false;
     this.welcomeBackUntil = this.lastTickMs + 5000; // 5s greeting
     this.transitionTo("welcome_back");
   }
@@ -553,6 +550,15 @@ export class BuddyEngine {
       return this.getSnapshot(nowMs);
     }
 
+    // Any other answer means the student is studying, so the break timer must not keep running.
+    if (action !== "accept" && this.pomodoroPhase === "break") {
+      this.pomodoroCompletedCount += 1; // the finished study block still counts
+      this.pomodoroPhase = "work";
+      this.pomodoroTimeRemainingS = this.config.work_duration_s;
+      // At 50 minutes this answer also covers the long-study prompt, which would otherwise follow at once.
+      if (this.unbrokenStudyS >= 49 * 60) this.lastProactiveBreakTime = nowMs;
+    }
+
     if (action === "accept" || action === "flashcards") {
       this.recordBreakOutcome("accepted", suggestion.type, nowMs);
       // Adaptive: Accepting keeps or slightly lowers cooldown toward baseline
@@ -572,7 +578,6 @@ export class BuddyEngine {
         1800, // 30 minutes cap
         Math.round(this.currentCooldownS * 1.2)
       );
-      this.resting = false;
       this.transitionTo("studying");
     }
 

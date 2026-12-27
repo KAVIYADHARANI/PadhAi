@@ -263,6 +263,46 @@ describe("Study Buddy Rule Engine", () => {
     });
   });
 
+  describe("Keep studying, when the timer offers a break", () => {
+    const decline = () => {
+      const engine = new BuddyEngine(BASE_TIME);
+      run(engine, 0, 1500);
+      return { engine, snap: engine.respondToSuggestion("dismiss", BASE_TIME + 1500_000) };
+    };
+
+    it("ends the break and starts a new study countdown", () => {
+      const { snap } = decline();
+      expect(snap.state).toBe("studying");
+      expect(snap.pomodoro_phase).toBe("work");
+      expect(snap.pomodoro_time_remaining_s).toBe(1500);
+    });
+
+    it("still counts the finished study block, once", () => {
+      const { engine, snap } = decline();
+      expect(snap.pomodoro_completed_count).toBe(1);
+      expect(run(engine, 1500, 2400).pomodoro_completed_count).toBe(1);
+    });
+
+    it("keeps taking focus samples", () => {
+      const { engine, snap } = decline();
+      expect(run(engine, 1500, 1800).focus_samples).toBe(snap.focus_samples + 300);
+    });
+
+    it("answering after the break has already finished does not restart the countdown", () => {
+      const engine = new BuddyEngine(BASE_TIME);
+      run(engine, 0, 1500 + 300 + 60);
+      const snap = engine.respondToSuggestion("dismiss", BASE_TIME + 1860_000);
+      expect(snap.pomodoro_time_remaining_s).toBe(1440);
+    });
+
+    it("declining at 50 minutes is not followed at once by the long-study prompt", () => {
+      const { engine } = decline();
+      expect(run(engine, 1500, 3000).active_suggestion?.type).toBe("pomodoro");
+      engine.respondToSuggestion("dismiss", BASE_TIME + 3000_000);
+      expect(run(engine, 3000, 3600).active_suggestion).toBeNull();
+    });
+  });
+
   describe("Long-study check counts unbroken study", () => {
     const MIN = 60;
     // A long work phase, so only the breaks in the test happen.
@@ -311,11 +351,11 @@ describe("Study Buddy Rule Engine", () => {
     });
 
     it("choosing to keep studying is not a break", () => {
-      const engine = new BuddyEngine(BASE_TIME); // the normal 25 minute timer offers a break
-      expect(run(engine, 0, 25 * MIN).active_suggestion?.type).toBe("pomodoro");
-      engine.respondToSuggestion("dismiss", BASE_TIME + 25 * MIN * 1000);
+      const engine = new BuddyEngine(BASE_TIME, { work_duration_s: 30 * MIN }); // next offer is after 50 minutes
+      expect(run(engine, 0, 30 * MIN).active_suggestion?.type).toBe("pomodoro");
+      engine.respondToSuggestion("dismiss", BASE_TIME + 30 * MIN * 1000);
 
-      expect(run(engine, 25 * MIN, 50 * MIN - 1).active_suggestion).toBeNull();
+      expect(run(engine, 30 * MIN, 50 * MIN - 1).active_suggestion).toBeNull();
       expect(run(engine, 50 * MIN - 1, 50 * MIN).active_suggestion?.type).toBe("eye_rest");
     });
 
