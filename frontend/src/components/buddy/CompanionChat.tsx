@@ -213,21 +213,26 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
   const { isListening, transcript, stopListening, resetTranscript } = voice;
 
   // Load existing course chat history on mount
+  const loadId = useRef(0);
   const loadHistory = useCallback(async () => {
     if (!courseId) return;
+    // Only the newest load counts: a late one would remove what was asked since.
+    const id = ++loadId.current;
     setLoadingHistory(true);
     setError(null);
     try {
       const history = await api.getChatHistory(courseId);
+      if (id !== loadId.current) return;
       setMessages(history.messages || []);
     } catch (err) {
+      if (id !== loadId.current) return;
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
         setError("Failed to load conversation history.");
       }
     } finally {
-      setLoadingHistory(false);
+      if (id === loadId.current) setLoadingHistory(false);
     }
   }, [courseId]);
 
@@ -405,7 +410,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
     action?: ChatAction | null
   ) => {
     const text = (textToSend ?? inputMessage).trim();
-    if (!text || sending) return;
+    if (!text || sending || loadingHistory) return;
 
     setError(null);
     setInputMessage("");
@@ -883,7 +888,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
             e.preventDefault();
             handleSendMessage();
           }}
-          disabled={sending || !inputMessage.trim()}
+          disabled={sending || loadingHistory || !inputMessage.trim()}
           className="btn"
           title="Send message"
           aria-label="Send message"

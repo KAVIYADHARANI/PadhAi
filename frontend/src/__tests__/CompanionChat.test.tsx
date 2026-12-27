@@ -1,3 +1,4 @@
+import React from "react";
 import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { MASCOT_NAME } from "../brand";
@@ -452,5 +453,20 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
       expect(speak.mock.calls[0][0]).not.toContain("p.14");
       expect(screen.getAllByRole("button", { name: "[doc p.14]" })).toHaveLength(2);
     });
+  });
+
+  it("a late second load of the history does not remove the question or change an old answer", async () => {
+    const old = { course_id: 1, messages: [{ role: "user", content: "who is calvin ?" }, { role: "assistant", content: "Old answer." }] } as any;
+    const loads: ((h: any) => void)[] = [];
+    vi.mocked(api.getChatHistory).mockImplementation(() => new Promise((resolve) => loads.push(resolve)));
+    vi.mocked(api.streamChatMessage).mockImplementationOnce(async (_c, _p, cb: any) => { await new Promise((r) => setTimeout(r, 20)); cb.onReplace("New answer."); return {} as any; });
+    // StrictMode loads twice, as the development server does.
+    render(<React.StrictMode><CompanionChat courseId={1} onClose={vi.fn()} onMinimize={vi.fn()} onRequestBreak={vi.fn()} initialMessage="what should i study today" /></React.StrictMode>);
+    await waitFor(() => expect(loads).toHaveLength(2));
+    await act(async () => loads[0](old));
+    await act(async () => loads[1](old));
+    expect(await screen.findByText("New answer.")).toBeInTheDocument();
+    expect(screen.getByText("Old answer.")).toBeInTheDocument();
+    expect(screen.getByText("what should i study today")).toBeInTheDocument();
   });
 });
