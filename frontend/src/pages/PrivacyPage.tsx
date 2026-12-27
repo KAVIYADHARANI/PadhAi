@@ -2,10 +2,9 @@ import React, { useState } from "react";
 import { PRODUCT_NAME, MASCOT_NAME } from "../brand";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../services/api";
-import { ThemeToggle } from "../components/ThemeToggle";
+import { Dialog } from "../components/ui";
 import {
-  ShieldCheck,
-  Camera,
+    Camera,
   Server,
   Trash2,
   Lock,
@@ -38,30 +37,15 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onBack }) => {
   };
 
   return (
-    <div className="min-h-screen bg-app text-body pb-20 transition-colors duration-150">
-      {/* Header */}
-      <header className="bg-surface/95 border-b border-line sticky top-0 z-10">
-        <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
-          <button
-            onClick={onBack}
-            className="inline-flex items-center gap-2 text-sm text-muted hover:text-heading transition-colors font-medium min-h-[44px] min-w-[44px]"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to Dashboard
-          </button>
-          <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-2 text-primary font-bold tracking-tight">
-              <ShieldCheck className="w-5 h-5 text-secondary" />
-              <span>{PRODUCT_NAME} Privacy & Sovereignty</span>
-            </div>
-            <ThemeToggle showLabel />
-          </div>
-        </div>
-      </header>
-
+    <div className="pb-20">
       {/* Hero Banner */}
       <div className="bg-primary-light/80 border-b border-line py-10 px-4 shadow-sm">
         <div className="max-w-4xl mx-auto space-y-3">
+          <button onClick={onBack} className="btn btn-quiet">
+            <ArrowLeft className="w-4 h-4" />
+            Back to Dashboard
+          </button>
+          <br />
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-subtle text-secondary text-xs font-semibold border border-line">
             <Lock className="w-3.5 h-3.5" />
             Zero Raw Frame Telemetry & Local Processing
@@ -74,7 +58,7 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onBack }) => {
       </div>
 
       {/* Main Content */}
-      <main className="max-w-4xl mx-auto px-4 mt-8 space-y-8">
+      <div className="max-w-4xl mx-auto px-4 mt-8 space-y-8">
         {/* Core Pillars */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Pillar 1: Camera */}
@@ -154,12 +138,20 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onBack }) => {
             </button>
           </div>
         </section>
-      </main>
+      </div>
 
       {/* Confirmation Modal */}
       {showDeleteModal && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-          <div className="bg-surface rounded-2xl max-w-md w-full p-6 shadow-2xl border border-line space-y-4 animate-in fade-in zoom-in-95 duration-150">
+        <Dialog
+          label="Delete account confirmation"
+          onClose={() => {
+            if (isDeleting) return;
+            setShowDeleteModal(false);
+            setDeleteConfirmation("");
+            setDeleteError(null);
+          }}
+          className="max-w-md p-6 space-y-4"
+        >
             <div className="w-12 h-12 rounded-xl bg-error-light text-error flex items-center justify-center mx-auto">
               <AlertTriangle className="w-6 h-6" />
             </div>
@@ -172,7 +164,7 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onBack }) => {
             </div>
 
             {deleteError && (
-              <div className="p-3 rounded-lg bg-error-light text-error text-xs border border-error/25">
+              <div role="alert" className="p-3 rounded-lg bg-error-light text-error text-xs border border-error/25">
                 {deleteError}
               </div>
             )}
@@ -214,8 +206,7 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onBack }) => {
                 {isDeleting ? "Deleting..." : "Permanently Delete"}
               </button>
             </div>
-          </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );
