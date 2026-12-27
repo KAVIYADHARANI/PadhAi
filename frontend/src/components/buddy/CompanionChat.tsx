@@ -470,7 +470,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 min-w-0">
-              <h3 className="text-xs font-bold text-heading truncate">{MASCOT_NAME}</h3>
+              <h3 className="shrink-0 text-xs font-bold text-heading">{MASCOT_NAME}</h3>
               <span className="w-2 h-2 rounded-full bg-secondary shrink-0" />
               <span className="text-xs text-secondary font-semibold tracking-wide truncate">
                 Your study buddy

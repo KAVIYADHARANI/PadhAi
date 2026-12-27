@@ -73,8 +73,8 @@ export const LoginPage: React.FC = () => {
       <div className="w-full max-w-md relative z-10 animate-in fade-in duration-200">
         {/* Brand header */}
         <div className="text-center mb-8">
-          <div className="stage mx-auto mb-4 w-40 overflow-hidden rounded-card">
-            <Tutor state="idle" size="medium" />
+          <div className="mx-auto mb-4 flex justify-center">
+            <Tutor state="idle" size="medium" className="h-36 w-36 rounded-full bg-tutor-stage overflow-hidden" />
           </div>
           <h1 className="text-3xl font-extrabold tracking-tight text-heading">
             {PRODUCT_NAME}

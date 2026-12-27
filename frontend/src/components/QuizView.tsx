@@ -289,7 +289,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
   if (questions.length === 0) {
     return (
       <div className="bg-surface border border-line shadow-card rounded-2xl p-6 sm:p-8 max-w-2xl mx-auto space-y-6 animate-in fade-in duration-200">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-primary-light border border-primary/20 text-primary flex items-center justify-center shrink-0">
               <BookOpen className="w-5 h-5" />

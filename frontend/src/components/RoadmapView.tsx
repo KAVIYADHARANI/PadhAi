@@ -353,7 +353,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                   onClick={handleReplanRoadmap}
                   disabled={replanning || generating}
                   title="Preserves completed milestones and optimizes remaining days using your latest topic mastery"
-                  className="px-3.5 py-2 rounded-btn text-xs font-bold text-primary hover:text-primary-hover bg-primary-light hover:opacity-90 transition border border-primary/25 flex items-center gap-1.5 min-h-[38px]"
+                  className="px-3.5 py-2 rounded-btn text-xs font-bold text-primary hover:text-primary-hover bg-primary-light hover:opacity-90 transition border border-primary/25 flex items-center gap-1.5 min-h-[44px]"
                 >
                   <Sparkles className={`w-3.5 h-3.5 ${replanning ? "animate-spin" : ""}`} />
                   <span>{replanning ? "Re-planning..." : "Re-plan from Mastery"}</span>
@@ -361,7 +361,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                 <button
                   onClick={() => setShowConfirmRegenerate(true)}
                   disabled={generating || replanning}
-                  className="px-3.5 py-2 rounded-btn text-xs font-bold text-muted hover:text-heading bg-surface hover:bg-subtle transition border border-line flex items-center gap-1.5 min-h-[38px]"
+                  className="px-3.5 py-2 rounded-btn text-xs font-bold text-muted hover:text-heading bg-surface hover:bg-subtle transition border border-line flex items-center gap-1.5 min-h-[44px]"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${generating ? "animate-spin" : ""}`} />
                   <span>Regenerate Plan</span>
@@ -489,7 +489,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
 
                       <button
                         onClick={() => handleToggleDay(item)}
-                        className={`px-3 py-1.5 rounded-btn text-xs font-bold transition border flex items-center gap-1.5 min-h-[38px] ${
+                        className={`px-3 py-1.5 rounded-btn text-xs font-bold transition border flex items-center gap-1.5 min-h-[44px] ${
                           isDayComplete
                             ? "bg-subtle text-secondary border-line"
                             : "bg-surface text-body border-line hover:bg-subtle"
@@ -540,7 +540,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                                 : "bg-subtle border-line hover:border-primary/30 text-heading"
                             }`}
                           >
-                            <label className="flex items-start gap-3 cursor-pointer flex-1">
+                            <label className="flex min-h-[44px] min-w-[44px] items-center gap-3 cursor-pointer flex-1">
                               <input
                                 type="checkbox"
                                 checked={task.completed}
@@ -548,7 +548,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                                 onChange={() =>
                                   handleToggleTask(item, task.id, task.completed)
                                 }
-                                className="mt-0.5 rounded border-control-border text-primary focus:ring-primary"
+                                className="rounded border-control-border text-primary focus:ring-primary"
                               />
                               <span
                                 className={`text-xs font-medium leading-relaxed ${
@@ -568,7 +568,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => onOpenLesson(item, task.id)}
-                                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-btn text-xs font-bold transition border min-h-[36px] ${
+                                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-btn text-xs font-bold transition border min-h-[44px] ${
                                     task.completed
                                       ? "bg-surface text-muted border-line hover:bg-subtle"
                                       : "bg-primary-light text-primary border-primary/25 hover:opacity-90"

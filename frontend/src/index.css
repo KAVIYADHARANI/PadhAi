@@ -14,7 +14,7 @@
   :root {
     --color-app: 245 247 251; --color-surface: 255 255 255; --color-subtle: 233 237 245; --color-code: 228 233 243;
     --color-heading: 30 35 56; --color-body: 51 58 82; --color-muted: 86 94 120; --color-border: 213 219 232; --color-line: 213 219 232;
-    --color-primary: 180 80 26; --color-primary-hover: 150 65 20; --color-primary-tint: 251 235 223; --color-on-primary: 255 255 255;
+    --color-primary: 172 76 24; --color-primary-hover: 150 65 20; --color-primary-tint: 251 235 223; --color-on-primary: 255 255 255;
     --color-secondary: 47 59 102; --color-tutor-stage: 213 227 243; --color-control-border: 124 134 160;
     --color-success: 31 122 92; --color-success-tint: 227 243 236; --color-error: 179 54 62; --color-error-tint: 251 233 234;
     --color-warning: 115 86 0; --color-warning-tint: 255 244 194; --color-ink-blue: 44 98 184; --color-ink-purple: 122 79 163;
