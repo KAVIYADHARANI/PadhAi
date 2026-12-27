@@ -43,6 +43,8 @@ vi.mock("../services/api", () => ({
   ApiError: class extends Error {},
 }));
 
+const tiredReminder = { id: "tired-1", type: "drowsiness" as const, message: "Rest a little?", spokenText: "Rest a little?", timestamp: 1 };
+
 describe("Interactive CompanionChat & Buddy Integration", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -98,6 +100,7 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
     render(
       <CompanionChat
         courseId={1}
+        activeReminder={tiredReminder}
         onClose={vi.fn()}
         onMinimize={vi.fn()}
         onRequestBreak={handleBreak}
@@ -119,6 +122,7 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
     render(
       <CompanionChat
         courseId={1}
+        activeReminder={tiredReminder}
         onClose={vi.fn()}
         onMinimize={vi.fn()}
         onRequestBreak={vi.fn()}
@@ -174,26 +178,27 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
     });
   });
 
-  it("handles 'I\\'m feeling sleepy' quick reply with the reviewed break line, without diagnosing", async () => {
-    render(
-      <CompanionChat
-        courseId={1}
-        onClose={vi.fn()}
-        onMinimize={vi.fn()}
-        onRequestBreak={vi.fn()}
-      />
-    );
+  it("offers no ready-made questions on the study plan, where none of them fit", async () => {
+    render(<CompanionChat courseId={1} onClose={vi.fn()} onRequestBreak={vi.fn()} />);
+    await screen.findByText("Welcome to your study session! Ask me anything.");
+    for (const name of [/take a break/i, /continue studying/i, /explain this topic/i, /feeling sleepy/i]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+  });
 
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: /i'm feeling sleepy/i })).toBeInTheDocument();
-    });
+  it("does not offer to explain a topic in an empty chat when no lesson is open", async () => {
+    vi.mocked(api.getChatHistory).mockResolvedValueOnce({ messages: [] } as any);
+    render(<CompanionChat courseId={1} onClose={vi.fn()} onRequestBreak={vi.fn()} />);
+    expect(await screen.findByRole("button", { name: "Quiz me" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /explain this topic/i })).not.toBeInTheDocument();
+  });
 
-    const sleepyBtn = screen.getByRole("button", { name: /i'm feeling sleepy/i });
-    fireEvent.click(sleepyBtn);
-
-    const line = getBuddyLine("break_prompt", "friendly_checkin", "boss");
-    expect(screen.getByText(line)).toBeInTheDocument();
-    expect(screen.queryByText(/you (are|seem|might be|look)/i)).not.toBeInTheDocument();
+  it("keeps a reminder that was showing when the chat opened, with its two answers", async () => {
+    render(<CompanionChat courseId={1} activeReminder={tiredReminder} onClose={vi.fn()} onRequestBreak={vi.fn()} />);
+    await screen.findByText("Welcome to your study session! Ask me anything.");
+    expect(await screen.findByText("Rest a little?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /continue studying/i }));
+    expect(screen.queryByRole("button", { name: /take a break/i })).not.toBeInTheDocument();
   });
 
   it("sends custom typed question and displays tutor response with citations", async () => {

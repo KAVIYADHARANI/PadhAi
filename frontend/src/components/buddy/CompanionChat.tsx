@@ -252,9 +252,11 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
     );
   }, []);
 
-  // Inject active reminder into dialogue if new
+  // Inject active reminder into dialogue if new; after the history, whose load would remove it
+  const reminderMessage = useRef<ChatMessage | null>(null);
+  const answersReminder = messages.length > 0 && messages[messages.length - 1] === reminderMessage.current;
   useEffect(() => {
-    if (activeReminder && activeReminder.id !== lastHandledReminderId) {
+    if (!loadingHistory && activeReminder && activeReminder.id !== lastHandledReminderId) {
       setLastHandledReminderId(activeReminder.id);
       const reminderMsg: ChatMessage = {
         role: "assistant",
@@ -263,9 +265,10 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
         tone: "friendly_checkin",
         created_at: new Date(activeReminder.timestamp).toISOString(),
       };
+      reminderMessage.current = reminderMsg;
       setMessages((prev) => [...prev, reminderMsg]);
     }
-  }, [activeReminder, lastHandledReminderId]);
+  }, [activeReminder, lastHandledReminderId, loadingHistory]);
 
   // Sync speech recognition transcript into input
   useEffect(() => {
@@ -366,11 +369,6 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
         ? `Explain ${currentLesson.lessonTitle} simply with a real-world example.`
         : "Explain this topic simply with a clear real-world analogy.";
       handleSendMessage(topicPrompt);
-      return;
-    }
-
-    if (action === "sleepy") {
-      reply("I'm feeling sleepy", "break_prompt");
       return;
     }
 
@@ -597,8 +595,9 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
               </p>
             </div>
 
-            {/* 3 Suggested Prompts */}
+            {/* Suggested prompts */}
             <div className="w-full space-y-2 pt-2">
+              {currentLesson && (
               <button
                 type="button"
                 onClick={() => handleQuickReply("explain")}
@@ -607,6 +606,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                 <HelpCircle className="w-3.5 h-3.5 text-primary shrink-0" />
                 <span className="truncate group-hover:text-primary">Explain this topic simply</span>
               </button>
+              )}
 
               <button
                 type="button"
@@ -797,44 +797,40 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Proactive Quick Reply Action Chips Bar */}
-      <div className="shrink-0 px-3 py-2 border-t border-line bg-surface overflow-x-auto flex items-center gap-1.5 scrollbar-none">
-        <button
-          type="button"
-          onClick={() => handleQuickReply("break")}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-warning-light hover:opacity-90 border border-warning/25 text-warning text-xs font-semibold transition shrink-0 cursor-pointer"
-        >
-          <Coffee className="w-3 h-3" />
-          <span>Let's take a break</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleQuickReply("continue")}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-subtle hover:opacity-90 border border-line text-secondary text-xs font-semibold transition shrink-0 cursor-pointer"
-        >
-          <Play className="w-3 h-3" />
-          <span>Continue studying</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleQuickReply("explain")}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-primary-light hover:opacity-90 border border-primary/25 text-primary text-xs font-semibold transition shrink-0 cursor-pointer"
-        >
-          <HelpCircle className="w-3 h-3" />
-          <span>Explain this topic</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleQuickReply("sleepy")}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-error-light hover:opacity-90 border border-error/25 text-error text-xs font-semibold transition shrink-0 cursor-pointer"
-        >
-          <Coffee className="w-3 h-3" />
-          <span>I'm feeling sleepy</span>
-        </button>
-      </div>
+      {/* Only what fits this moment: an answer to a reminder, or a question about the open lesson. */}
+      {(answersReminder || currentLesson) && (
+        <div className="shrink-0 px-3 py-2 border-t border-line bg-surface overflow-x-auto flex items-center gap-1.5 scrollbar-none">
+          {answersReminder ? (
+            <>
+            <button
+              type="button"
+              onClick={() => handleQuickReply("break")}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-warning-light hover:opacity-90 border border-warning/25 text-warning text-xs font-semibold transition shrink-0 cursor-pointer"
+            >
+              <Coffee className="w-3 h-3" />
+              <span>Let's take a break</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleQuickReply("continue")}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-subtle hover:opacity-90 border border-line text-secondary text-xs font-semibold transition shrink-0 cursor-pointer"
+            >
+              <Play className="w-3 h-3" />
+              <span>Continue studying</span>
+            </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => handleQuickReply("explain")}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-primary-light hover:opacity-90 border border-primary/25 text-primary text-xs font-semibold transition shrink-0 cursor-pointer"
+            >
+              <HelpCircle className="w-3 h-3" />
+              <span>Explain this topic</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Error Banner with Retry */}
       {error && (
