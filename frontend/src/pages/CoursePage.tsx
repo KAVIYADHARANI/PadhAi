@@ -102,7 +102,7 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, onBack }) => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-pill bg-primary-light text-primary border border-primary/20">
+              <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-pill bg-primary-light text-primary border border-primary/20">
                 {course.level} Level
               </span>
               <span className="text-xs text-muted">
@@ -122,17 +122,17 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, onBack }) => {
                 <Calendar className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-[10px] text-muted uppercase font-semibold tracking-wider">Goal Timeline</p>
+                <p className="text-xs text-muted uppercase font-semibold tracking-wider">Goal Timeline</p>
                 <p className="text-sm font-bold text-heading">{course.goal_days} Days</p>
               </div>
             </div>
 
             <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-subtle border border-line">
-              <div className="w-9 h-9 rounded-lg bg-accent-light flex items-center justify-center text-accent shrink-0">
+              <div className="w-9 h-9 rounded-lg bg-subtle flex items-center justify-center text-secondary shrink-0">
                 <Clock className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-[10px] text-muted uppercase font-semibold tracking-wider">Daily Target</p>
+                <p className="text-xs text-muted uppercase font-semibold tracking-wider">Daily Target</p>
                 <p className="text-sm font-bold text-heading">{course.hours_per_day} Hours</p>
               </div>
             </div>
@@ -281,7 +281,7 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, onBack }) => {
         <button
           type="button"
           onClick={() => setIsFloatingChatOpen(!isFloatingChatOpen)}
-          className="w-14 h-14 rounded-full bg-primary hover:bg-primary-hover text-white shadow-lg shadow-indigo-500/25 flex items-center justify-center transition-transform hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/40 relative group"
+          className="w-14 h-14 rounded-full bg-primary hover:bg-primary-hover text-on-primary shadow-lg shadow-primary/25 flex items-center justify-center transition-transform hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/40 relative group"
           title={`Chat with ${MASCOT_NAME}`}
           aria-label={`Chat with ${MASCOT_NAME}`}
         >
@@ -290,7 +290,7 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, onBack }) => {
           ) : (
             <div className="relative">
               <PlaceholderMascot state="idle" className="w-8 h-8 pointer-events-none" />
-              <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-accent border-2 border-surface" />
+              <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-secondary border-2 border-surface" />
             </div>
           )}
         </button>

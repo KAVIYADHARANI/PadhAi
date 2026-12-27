@@ -192,16 +192,16 @@ export const Buddy: React.FC<BuddyProps> = ({
             <span
               className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ${
                 snapshot.pomodoro_phase === "break"
-                  ? "bg-amber-400 animate-pulse"
+                  ? "bg-warning animate-pulse"
                   : snapshot.state === "celebrate"
-                  ? "bg-emerald-500"
-                  : "bg-indigo-500"
+                  ? "bg-success"
+                  : "bg-primary"
               }`}
             />
           </div>
           <div className="text-left leading-tight pr-1">
-            <p className="font-bold text-heading text-[11px] truncate">{MASCOT_NAME}</p>
-            <p className="text-[10px] text-muted truncate">
+            <p className="font-bold text-heading text-xs truncate">{MASCOT_NAME}</p>
+            <p className="text-xs text-muted truncate">
               {restState.isActive
                 ? `Rest: ${formatTime(restState.remainingS)}`
                 : snapshot.pomodoro_phase === "break"
@@ -247,7 +247,7 @@ export const Buddy: React.FC<BuddyProps> = ({
               <div className="relative bg-surface border border-primary/40 hover:border-primary text-heading text-xs px-3.5 py-2.5 rounded-2xl shadow-dropdown flex items-start gap-2 transition">
                 <div className="flex-1">
                   <p className="leading-relaxed font-medium">{dialogueLine || "Ready to study!"}</p>
-                  <p className="text-[10px] text-primary font-semibold mt-1">Click to reply</p>
+                  <p className="text-xs text-primary font-semibold mt-1">Click to reply</p>
                 </div>
                 <button
                   type="button"
@@ -286,10 +286,10 @@ export const Buddy: React.FC<BuddyProps> = ({
             <span
               className={`w-2 h-2 rounded-full ${
                 restState.isActive || snapshot.pomodoro_phase === "break"
-                  ? "bg-amber-500 animate-pulse"
+                  ? "bg-warning animate-pulse"
                   : snapshot.state === "celebrate"
-                  ? "bg-teal-500"
-                  : "bg-indigo-500"
+                  ? "bg-success"
+                  : "bg-primary"
               }`}
             />
             <span className="font-semibold text-heading">
@@ -330,7 +330,7 @@ export const Buddy: React.FC<BuddyProps> = ({
       {/* Quick-Action Popup Menu */}
       {showQuickMenu && (
         <div className="absolute bottom-12 right-0 z-30 w-52 bg-surface border border-line rounded-xl shadow-dropdown p-1.5 space-y-0.5 text-xs text-body animate-in fade-in zoom-in-95">
-          <div className="px-2.5 py-1.5 text-[10px] font-semibold text-muted uppercase tracking-wider border-b border-line">
+          <div className="px-2.5 py-1.5 text-xs font-semibold text-muted uppercase tracking-wider border-b border-line">
             {MASCOT_NAME} Actions
           </div>
           <button
@@ -369,9 +369,9 @@ export const Buddy: React.FC<BuddyProps> = ({
                 setShowQuickMenu(false);
                 onNavigateToQuiz();
               }}
-              className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-accent-light flex items-center gap-2 transition-colors text-accent"
+              className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-subtle flex items-center gap-2 transition-colors text-secondary"
             >
-              <Play className="w-3.5 h-3.5 text-accent" />
+              <Play className="w-3.5 h-3.5 text-secondary" />
               <span>Quiz me now</span>
             </button>
           )}
@@ -415,7 +415,7 @@ export const Buddy: React.FC<BuddyProps> = ({
       {/* Break Time Banner / Active Suggestion Modal.
           In a portal, so it still shows when the course page hides this panel on other tabs. */}
       {snapshot.active_suggestion && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-in fade-in">
           <div className="bg-surface border border-line rounded-2xl p-6 max-w-sm w-full shadow-dropdown space-y-4">
             <div className="flex items-start gap-3">
               <div className="p-2.5 bg-primary-light text-primary rounded-xl shrink-0">
@@ -438,7 +438,7 @@ export const Buddy: React.FC<BuddyProps> = ({
                   onClick={() => handleBreakAction(choice.action)}
                   className={`w-full py-2.5 px-3 text-xs font-semibold rounded-btn transition-colors flex items-center justify-center gap-2 ${
                     choice.action === "accept" || choice.action === "flashcards"
-                      ? "bg-primary hover:bg-primary-hover text-white shadow-sm"
+                      ? "bg-primary hover:bg-primary-hover text-on-primary shadow-sm"
                       : "bg-subtle hover:bg-codeblock text-body border border-line"
                   }`}
                 >
@@ -458,7 +458,7 @@ export const Buddy: React.FC<BuddyProps> = ({
         <div className="mt-2 text-center">
           <button
             onClick={() => endBreak()}
-            className="text-[11px] text-warning hover:underline font-semibold"
+            className="text-xs text-warning hover:underline font-semibold"
           >
             End break early
           </button>
@@ -467,7 +467,7 @@ export const Buddy: React.FC<BuddyProps> = ({
 
       {/* Settings Modal */}
       {showSettings && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-in fade-in">
           <div className="bg-surface border border-line rounded-2xl p-6 max-w-sm w-full shadow-dropdown space-y-4">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <div className="flex items-center gap-2 text-heading font-semibold text-sm">
@@ -484,7 +484,7 @@ export const Buddy: React.FC<BuddyProps> = ({
 
             <div className="space-y-3.5 text-xs text-body">
               <div>
-                <label className="block text-[11px] font-semibold text-heading mb-1">
+                <label className="block text-xs font-semibold text-heading mb-1">
                   How should {MASCOT_NAME} address you?
                 </label>
                 <input
@@ -492,19 +492,19 @@ export const Buddy: React.FC<BuddyProps> = ({
                   maxLength={50}
                   value={addressTerm}
                   onChange={(e) => setAddressTerm(e.target.value)}
-                  className="w-full bg-subtle border border-line rounded-btn px-3 py-2 text-heading text-xs focus:outline-none focus:border-primary focus:bg-surface"
+                  className="w-full bg-subtle border border-control-border rounded-btn px-3 py-2 text-heading text-xs focus:outline-none focus:border-primary focus:bg-surface"
                   placeholder="e.g. boss, friend, champ"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-heading mb-1">
+                <label className="block text-xs font-semibold text-heading mb-1">
                   Persona Style & Tone
                 </label>
                 <select
                   value={personaMode}
                   onChange={(e) => setPersonaMode(e.target.value as any)}
-                  className="w-full bg-subtle border border-line rounded-btn px-3 py-2 text-heading text-xs focus:outline-none focus:border-primary focus:bg-surface"
+                  className="w-full bg-subtle border border-control-border rounded-btn px-3 py-2 text-heading text-xs focus:outline-none focus:border-primary focus:bg-surface"
                 >
                   <option value="balanced">Balanced (Friendly Tanglish)</option>
                   <option value="full">Full (Energetic Tanglish)</option>
@@ -513,7 +513,7 @@ export const Buddy: React.FC<BuddyProps> = ({
                 </select>
               </div>
 
-              <div className="p-3 bg-subtle rounded-xl border border-line text-[11px] text-muted flex items-start gap-2">
+              <div className="p-3 bg-subtle rounded-xl border border-line text-xs text-muted flex items-start gap-2">
                 <HelpCircle className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                 <span>
                   Camera-based facial fatigue detection is disabled by default for privacy. All study timer rules run locally on browser activity.
@@ -535,7 +535,7 @@ export const Buddy: React.FC<BuddyProps> = ({
               </button>
               <button
                 onClick={handleSaveSettings}
-                className="px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-btn text-xs font-semibold shadow-sm transition-colors"
+                className="px-4 py-2 bg-primary hover:bg-primary-hover text-on-primary rounded-btn text-xs font-semibold shadow-sm transition-colors"
               >
                 Save Preferences
               </button>
@@ -546,7 +546,7 @@ export const Buddy: React.FC<BuddyProps> = ({
 
       {/* Interactive Companion Conversation Panel */}
       {isCompanionChatOpen && (
-        <div className="fixed inset-0 sm:inset-auto sm:bottom-6 sm:right-6 z-50 flex items-end sm:items-center justify-end p-0 bg-slate-950/60 sm:bg-transparent backdrop-blur-sm sm:backdrop-blur-none animate-in fade-in">
+        <div className="fixed inset-0 sm:inset-auto sm:bottom-6 sm:right-6 z-50 flex items-end sm:items-center justify-end p-0 bg-black/60 sm:bg-transparent sm: animate-in fade-in">
           <CompanionChat
             courseId={courseId}
             currentLesson={currentLesson}

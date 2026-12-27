@@ -27,9 +27,9 @@ const QUALITY_RATINGS = [
   { grade: 0, label: "Blackout", desc: "No idea", color: "bg-error-light text-error border-error/25 hover:opacity-90" },
   { grade: 1, label: "Incorrect", desc: "Remembered after", color: "bg-warning-light text-warning border-warning/25 hover:opacity-90" },
   { grade: 2, label: "Hard", desc: "Significant effort", color: "bg-warning-light text-warning border-warning/25 hover:opacity-90" },
-  { grade: 3, label: "Good", desc: "Recalled with effort", color: "bg-accent-light text-accent border-accent/25 hover:opacity-90" },
+  { grade: 3, label: "Good", desc: "Recalled with effort", color: "bg-subtle text-secondary border-line hover:opacity-90" },
   { grade: 4, label: "Easy", desc: "Brief hesitation", color: "bg-primary-light text-primary border-primary/25 hover:opacity-90" },
-  { grade: 5, label: "Perfect", desc: "Instant recall", color: "bg-primary text-white border-primary hover:bg-primary-hover" },
+  { grade: 5, label: "Perfect", desc: "Instant recall", color: "bg-primary text-on-primary border-primary hover:bg-primary-hover" },
 ];
 
 export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
@@ -191,7 +191,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
           <button
             onClick={handleGenerate}
             disabled={generating}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-btn text-xs font-bold bg-primary text-white hover:bg-primary-hover transition disabled:opacity-50 min-h-[44px] shadow-sm"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-btn text-xs font-bold bg-primary text-on-primary hover:bg-primary-hover transition disabled:opacity-50 min-h-[44px] shadow-sm"
           >
             {generating ? (
               <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -212,7 +212,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       )}
 
       {successMessage && (
-        <div className="p-3.5 rounded-xl bg-accent-light border border-accent/25 text-accent text-xs flex items-center gap-2">
+        <div className="p-3.5 rounded-xl bg-subtle border border-line text-secondary text-xs flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{successMessage}</span>
         </div>
@@ -271,7 +271,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
               {/* Progress bar */}
               <div className="h-1.5 w-full bg-codeblock rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-[#4F46E5] to-[#0D9488] transition-all duration-300"
+                  className="h-full bg-primary transition-all duration-300"
                   style={{
                     width: `${((currentCardIndex + 1) / dueCards.length) * 100}%`,
                   }}
@@ -284,10 +284,10 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                 className="cursor-pointer group relative min-h-[300px] bg-surface rounded-2xl p-8 border border-line hover:border-primary transition-all duration-300 flex flex-col justify-between shadow-card hover:shadow-card-hover"
               >
                 <div className="flex items-center justify-between text-xs text-muted pb-4 border-b border-line">
-                  <span className="uppercase tracking-wider font-bold text-[10px] text-primary">
+                  <span className="uppercase tracking-wider font-bold text-xs text-primary">
                     {isFlipped ? "Answer / Explanation" : "Active Recall Question"}
                   </span>
-                  <span className="text-[11px] text-muted group-hover:text-primary transition">
+                  <span className="text-xs text-muted group-hover:text-primary transition">
                     Click card to {isFlipped ? "see question" : "reveal answer"}
                   </span>
                 </div>
@@ -298,7 +298,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                   </p>
                 </div>
 
-                <div className="pt-4 border-t border-line flex items-center justify-between text-[11px] text-muted">
+                <div className="pt-4 border-t border-line flex items-center justify-between text-xs text-muted">
                   <span>Ease Factor: {activeCard.ease_factor.toFixed(2)}</span>
                   <span>Click to Flip</span>
                 </div>
@@ -319,7 +319,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                         className={`p-3 rounded-xl border text-center transition flex flex-col items-center justify-center gap-1 min-h-[50px] ${r.color}`}
                       >
                         <span className="text-xs font-bold">{r.label}</span>
-                        <span className="text-[10px] opacity-80">{r.desc}</span>
+                        <span className="text-xs opacity-80">{r.desc}</span>
                       </button>
                     ))}
                   </div>
@@ -328,7 +328,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                 <div className="text-center">
                   <button
                     onClick={() => setIsFlipped(true)}
-                    className="px-6 py-2.5 rounded-btn bg-primary hover:bg-primary-hover text-xs font-bold text-white transition shadow-sm min-h-[44px]"
+                    className="px-6 py-2.5 rounded-btn bg-primary hover:bg-primary-hover text-xs font-bold text-on-primary transition shadow-sm min-h-[44px]"
                   >
                     Reveal Answer
                   </button>
@@ -338,7 +338,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
           ) : (
             /* Empty or Completed State */
             <div className="bg-surface rounded-2xl p-10 text-center max-w-xl mx-auto border border-line shadow-card space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-accent-light border border-accent/25 text-accent flex items-center justify-center mx-auto">
+              <div className="w-14 h-14 rounded-2xl bg-subtle border border-line text-secondary flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
               <h3 className="text-lg font-bold text-heading">All caught up on reviews!</h3>
@@ -355,7 +355,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                 <button
                   onClick={handleGenerate}
                   disabled={generating}
-                  className="px-4 py-2.5 rounded-btn bg-primary text-white font-bold text-xs hover:bg-primary-hover transition flex items-center gap-2 shadow-sm min-h-[44px]"
+                  className="px-4 py-2.5 rounded-btn bg-primary text-on-primary font-bold text-xs hover:bg-primary-hover transition flex items-center gap-2 shadow-sm min-h-[44px]"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Generate New Cards</span>
@@ -386,9 +386,9 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                     className="bg-surface rounded-xl p-5 border border-line shadow-sm hover:shadow-card-hover transition flex flex-col justify-between space-y-4"
                   >
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between text-[11px]">
+                      <div className="flex items-center justify-between text-xs">
                         <span
-                          className={`px-2.5 py-0.5 rounded-pill font-bold uppercase tracking-wider text-[10px] ${
+                          className={`px-2.5 py-0.5 rounded-pill font-bold uppercase tracking-wider text-xs ${
                             isDue
                               ? "bg-warning-light text-warning border border-warning/25"
                               : "bg-codeblock text-muted"
@@ -411,7 +411,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                       </p>
                     </div>
 
-                    <div className="pt-3 border-t border-line flex items-center justify-between text-[11px] text-muted">
+                    <div className="pt-3 border-t border-line flex items-center justify-between text-xs text-muted">
                       <span>Reps: {card.reps} · Interval: {card.interval_days}d</span>
                       <span>Ease: {card.ease_factor.toFixed(2)}</span>
                     </div>

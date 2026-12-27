@@ -151,7 +151,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
               ? "bg-error-light text-error border-error/30 hover:opacity-90"
               : cameraState.isLowQuality || focusState === "uncertain"
               ? "bg-warning-light text-warning border-warning/30 hover:opacity-90"
-              : "bg-accent-light text-accent border-accent/30 hover:opacity-90"
+              : "bg-subtle text-secondary border-line hover:opacity-90"
           }`}
           title="Focus & Drowsiness Sensor Settings & Privacy Status"
         >
@@ -163,32 +163,32 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
           ) : focusState === "looking_away" ? (
             <>
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-warning opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-warning"></span>
               </span>
               <span className="max-md:sr-only">Looking Away</span>
             </>
           ) : focusState === "drowsy" ? (
             <>
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-error opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-error"></span>
               </span>
               <span className="max-md:sr-only">Drowsiness Alert</span>
             </>
           ) : cameraState.isLowQuality || focusState === "uncertain" ? (
             <>
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-warning opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-warning"></span>
               </span>
               <span className="truncate max-w-[120px] max-md:sr-only">Low Light (Presence)</span>
             </>
           ) : (
             <>
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-success"></span>
               </span>
               <span className="max-md:sr-only">Sensor Active</span>
             </>
@@ -216,7 +216,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
           {/* Dimmed backdrop preventing background interaction */}
           <div
             onClick={() => setShowDrawer(false)}
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm transition-opacity animate-in fade-in duration-200"
+            className="fixed inset-0 bg-black/60 transition-opacity animate-in fade-in duration-200"
           />
 
           {/* Drawer container pinned to right on desktop/tablet, bottom-sheet/full on mobile */}
@@ -232,7 +232,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                     <h3 className="text-sm font-bold text-heading truncate">
                       Focus & Drowsiness Sensor
                     </h3>
-                    <p className="text-[11px] text-muted truncate">
+                    <p className="text-xs text-muted truncate">
                       Client-side privacy architecture
                     </p>
                   </div>
@@ -250,12 +250,12 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
               {/* Drawer Scrollable Body */}
               <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5 min-w-0">
                 {/* Privacy Guarantee Pledge */}
-                <div className="p-3.5 rounded-2xl bg-accent-light border border-accent/25 text-accent text-xs space-y-1.5 min-w-0">
+                <div className="p-3.5 rounded-2xl bg-subtle border border-line text-secondary text-xs space-y-1.5 min-w-0">
                   <div className="flex items-center gap-1.5 font-bold">
-                    <ShieldCheck className="w-4 h-4 text-accent shrink-0" />
+                    <ShieldCheck className="w-4 h-4 text-secondary shrink-0" />
                     <span className="truncate">Zero Image / Video Storage Guarantee</span>
                   </div>
-                  <p className="text-[11px] opacity-90 leading-relaxed break-words">
+                  <p className="text-xs opacity-90 leading-relaxed break-words">
                     Raw camera frames are processed exclusively inside an isolated Web Worker on your device at 8 FPS.
                     No pictures, videos, or facial images are EVER stored or sent across the network.
                   </p>
@@ -266,7 +266,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                   <div className="flex items-center justify-between gap-3">
                     <div className="space-y-0.5 min-w-0">
                       <span className="text-xs font-semibold text-heading block">Sensor Status</span>
-                      <p className="text-[10px] text-muted break-words">
+                      <p className="text-xs text-muted break-words">
                         {cameraState.isEnabled
                           ? "Webcam active for posture & blink signals"
                           : "Camera off (Sensors in standby)"}
@@ -278,7 +278,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                       className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition shadow-sm shrink-0 ${
                         cameraState.isEnabled
                           ? "bg-error-light text-error border border-error/25 hover:opacity-90"
-                          : "bg-primary text-white hover:bg-primary-hover"
+                          : "bg-primary text-on-primary hover:bg-primary-hover"
                       }`}
                     >
                       {cameraState.isEnabled ? "Stop Sensor" : "Enable Sensor"}
@@ -286,7 +286,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                   </div>
 
                   {!cameraState.isEnabled && (
-                    <p className="text-[10px] text-muted leading-relaxed border-t border-line pt-2 break-words">
+                    <p className="text-xs text-muted leading-relaxed border-t border-line pt-2 break-words">
                       Webcam access is requested only after you click Enable Sensor. It is used strictly on-device to measure head angle and blink rate for your study companion.
                     </p>
                   )}
@@ -303,7 +303,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                       <button
                         type="button"
                         onClick={handleRetryPermission}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 bg-surface border border-error/30 hover:bg-subtle text-error rounded-lg text-[11px] font-semibold transition"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 bg-surface border border-error/30 hover:bg-subtle text-error rounded-lg text-xs font-semibold transition"
                       >
                         <RotateCcw className="w-3 h-3" />
                         <span>Retry Permission</span>
@@ -337,13 +337,13 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                         }`}
                       >
                         <div className="font-semibold truncate">{m.label}</div>
-                        <div className="text-[10px] opacity-80 truncate">{m.desc}</div>
+                        <div className="text-xs opacity-80 truncate">{m.desc}</div>
                       </button>
                     ))}
                   </div>
 
                   {cameraState.mode === "presence_only" && (
-                    <div className="p-2.5 rounded-xl bg-warning-light border border-warning/30 text-warning text-[11px] leading-relaxed">
+                    <div className="p-2.5 rounded-xl bg-warning-light border border-warning/30 text-warning text-xs leading-relaxed">
                       <strong>Note:</strong> Drowsiness and gaze alerts are disabled in <em>Presence Only</em> mode. Select standard screen mode above to receive immediate notifications when yawning or blinking slowly.
                     </div>
                   )}
@@ -357,7 +357,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                         <Volume2 className="w-3.5 h-3.5 text-primary" />
                         Spoken Focus Reminders
                       </span>
-                      <p className="text-[10px] text-muted break-words mt-0.5">
+                      <p className="text-xs text-muted break-words mt-0.5">
                         Opt-in voice prompts when looking away for 10s
                       </p>
                     </div>
@@ -389,7 +389,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                         <button
                           type="button"
                           onClick={handleToggleQuietMode}
-                          className={`px-2 py-0.5 text-[11px] rounded-lg transition font-medium ${
+                          className={`px-2 py-0.5 text-xs rounded-lg transition font-medium ${
                             quietMode
                               ? "bg-warning-light text-warning border border-warning/30"
                               : "bg-surface border border-line text-muted"
@@ -407,9 +407,9 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                               key={sec}
                               type="button"
                               onClick={() => handleChangeCooldown(sec)}
-                              className={`px-2 py-0.5 text-[10px] rounded-md transition ${
+                              className={`px-2 py-0.5 text-xs rounded-md transition ${
                                 cooldownS === sec
-                                  ? "bg-primary text-white font-bold"
+                                  ? "bg-primary text-on-primary font-bold"
                                   : "bg-surface border border-line text-muted hover:text-heading"
                               }`}
                             >
@@ -428,7 +428,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                     <Zap className="w-3.5 h-3.5 text-primary" />
                     <span>Instant Alert Verification (Test Mode)</span>
                   </div>
-                  <p className="text-[11px] text-muted leading-relaxed">
+                  <p className="text-xs text-muted leading-relaxed">
                     Test how immediate alerts and the rest countdown timer look on screen:
                   </p>
                   <div className="grid grid-cols-2 gap-2 pt-0.5">
@@ -440,7 +440,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                           "Take a quick break if you're feeling tired."
                         );
                       }}
-                      className="py-2 px-2.5 rounded-xl bg-surface border border-error/30 hover:bg-error-light text-error text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
+                      className="py-2 px-2.5 rounded-xl bg-surface border border-error/30 hover:bg-error-light text-error text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
                     >
                       <Coffee className="w-3.5 h-3.5" />
                       <span>Test Drowsy Alert</span>
@@ -453,7 +453,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                           "Hey, shall we get back to this topic?"
                         );
                       }}
-                      className="py-2 px-2.5 rounded-xl bg-surface border border-warning/30 hover:bg-warning-light text-warning text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
+                      className="py-2 px-2.5 rounded-xl bg-surface border border-warning/30 hover:bg-warning-light text-warning text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
                     >
                       <Eye className="w-3.5 h-3.5" />
                       <span>Test Focus Alert</span>
@@ -464,7 +464,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                         reminderManager.dismiss();
                         restTimer.startRest(300, "manual");
                       }}
-                      className="col-span-2 py-2 px-2.5 rounded-xl bg-surface border border-primary/30 hover:bg-primary-light text-primary text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
+                      className="col-span-2 py-2 px-2.5 rounded-xl bg-surface border border-primary/30 hover:bg-primary-light text-primary text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
                     >
                       <Coffee className="w-3.5 h-3.5" />
                       <span>Test Rest Countdown Timer (5m)</span>
@@ -483,7 +483,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                       <button
                         type="button"
                         onClick={() => setShowTelemetry(!showTelemetry)}
-                        className="text-[11px] text-primary hover:underline flex items-center gap-0.5"
+                        className="text-xs text-primary hover:underline flex items-center gap-0.5"
                       >
                         <span>{showTelemetry ? "Hide" : "Inspect"}</span>
                         {showTelemetry ? (
@@ -496,18 +496,18 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
 
                     {showTelemetry && (
                       !signals ? (
-                        <div className="p-3 rounded-xl bg-surface border border-line text-[11px] text-muted space-y-1">
+                        <div className="p-3 rounded-xl bg-surface border border-line text-xs text-muted space-y-1">
                           <p className="font-semibold text-heading">Initializing camera telemetry...</p>
                           <p>Face signals will update live as soon as your face is visible in frame.</p>
                         </div>
                       ) : (
-                        <div className="p-3 rounded-xl bg-surface border border-line space-y-2 text-[11px] font-mono min-w-0 text-body">
+                        <div className="p-3 rounded-xl bg-surface border border-line space-y-2 text-xs font-mono min-w-0 text-body">
                           <div className="flex justify-between items-center">
                             <span>AI Face Model:</span>
                             <span
                               className={
                                 cameraState.modelStatus === "ready"
-                                  ? "text-accent font-bold"
+                                  ? "text-secondary font-bold"
                                   : "text-warning font-bold"
                               }
                             >
@@ -523,7 +523,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                             <span
                               className={
                                 focusState === "focused"
-                                  ? "text-accent font-bold"
+                                  ? "text-secondary font-bold"
                                   : focusState === "looking_away"
                                   ? "text-warning font-bold"
                                   : focusState === "drowsy"
@@ -536,13 +536,13 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                           </div>
                           <div className="flex justify-between items-center">
                             <span>Face Detected:</span>
-                            <span className={signals.facePresent ? "text-accent" : "text-error"}>
+                            <span className={signals.facePresent ? "text-secondary" : "text-error"}>
                               {signals.facePresent ? "Yes" : "No"}
                             </span>
                           </div>
                           <div className="flex justify-between items-center">
                             <span>Signal Quality:</span>
-                            <span className={signals.qualityScore >= 40 ? "text-accent" : "text-warning"}>
+                            <span className={signals.qualityScore >= 40 ? "text-secondary" : "text-warning"}>
                               {signals.qualityScore}%
                             </span>
                           </div>
@@ -572,7 +572,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
 
                 {/* Offline Signal Recorder for Threshold Calibration */}
                 <div className="pt-2 border-t border-line flex items-center justify-between min-w-0">
-                  <div className="text-[11px] text-muted min-w-0 pr-2">
+                  <div className="text-xs text-muted min-w-0 pr-2">
                     <span className="font-semibold text-heading block truncate">Calibration Recorder</span>
                     <span className="truncate block">
                       {isRecording ? `Recording (${recordedCount} samples)` : "Inactive (Off by default)"}
@@ -606,7 +606,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                 <button
                   type="button"
                   onClick={() => setShowDrawer(false)}
-                  className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition min-h-[44px]"
+                  className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-xs font-semibold transition min-h-[44px]"
                 >
                   Done
                 </button>

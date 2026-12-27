@@ -144,17 +144,17 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             <Target className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-[11px] font-semibold text-muted uppercase">Average Mastery</p>
+            <p className="text-xs font-semibold text-muted uppercase">Average Mastery</p>
             <p className="text-2xl font-black text-heading">{averageMastery}%</p>
           </div>
         </div>
 
         <div className="bg-surface rounded-2xl p-5 border border-line shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-accent-light border border-accent/20 text-accent flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-xl bg-subtle border border-line text-secondary flex items-center justify-center shrink-0">
             <Flame className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-[11px] font-semibold text-muted uppercase">Total Attempts</p>
+            <p className="text-xs font-semibold text-muted uppercase">Total Attempts</p>
             <p className="text-2xl font-black text-heading">{totalAttempts}</p>
           </div>
         </div>
@@ -164,7 +164,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             <AlertTriangle className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-[11px] font-semibold text-muted uppercase">Focus Areas</p>
+            <p className="text-xs font-semibold text-muted uppercase">Focus Areas</p>
             <p className="text-2xl font-black text-error">
               {weakCount} {weakCount === 1 ? "Topic" : "Topics"}
             </p>
@@ -191,7 +191,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
 
             <div className="flex items-center gap-3 text-xs font-semibold flex-wrap">
               <span className="flex items-center gap-1.5 text-muted">
-                <span className="w-2.5 h-2.5 rounded-sm bg-accent" /> &ge;80% Strong
+                <span className="w-2.5 h-2.5 rounded-sm bg-secondary" /> &ge;80% Strong
               </span>
               <span className="flex items-center gap-1.5 text-muted">
                 <span className="w-2.5 h-2.5 rounded-sm bg-warning" /> 60-79% Review
@@ -274,8 +274,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
           </div>
 
           {weakTopicObjects.length === 0 ? (
-            <div className="p-6 text-center rounded-xl bg-accent-light border border-accent/25 space-y-2">
-              <CheckCircle2 className="w-8 h-8 text-accent mx-auto" />
+            <div className="p-6 text-center rounded-xl bg-subtle border border-line space-y-2">
+              <CheckCircle2 className="w-8 h-8 text-secondary mx-auto" />
               <p className="text-xs font-semibold text-heading">All Topics Above Threshold!</p>
               <p className="text-xs text-muted">
                 You have achieved &ge;60% mastery across your entire syllabus.
@@ -293,7 +293,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-2 mb-1">
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-error-light text-error border border-error/25">
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-pill bg-error-light text-error border border-error/25">
                             Priority #{idx + 1}
                           </span>
                         </div>
@@ -304,7 +304,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                         <span className="text-xs font-extrabold text-error">
                           {masteryPct}%
                         </span>
-                        <p className="text-[10px] text-muted">Mastery</p>
+                        <p className="text-xs text-muted">Mastery</p>
                       </div>
                     </div>
 

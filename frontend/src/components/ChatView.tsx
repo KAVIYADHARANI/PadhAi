@@ -364,7 +364,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-base font-bold text-heading">Ask {MASCOT_NAME}</h2>
-              <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-accent-light text-accent border border-accent/25">
+              <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded-full bg-subtle text-secondary border border-line">
                 Grounded RAG
               </span>
             </div>
@@ -386,11 +386,11 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
             }
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition ${
               academicIntegrity
-                ? "bg-accent-light text-accent border-accent/25 hover:opacity-90"
+                ? "bg-subtle text-secondary border-line hover:opacity-90"
                 : "bg-surface text-muted border-line hover:bg-codeblock"
             }`}
           >
-            <ShieldCheck className={`w-3.5 h-3.5 ${academicIntegrity ? "text-accent" : "text-muted"}`} />
+            <ShieldCheck className={`w-3.5 h-3.5 ${academicIntegrity ? "text-secondary" : "text-muted"}`} />
             <span className="hidden md:inline">Integrity Mode</span>
           </button>
 
@@ -415,11 +415,11 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
 
           {/* Tone Setting selector */}
           <div className="hidden sm:flex items-center gap-1.5 text-xs">
-            <span className="text-muted text-[11px] font-semibold">Persona Tone:</span>
+            <span className="text-muted text-xs font-semibold">Persona Tone:</span>
             <select
               value={toneSetting}
               onChange={(e) => setToneSetting(e.target.value as ToneSetting)}
-              className="bg-surface text-heading border border-line rounded-xl px-2.5 py-1.5 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
+              className="bg-surface text-heading border border-control-border rounded-xl px-2.5 py-1.5 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
             >
               <option value="balanced">Balanced (Encouraging)</option>
               <option value="full">Full (Tanglish Buddy)</option>
@@ -463,7 +463,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
             </div>
 
             <div className="pt-2 w-full space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted text-left">
+              <p className="text-xs font-bold uppercase tracking-wider text-muted text-left">
                 Suggested questions:
               </p>
               {quickPrompts.map((prompt, i) => (
@@ -494,7 +494,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
                 className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
                   isUser
                     ? "bg-codeblock text-body border border-line"
-                    : "bg-primary text-white shadow-sm"
+                    : "bg-primary text-on-primary shadow-sm"
                 }`}
               >
                 {isUser ? <UserIcon className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
@@ -503,18 +503,18 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
               <div
                 className={`max-w-[85%] rounded-2xl p-4 space-y-3 text-xs leading-relaxed ${
                   isUser
-                    ? "bg-primary text-white rounded-tr-sm shadow-sm"
+                    ? "bg-primary text-on-primary rounded-tr-sm shadow-sm"
                     : "bg-surface text-body border border-line rounded-tl-sm shadow-sm"
                 }`}
               >
                 {/* Router Badge if multi-agent */}
                 {!isUser && msg.agent && (
-                  <div className="flex items-center gap-2 pb-1 border-b border-line text-[10px] text-muted">
+                  <div className="flex items-center gap-2 pb-1 border-b border-line text-xs text-muted">
                     <span className="font-bold uppercase tracking-wider text-primary">
                       {msg.agent}
                     </span>
                     {msg.route_source && (
-                      <span className="px-1.5 py-0.5 rounded bg-codeblock text-muted text-[9px] border border-line">
+                      <span className="px-1.5 py-0.5 rounded bg-codeblock text-muted text-xs border border-line">
                         via {msg.route_source}
                       </span>
                     )}
@@ -539,7 +539,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
                     <button
                       onClick={() => handleSendMessage(msg.confirmation_chip!, "confirm", msg.pending_action)}
                       disabled={sending || !msg.pending_action}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-white font-semibold text-xs shadow-sm transition cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary font-semibold text-xs shadow-sm transition cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>{msg.confirmation_chip}</span>
@@ -567,7 +567,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
                       onClick={() =>
                         onNavigate?.(msg.action_result!.tab, { topicId: msg.action_result!.topic_id })
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-accent-light border border-accent/30 text-accent text-xs font-semibold transition cursor-pointer hover:bg-accent/10"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-subtle border border-line text-secondary text-xs font-semibold transition cursor-pointer hover:bg-secondary/10"
                     >
                       <span>{actionResultLinkLabel(msg.action_result)} →</span>
                     </button>
@@ -576,7 +576,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
 
                 {/* Refusal notification if context insufficient */}
                 {msg.is_sufficient === false && (
-                  <div className="p-2.5 rounded-xl bg-warning-light border border-warning/25 text-warning text-[11px] flex items-start gap-2">
+                  <div className="p-2.5 rounded-xl bg-warning-light border border-warning/25 text-warning text-xs flex items-start gap-2">
                     <Info className="w-3.5 h-3.5 text-warning shrink-0 mt-0.5" />
                     <span>
                       Grounded Retrieval Note: The uploaded materials do not contain sufficient evidence to answer this query.
@@ -587,7 +587,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
                 {/* Structured Sources Section with Clickable Excerpt Preview */}
                 {!isUser && msg.sources && msg.sources.length > 0 && (
                   <div className="pt-3 border-t border-line space-y-2">
-                    <span className="text-[10px] uppercase font-bold text-muted flex items-center gap-1.5 tracking-wider">
+                    <span className="text-xs uppercase font-bold text-muted flex items-center gap-1.5 tracking-wider">
                       <BookOpen className="w-3 h-3 text-primary" />
                       Sources:
                     </span>
@@ -603,7 +603,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
                               excerpt: src.excerpt,
                             })
                           }
-                          className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-subtle hover:bg-codeblock border border-line hover:border-primary/40 text-[11px] font-mono text-body transition cursor-pointer"
+                          className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-subtle hover:bg-codeblock border border-line hover:border-primary/40 text-xs font-mono text-body transition cursor-pointer"
                         >
                           <span className="text-primary font-semibold">{src.document_name}</span>
                           <span className="text-muted">Page {src.page}</span>
@@ -616,7 +616,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
                 {/* Fallback Citation Badges if structured sources not available */}
                 {!isUser && (!msg.sources || msg.sources.length === 0) && msg.citations && msg.citations.length > 0 && (
                   <div className="pt-2 border-t border-line flex flex-wrap items-center gap-1.5">
-                    <span className="text-[10px] uppercase font-bold text-muted flex items-center gap-1">
+                    <span className="text-xs uppercase font-bold text-muted flex items-center gap-1">
                       <BookOpen className="w-3 h-3 text-primary" />
                       Sources:
                     </span>
@@ -625,7 +625,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
                         key={cIdx}
                         type="button"
                         onClick={() => handleCitationClick(cite, msg.sources)}
-                        className="px-2 py-0.5 rounded-md bg-primary-light hover:opacity-90 border border-primary/25 text-[10px] font-mono text-primary transition cursor-pointer"
+                        className="px-2 py-0.5 rounded-md bg-primary-light hover:opacity-90 border border-primary/25 text-xs font-mono text-primary transition cursor-pointer"
                       >
                         {cite}
                       </button>
@@ -635,7 +635,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
 
                 {/* Assistant message footer: speaker controls & tone tag */}
                 {!isUser && (
-                  <div className="pt-2 border-t border-line flex items-center justify-between text-[10px]">
+                  <div className="pt-2 border-t border-line flex items-center justify-between text-xs">
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
@@ -675,7 +675,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
                     </div>
 
                     {msg.tone && (
-                      <div className="text-[10px] text-muted text-right">
+                      <div className="text-xs text-muted text-right">
                         Tone: <span className="capitalize text-body">{msg.tone}</span>
                       </div>
                     )}
@@ -689,17 +689,17 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
         {/* Live Streaming Message Bubble */}
         {sending && (
           <div className="flex items-start gap-3.5">
-            <div className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center text-white shrink-0 shadow-sm">
+            <div className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center text-on-primary shrink-0 shadow-sm">
               <Bot className="w-4 h-4" />
             </div>
             <div className="max-w-[85%] bg-surface text-body border border-line rounded-2xl rounded-tl-sm p-4 space-y-3 text-xs leading-relaxed shadow-sm">
               {streamingMeta.agent && (
-                <div className="flex items-center gap-2 pb-1 border-b border-line text-[10px] text-muted">
+                <div className="flex items-center gap-2 pb-1 border-b border-line text-xs text-muted">
                   <span className="font-bold uppercase tracking-wider text-primary">
                     {streamingMeta.agent}
                   </span>
                   {streamingMeta.route_source && (
-                    <span className="px-1.5 py-0.5 rounded bg-codeblock text-muted text-[9px] border border-line">
+                    <span className="px-1.5 py-0.5 rounded bg-codeblock text-muted text-xs border border-line">
                       via {streamingMeta.route_source}
                     </span>
                   )}
@@ -732,7 +732,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
                       )
                     }
                     disabled={sending}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-white font-semibold text-xs shadow-sm"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary font-semibold text-xs shadow-sm"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>{streamingMeta.chip.confirmation_chip}</span>
@@ -748,7 +748,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
 
       {/* Citation Excerpt Modal Popover */}
       {selectedCitation && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-fadeIn">
           <div className="max-w-lg w-full rounded-2xl border border-line bg-surface p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <div className="flex items-center gap-2 text-primary font-semibold text-sm">
@@ -792,7 +792,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
           <div className="space-y-1">
             <p className="font-semibold">{error}</p>
             {error.toLowerCase().includes("api key") && (
-              <p className="text-muted text-[11px] leading-relaxed">
+              <p className="text-muted text-xs leading-relaxed">
                 Tip: Configure <code className="text-primary font-mono">GROQ_API_KEY</code>, <code className="text-primary font-mono">OPENROUTER_API_KEY</code>, or <code className="text-primary font-mono">GOOGLE_API_KEY</code> in your root <code className="text-primary font-mono">.env</code> file, then restart the development server.
               </p>
             )}
@@ -810,7 +810,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
           <button
             type="button"
             onClick={resetTranscript}
-            className="text-[11px] underline hover:text-heading font-medium ml-2"
+            className="text-xs underline hover:text-heading font-medium ml-2"
           >
             Dismiss
           </button>
@@ -829,7 +829,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
           <button
             type="button"
             onClick={stopListening}
-            className="px-2.5 py-1 rounded-lg bg-error/15 hover:bg-error/25 text-error text-[11px] font-bold transition shrink-0 ml-2"
+            className="px-2.5 py-1 rounded-lg bg-error/15 hover:bg-error/25 text-error text-xs font-bold transition shrink-0 ml-2"
           >
             Stop Listening
           </button>
@@ -884,21 +884,21 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
               disabled={sending}
               placeholder={`Ask ${MASCOT_NAME} a question about your course materials... (Press Enter to send)`}
               rows={2}
-              className="w-full bg-subtle border border-line rounded-2xl px-4 py-3 text-xs text-heading placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary focus:bg-surface resize-none transition"
+              className="w-full bg-subtle border border-control-border rounded-2xl px-4 py-3 text-xs text-heading placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary focus:bg-surface resize-none transition"
             />
           </div>
 
           <button
             type="submit"
             disabled={sending || !inputMessage.trim()}
-            className="h-11 px-5 rounded-2xl bg-primary hover:bg-primary-hover text-white font-bold text-xs transition shadow-sm flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+            className="h-11 px-5 rounded-2xl bg-primary hover:bg-primary-hover text-on-primary font-bold text-xs transition shadow-sm flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
           >
             <span>Ask</span>
             <Send className="w-3.5 h-3.5" />
           </button>
         </form>
 
-        <p className="text-[10px] text-muted px-1 leading-normal">
+        <p className="text-xs text-muted px-1 leading-normal">
           Dictate or type questions. Voice recognition uses browser speech services; questions are strictly grounded in your course documents.
         </p>
       </div>

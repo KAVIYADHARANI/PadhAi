@@ -71,7 +71,7 @@ export const LoginPage: React.FC = () => {
 
       {/* Background soft glow orbs */}
       <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/10 dark:bg-primary/20 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-accent/10 dark:bg-accent/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-secondary/10 dark:bg-secondary/15 rounded-full blur-3xl pointer-events-none" />
 
       <div className="w-full max-w-md relative z-10 animate-in fade-in duration-200">
         {/* Brand header */}
@@ -137,7 +137,7 @@ export const LoginPage: React.FC = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="student@example.com"
-                className="w-full px-3.5 py-2.5 rounded-btn bg-subtle border border-line text-heading placeholder:text-muted text-sm focus:outline-none focus:border-primary focus:bg-surface transition"
+                className="w-full px-3.5 py-2.5 rounded-btn bg-subtle border border-control-border text-heading placeholder:text-muted text-sm focus:outline-none focus:border-primary focus:bg-surface transition"
               />
             </div>
 
@@ -152,14 +152,14 @@ export const LoginPage: React.FC = () => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 rounded-btn bg-subtle border border-line text-heading placeholder:text-muted text-sm focus:outline-none focus:border-primary focus:bg-surface transition"
+                className="w-full px-3.5 py-2.5 rounded-btn bg-subtle border border-control-border text-heading placeholder:text-muted text-sm focus:outline-none focus:border-primary focus:bg-surface transition"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 px-4 rounded-btn text-sm font-semibold text-white bg-primary hover:bg-primary-hover shadow-sm transition disabled:opacity-50 flex items-center justify-center gap-2 min-h-[44px]"
+              className="w-full py-2.5 px-4 rounded-btn text-sm font-semibold text-on-primary bg-primary hover:bg-primary-hover shadow-sm transition disabled:opacity-50 flex items-center justify-center gap-2 min-h-[44px]"
             >
               {isRegister ? (
                 <>

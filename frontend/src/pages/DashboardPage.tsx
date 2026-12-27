@@ -140,7 +140,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 Learning Dashboard
               </span>
               {streakDays > 0 && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-accent bg-accent-light border border-accent/25 px-2.5 py-0.5 rounded-pill">
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-secondary bg-subtle border border-line px-2.5 py-0.5 rounded-pill">
                   <Flame className="w-3.5 h-3.5 text-warning" />
                   {streakDays}-Day Streak
                 </span>
@@ -185,11 +185,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
             <div>
               <div className="flex items-center gap-1.5 text-xs text-muted mb-1">
-                <Target className="w-3.5 h-3.5 text-accent" />
+                <Target className="w-3.5 h-3.5 text-secondary" />
                 <span>Focus Avg (7d)</span>
               </div>
               <p
-                className="text-xl font-extrabold text-accent"
+                className="text-xl font-extrabold text-secondary"
                 data-testid="focus-avg"
                 title={summary?.focus_avg_7d == null ? "No focus data recorded in the last 7 days" : undefined}
               >
@@ -280,7 +280,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <div className="bg-surface rounded-2xl p-6 border border-line shadow-card space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Zap className="w-4 h-4 text-accent" />
+              <Zap className="w-4 h-4 text-secondary" />
               <h2 className="text-sm font-bold text-heading tracking-tight">Topic Mastery Breakdown</h2>
             </div>
             <span className="text-xs text-muted">SM-2 & Quiz Graded</span>
@@ -324,7 +324,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
         <button
           onClick={() => setIsModalOpen(true)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-btn text-xs font-semibold text-white bg-primary hover:bg-primary-hover shadow-sm transition min-h-[44px]"
+          className="flex items-center gap-2 px-4 py-2.5 rounded-btn text-xs font-semibold text-on-primary bg-primary hover:bg-primary-hover shadow-sm transition min-h-[44px]"
         >
           <Plus className="w-4 h-4" />
           <span>New Course</span>
@@ -361,7 +361,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </p>
           <button
             onClick={() => setIsModalOpen(true)}
-            className="px-4 py-2 bg-primary text-white rounded-btn text-xs font-semibold hover:bg-primary-hover transition shadow-sm min-h-[44px]"
+            className="px-4 py-2 bg-primary text-on-primary rounded-btn text-xs font-semibold hover:bg-primary-hover transition shadow-sm min-h-[44px]"
           >
             Create Course
           </button>

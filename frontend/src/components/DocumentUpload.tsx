@@ -185,34 +185,34 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
   const renderStatusBadge = (doc: Document) => {
     if (doc.status === "ready" && (doc.chunks_count ?? 0) > 0) {
       return (
-        <span className="flex items-center gap-1 text-[11px] font-semibold text-accent bg-accent-light border border-accent/25 px-2.5 py-0.5 rounded-pill">
+        <span className="flex items-center gap-1 text-xs font-semibold text-secondary bg-subtle border border-line px-2.5 py-0.5 rounded-pill">
           <CheckCircle2 className="w-3 h-3" /> Ready ({doc.chunks_count} chunks)
         </span>
       );
     }
     if (doc.status === "ready" && (doc.chunks_count ?? 0) === 0) {
       return (
-        <span className="flex items-center gap-1 text-[11px] font-semibold text-warning bg-warning-light border border-warning/25 px-2.5 py-0.5 rounded-pill">
+        <span className="flex items-center gap-1 text-xs font-semibold text-warning bg-warning-light border border-warning/25 px-2.5 py-0.5 rounded-pill">
           <AlertCircle className="w-3 h-3" /> No Chunks
         </span>
       );
     }
     if (doc.status === "processing" || reprocessingId === doc.id) {
       return (
-        <span className="flex items-center gap-1 text-[11px] font-semibold text-primary bg-primary-light border border-primary/25 px-2.5 py-0.5 rounded-pill">
+        <span className="flex items-center gap-1 text-xs font-semibold text-primary bg-primary-light border border-primary/25 px-2.5 py-0.5 rounded-pill">
           <Loader2 className="w-3 h-3 animate-spin" /> Ingesting & Indexing
         </span>
       );
     }
     if (doc.status === "failed" || doc.status === "error") {
       return (
-        <span className="flex items-center gap-1 text-[11px] font-semibold text-error bg-error-light border border-error/25 px-2.5 py-0.5 rounded-pill">
+        <span className="flex items-center gap-1 text-xs font-semibold text-error bg-error-light border border-error/25 px-2.5 py-0.5 rounded-pill">
           <AlertCircle className="w-3 h-3" /> Failed
         </span>
       );
     }
     return (
-      <span className="flex items-center gap-1 text-[11px] font-semibold text-warning bg-warning-light border border-warning/25 px-2.5 py-0.5 rounded-pill">
+      <span className="flex items-center gap-1 text-xs font-semibold text-warning bg-warning-light border border-warning/25 px-2.5 py-0.5 rounded-pill">
         <Clock className="w-3 h-3 animate-pulse" /> Queued
       </span>
     );
@@ -295,7 +295,7 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
                     <p className="text-xs font-semibold text-heading truncate max-w-xs sm:max-w-md">
                       {doc.filename || `Document #${doc.id}`}
                     </p>
-                    <p className="text-[11px] text-muted">
+                    <p className="text-xs text-muted">
                       {doc.size_bytes ? `${(doc.size_bytes / 1024).toFixed(1)} KB • ` : ""}
                       {doc.pages ? `${doc.pages} pages • ` : ""}
                       {doc.chunks_count !== undefined ? `${doc.chunks_count} chunks • ` : ""}
@@ -303,7 +303,7 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
                     </p>
                     {doc.error && (
                       <p
-                        className={`text-[11px] mt-0.5 truncate max-w-xs sm:max-w-md ${doc.status === "ready" ? "text-muted" : "text-error"}`}
+                        className={`text-xs mt-0.5 truncate max-w-xs sm:max-w-md ${doc.status === "ready" ? "text-muted" : "text-error"}`}
                         title={doc.error}
                       >
                         {doc.error}

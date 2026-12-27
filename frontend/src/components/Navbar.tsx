@@ -23,15 +23,15 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigateHome, onNavigatePrivac
           className="flex items-center gap-3 group text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1"
           aria-label={`${PRODUCT_NAME} Home`}
         >
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#4F46E5] to-[#6366F1] flex items-center justify-center shadow-md shadow-indigo-500/15 group-hover:scale-105 transition-transform shrink-0">
-            <BookOpen className="w-5 h-5 text-white" />
+          <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center shadow-md shadow-primary/15 group-hover:scale-105 transition-transform shrink-0">
+            <BookOpen className="w-5 h-5 text-on-primary" />
           </div>
           <div className="hidden sm:block">
             <div className="flex items-center gap-2">
               <span className="font-extrabold text-xl tracking-tight text-heading">
                 {PRODUCT_NAME}
               </span>
-              <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-primary-light text-primary border border-primary/20">
+              <span className="text-xs uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-primary-light text-primary border border-primary/20">
                 Core
               </span>
             </div>
@@ -49,7 +49,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigateHome, onNavigatePrivac
               {onNavigatePrivacy && (
                 <button
                   onClick={onNavigatePrivacy}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-btn text-xs font-semibold text-muted hover:text-accent hover:bg-accent-light transition border border-transparent hover:border-accent/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-btn text-xs font-semibold text-muted hover:text-secondary hover:bg-subtle transition border border-transparent hover:border-line focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
                   title="Privacy & Data Sovereignty"
                   aria-label="Privacy settings"
                 >

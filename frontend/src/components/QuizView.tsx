@@ -240,17 +240,17 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
         <div className="grid grid-cols-3 gap-4 bg-subtle p-4 rounded-xl border border-line">
           <div>
-            <p className="text-[11px] text-muted font-semibold uppercase">Score</p>
+            <p className="text-xs text-muted font-semibold uppercase">Score</p>
             <p className="text-2xl font-black text-heading">
               {correctCount} / {totalCount}
             </p>
           </div>
           <div>
-            <p className="text-[11px] text-muted font-semibold uppercase">Accuracy</p>
-            <p className="text-2xl font-black text-accent">{accuracy}%</p>
+            <p className="text-xs text-muted font-semibold uppercase">Accuracy</p>
+            <p className="text-2xl font-black text-secondary">{accuracy}%</p>
           </div>
           <div>
-            <p className="text-[11px] text-muted font-semibold uppercase">Topic Mastery</p>
+            <p className="text-xs text-muted font-semibold uppercase">Topic Mastery</p>
             <p className="text-2xl font-black text-primary">{latestMastery}%</p>
           </div>
         </div>
@@ -258,7 +258,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
           <button
             onClick={() => handleStartQuiz()}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-btn bg-primary hover:bg-primary-hover text-white text-xs font-bold transition shadow-sm min-h-[44px]"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-btn bg-primary hover:bg-primary-hover text-on-primary text-xs font-bold transition shadow-sm min-h-[44px]"
           >
             <RotateCcw className="w-4 h-4" />
             <span>Practice Topic Again</span>
@@ -341,7 +341,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
             {Object.entries(groupedTopics).map(([moduleName, moduleTopics]) => (
               <div key={moduleName} className="space-y-2">
                 <div className="flex items-center gap-2 px-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                  <span className="text-xs font-bold uppercase tracking-wider text-primary">
                     {moduleName}
                   </span>
                   <div className="h-px bg-line flex-1" />
@@ -382,7 +382,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
                         )}
 
                         <div className="flex items-center gap-2 mt-0.5">
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-pill bg-codeblock text-muted text-[11px] font-medium border border-line">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-pill bg-codeblock text-muted text-xs font-medium border border-line">
                             {chunkText}{pagesText}
                           </span>
                         </div>
@@ -398,7 +398,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
         <button
           onClick={() => handleStartQuiz()}
           disabled={!selectedTopicId || loadingQuiz}
-          className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-btn bg-primary hover:bg-primary-hover disabled:opacity-50 text-white text-xs font-bold transition shadow-sm min-h-[44px]"
+          className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-btn bg-primary hover:bg-primary-hover disabled:opacity-50 text-on-primary text-xs font-bold transition shadow-sm min-h-[44px]"
         >
           {loadingQuiz ? (
             <>
@@ -422,7 +422,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
       {/* Quiz Progress Header */}
       <div className="flex items-center justify-between border-b border-line pb-4">
         <div>
-          <span className="text-[11px] font-bold text-primary uppercase tracking-wider">
+          <span className="text-xs font-bold text-primary uppercase tracking-wider">
             {selectedTopic?.name}
           </span>
           <h2 className="text-sm font-semibold text-heading">
@@ -464,7 +464,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
           if (isSubmitted) {
             if (isCorrectAnswer) {
-              btnStyles = "bg-accent-light border-accent text-heading font-bold";
+              btnStyles = "bg-subtle border-secondary text-heading font-bold";
             } else if (isUserChoiceWrong) {
               btnStyles = "bg-error-light border-error text-heading font-bold";
             } else {
@@ -482,14 +482,14 @@ export const QuizView: React.FC<QuizViewProps> = ({
               className={`w-full flex items-center justify-between p-4 rounded-xl text-left text-xs transition border min-h-[44px] ${btnStyles}`}
             >
               <div className="flex items-center gap-3">
-                <span className="w-6 h-6 rounded-lg bg-codeblock text-body font-bold flex items-center justify-center text-[11px] shrink-0 border border-line">
+                <span className="w-6 h-6 rounded-lg bg-codeblock text-body font-bold flex items-center justify-center text-xs shrink-0 border border-line">
                   {String.fromCharCode(65 + optIdx)}
                 </span>
                 <span className="leading-relaxed">{opt}</span>
               </div>
 
               {isSubmitted && isCorrectAnswer && (
-                <CheckCircle2 className="w-4 h-4 text-accent shrink-0 ml-2" />
+                <CheckCircle2 className="w-4 h-4 text-secondary shrink-0 ml-2" />
               )}
               {isSubmitted && isUserChoiceWrong && (
                 <XCircle className="w-4 h-4 text-error shrink-0 ml-2" />
@@ -504,7 +504,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
         <div
           className={`p-5 rounded-xl border text-xs space-y-3 animate-in fade-in duration-200 ${
             currentResult.correct
-              ? "bg-accent-light border-accent/30 text-heading"
+              ? "bg-subtle border-line text-heading"
               : "bg-error-light border-error/30 text-heading"
           }`}
         >
@@ -512,8 +512,8 @@ export const QuizView: React.FC<QuizViewProps> = ({
             <div className="flex items-center gap-2">
               {currentResult.correct ? (
                 <>
-                  <CheckCircle2 className="w-4 h-4 text-accent" />
-                  <span className="text-accent">Correct!</span>
+                  <CheckCircle2 className="w-4 h-4 text-secondary" />
+                  <span className="text-success">Correct!</span>
                 </>
               ) : (
                 <>
@@ -534,11 +534,11 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
           {currentResult.source_chunk_ids.length > 0 && (
             <div className="flex items-center gap-1.5 pt-1 flex-wrap">
-              <span className="text-[10px] uppercase font-bold text-muted">Grounded in:</span>
+              <span className="text-xs uppercase font-bold text-muted">Grounded in:</span>
               {currentResult.source_chunk_ids.map((cid) => (
                 <span
                   key={cid}
-                  className="px-2 py-0.5 rounded-pill bg-surface text-body text-[11px] font-mono border border-line"
+                  className="px-2 py-0.5 rounded-pill bg-surface text-body text-xs font-mono border border-line"
                 >
                   chunk #{cid}
                 </span>
@@ -554,7 +554,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
           <button
             onClick={handleSubmitAnswer}
             disabled={!selectedOption || submitting}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-btn bg-primary hover:bg-primary-hover disabled:opacity-50 text-white text-xs font-bold transition shadow-sm min-h-[44px]"
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-btn bg-primary hover:bg-primary-hover disabled:opacity-50 text-on-primary text-xs font-bold transition shadow-sm min-h-[44px]"
           >
             {submitting ? (
               <>
@@ -568,7 +568,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
         ) : (
           <button
             onClick={handleNextQuestion}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-btn bg-primary hover:bg-primary-hover text-white text-xs font-bold transition shadow-sm min-h-[44px]"
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-btn bg-primary hover:bg-primary-hover text-on-primary text-xs font-bold transition shadow-sm min-h-[44px]"
           >
             <span>
               {currentIndex + 1 < questions.length ? "Next Question" : "Complete Quiz"}

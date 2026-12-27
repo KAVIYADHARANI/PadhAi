@@ -251,7 +251,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
           <div>
             <button
               onClick={onGoToMaterials}
-              className="px-6 py-3 rounded-btn text-xs font-bold bg-primary text-white hover:bg-primary-hover transition shadow-sm inline-flex items-center gap-2 min-h-[44px]"
+              className="px-6 py-3 rounded-btn text-xs font-bold bg-primary text-on-primary hover:bg-primary-hover transition shadow-sm inline-flex items-center gap-2 min-h-[44px]"
             >
               <span>Go to Knowledge Base</span>
               <ChevronRight className="w-4 h-4" />
@@ -300,7 +300,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
             <button
               onClick={() => handleGenerateRoadmap(false)}
               disabled={generating}
-              className="px-8 py-3.5 rounded-btn text-xs font-bold bg-primary text-white hover:bg-primary-hover transition shadow-sm inline-flex items-center gap-2 disabled:opacity-50 min-h-[44px]"
+              className="px-8 py-3.5 rounded-btn text-xs font-bold bg-primary text-on-primary hover:bg-primary-hover transition shadow-sm inline-flex items-center gap-2 disabled:opacity-50 min-h-[44px]"
             >
               {generating ? (
                 <>
@@ -325,7 +325,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
           <div className="bg-surface rounded-2xl p-6 sm:p-8 border border-line shadow-card space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-pill bg-primary-light text-primary border border-primary/20">
+                <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-pill bg-primary-light text-primary border border-primary/20">
                   Personalized Study Plan
                 </span>
                 <h2 className="text-2xl font-extrabold text-heading mt-1">
@@ -376,7 +376,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                   </button>
                   <button
                     onClick={() => handleGenerateRoadmap(true)}
-                    className="px-3 py-1.5 rounded-btn text-xs font-bold bg-amber-600 text-white hover:bg-amber-700 shadow-sm"
+                    className="px-3 py-1.5 rounded-btn text-xs font-bold bg-warning text-surface hover:bg-warning shadow-sm"
                   >
                     Yes, Regenerate
                   </button>
@@ -397,7 +397,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
               </div>
               <div className="w-full bg-codeblock rounded-full h-3 p-0.5 overflow-hidden border border-line/50">
                 <div
-                  className="bg-gradient-to-r from-[#4F46E5] to-[#0D9488] h-full rounded-full transition-all duration-500"
+                  className="bg-primary h-full rounded-full transition-all duration-500"
                   style={{ width: `${Math.max(3, roadmap.percent_complete)}%` }}
                 />
               </div>
@@ -406,26 +406,26 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
             {/* Metric counters */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
               <div className="p-3.5 rounded-xl bg-subtle border border-line">
-                <p className="text-[10px] uppercase font-bold text-muted">Days Finished</p>
+                <p className="text-xs uppercase font-bold text-muted">Days Finished</p>
                 <p className="text-lg font-extrabold text-heading">
                   {roadmap.completed_days} / {roadmap.total_days}
                 </p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-subtle border border-line">
-                <p className="text-[10px] uppercase font-bold text-muted">Tasks Completed</p>
+                <p className="text-xs uppercase font-bold text-muted">Tasks Completed</p>
                 <p className="text-lg font-extrabold text-heading">
                   {roadmap.completed_tasks} / {roadmap.total_tasks}
                 </p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-subtle border border-line">
-                <p className="text-[10px] uppercase font-bold text-muted">Daily Study Target</p>
+                <p className="text-xs uppercase font-bold text-muted">Daily Study Target</p>
                 <p className="text-lg font-extrabold text-heading">{course.hours_per_day} hrs</p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-subtle border border-line">
-                <p className="text-[10px] uppercase font-bold text-muted">Total Milestones</p>
+                <p className="text-xs uppercase font-bold text-muted">Total Milestones</p>
                 <p className="text-lg font-extrabold text-heading">{roadmap.items.length}</p>
               </div>
             </div>
@@ -441,7 +441,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                   key={item.id}
                   className={`bg-surface rounded-2xl p-5 sm:p-6 border transition-all duration-300 shadow-sm ${
                     isDayComplete
-                      ? "border-accent/35 bg-accent-light/30"
+                      ? "border-line bg-subtle"
                       : "border-line hover:shadow-card-hover"
                   }`}
                 >
@@ -449,15 +449,15 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                     <div className="space-y-1">
                       <div className="flex items-center gap-2.5 flex-wrap">
                         <span
-                          className={`text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-pill border ${
+                          className={`text-xs font-extrabold uppercase px-2.5 py-0.5 rounded-pill border ${
                             isDayComplete
-                              ? "bg-accent-light text-accent border-accent/25"
+                              ? "bg-subtle text-secondary border-line"
                               : "bg-primary-light text-primary border-primary/25"
                           }`}
                         >
                           Day {item.day}
                         </span>
-                        <span className="text-[11px] font-semibold text-muted">
+                        <span className="text-xs font-semibold text-muted">
                           {item.topic_name}
                         </span>
                       </div>
@@ -476,11 +476,11 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                         onClick={() => handleToggleDay(item)}
                         className={`px-3 py-1.5 rounded-btn text-xs font-bold transition border flex items-center gap-1.5 min-h-[38px] ${
                           isDayComplete
-                            ? "bg-accent-light text-accent border-accent/25"
+                            ? "bg-subtle text-secondary border-line"
                             : "bg-surface text-body border-line hover:bg-subtle"
                         }`}
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5 text-accent" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-secondary" />
                         <span>{isDayComplete ? "Completed" : "Mark Done"}</span>
                       </button>
                     </div>
@@ -489,7 +489,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                   {/* Learning Objectives */}
                   {item.learning_objectives && item.learning_objectives.length > 0 && (
                     <div className="pt-4 pb-3 space-y-1.5">
-                      <p className="text-[11px] uppercase font-bold text-muted tracking-wider">
+                      <p className="text-xs uppercase font-bold text-muted tracking-wider">
                         Learning Objectives
                       </p>
                       <ul className="space-y-1">
@@ -508,7 +508,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
 
                   {/* Tasks Checklist */}
                   <div className="pt-3 space-y-2">
-                    <p className="text-[11px] uppercase font-bold text-muted tracking-wider flex items-center gap-1.5">
+                    <p className="text-xs uppercase font-bold text-muted tracking-wider flex items-center gap-1.5">
                       <ListTodo className="w-3.5 h-3.5 text-primary" />
                       Study Tasks Checklist
                     </p>
@@ -521,7 +521,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                             key={task.id}
                             className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border transition ${
                               task.completed
-                                ? "bg-accent-light/60 border-accent/25 text-muted"
+                                ? "bg-subtle border-line text-muted"
                                 : "bg-subtle border-line hover:border-primary/30 text-heading"
                             }`}
                           >
@@ -533,7 +533,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                                 onChange={() =>
                                   handleToggleTask(item, task.id, task.completed)
                                 }
-                                className="mt-0.5 rounded border-line text-primary focus:ring-primary"
+                                className="mt-0.5 rounded border-control-border text-primary focus:ring-primary"
                               />
                               <span
                                 className={`text-xs font-medium leading-relaxed ${
@@ -545,7 +545,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                             </label>
 
                             <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                              <span className="text-[10px] font-semibold text-muted px-2 py-0.5 rounded-pill bg-surface border border-line">
+                              <span className="text-xs font-semibold text-muted px-2 py-0.5 rounded-pill bg-surface border border-line">
                                 {task.estimated_minutes}m
                               </span>
 

@@ -35,7 +35,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
       case "intermediate":
         return "bg-warning-light text-warning border-warning/25";
       default:
-        return "bg-accent-light text-accent border-accent/25";
+        return "bg-subtle text-secondary border-line";
     }
   };
 
@@ -47,7 +47,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
       <div>
         <div className="flex items-start justify-between gap-3">
           <span
-            className={`text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-pill border ${getLevelBadge(
+            className={`text-xs font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-pill border ${getLevelBadge(
               course.level
             )}`}
           >

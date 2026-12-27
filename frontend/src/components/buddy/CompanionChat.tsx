@@ -54,11 +54,11 @@ export function renderMarkdownContent(content: string): React.ReactNode {
       return (
         <div key={pIdx} className="my-2 rounded-lg bg-codeblock border border-line overflow-hidden text-xs">
           {lang && (
-            <div className="px-3 py-1 bg-line/60 text-[10px] font-mono text-muted uppercase">
+            <div className="px-3 py-1 bg-line/60 text-xs font-mono text-muted uppercase">
               {lang}
             </div>
           )}
-          <pre className="p-3 overflow-x-auto text-heading font-mono text-[11px] leading-relaxed">
+          <pre className="p-3 overflow-x-auto text-heading font-mono text-xs leading-relaxed">
             <code>{code}</code>
           </pre>
         </div>
@@ -133,7 +133,7 @@ function formatInline(str: string): React.ReactNode[] {
       return (
         <code
           key={tIdx}
-          className="px-1.5 py-0.5 rounded bg-codeblock border border-line font-mono text-[11px] text-heading"
+          className="px-1.5 py-0.5 rounded bg-codeblock border border-line font-mono text-xs text-heading"
         >
           {token.slice(1, -1)}
         </code>
@@ -150,7 +150,7 @@ function formatInline(str: string): React.ReactNode[] {
       return (
         <span
           key={tIdx}
-          className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-primary-light text-primary border border-primary/20 text-[10px] font-medium mx-0.5"
+          className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-primary-light text-primary border border-primary/20 text-xs font-medium mx-0.5"
         >
           {token}
         </span>
@@ -482,12 +482,12 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 min-w-0">
               <h3 className="text-xs font-bold text-heading truncate">{MASCOT_NAME}</h3>
-              <span className="w-2 h-2 rounded-full bg-accent shrink-0" />
-              <span className="text-[10px] text-accent font-semibold tracking-wide truncate">
+              <span className="w-2 h-2 rounded-full bg-secondary shrink-0" />
+              <span className="text-xs text-secondary font-semibold tracking-wide truncate">
                 Your study buddy
               </span>
             </div>
-            <p className="text-[10px] text-muted truncate">
+            <p className="text-xs text-muted truncate">
               {currentLesson?.lessonTitle ? currentLesson.lessonTitle : "Grounded Tutor"}
             </p>
           </div>
@@ -557,7 +557,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                 onClick={() => handleQuickReply("quiz")}
                 className="w-full text-left px-3 py-2 rounded-xl bg-surface border border-line hover:border-primary hover:bg-primary-light text-body text-xs font-medium transition shadow-sm flex items-center gap-2 group"
               >
-                <Play className="w-3.5 h-3.5 text-accent shrink-0" />
+                <Play className="w-3.5 h-3.5 text-secondary shrink-0" />
                 <span className="truncate group-hover:text-primary">Quiz me</span>
               </button>
 
@@ -602,7 +602,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
               <div
                 className={`max-w-[85%] p-3 rounded-[12px] leading-relaxed space-y-1.5 min-w-0 overflow-x-hidden ${
                   isUser
-                    ? "bg-primary text-white rounded-br-none shadow-sm"
+                    ? "bg-primary text-on-primary rounded-br-none shadow-sm"
                     : "bg-surface text-body border border-line rounded-bl-none shadow-sm"
                 }`}
               >
@@ -617,7 +617,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                 {/* Citations */}
                 {!isUser && msg.citations && msg.citations.length > 0 && (
                   <div className="pt-1.5 border-t border-line flex flex-wrap items-center gap-1">
-                    <span className="text-[10px] uppercase font-bold text-muted flex items-center gap-0.5">
+                    <span className="text-xs uppercase font-bold text-muted flex items-center gap-0.5">
                       <BookOpen className="w-2.5 h-2.5 text-primary" />
                       Sources:
                     </span>
@@ -627,7 +627,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                     ).map((cite, cIdx) => (
                       <span
                         key={cIdx}
-                        className="px-1.5 py-0.5 rounded bg-primary-light border border-primary/20 text-[10px] font-medium text-primary"
+                        className="px-1.5 py-0.5 rounded bg-primary-light border border-primary/20 text-xs font-medium text-primary"
                       >
                         {cite}
                       </span>
@@ -642,7 +642,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                       type="button"
                       onClick={() => handleSendMessage(msg.confirmation_chip!, "confirm", msg.pending_action)}
                       disabled={sending || !msg.pending_action}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary hover:bg-primary-hover text-white font-semibold text-[11px] shadow-sm transition cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary hover:bg-primary-hover text-on-primary font-semibold text-xs shadow-sm transition cursor-pointer disabled:opacity-50"
                     >
                       {msg.confirmation_chip}
                     </button>
@@ -654,7 +654,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                       type="button"
                       onClick={() => handleFollowUpChip(msg)}
                       disabled={sending}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-subtle hover:bg-codeblock border border-line text-body text-[11px] font-medium transition cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-subtle hover:bg-codeblock border border-line text-body text-xs font-medium transition cursor-pointer disabled:opacity-50"
                     >
                       {msg.follow_up_chip}
                     </button>
@@ -666,7 +666,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                     <button
                       type="button"
                       onClick={() => onNavigate?.(msg.action_result!.tab, { topicId: msg.action_result!.topic_id })}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-accent-light border border-accent/30 text-accent text-[11px] font-semibold transition cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-subtle border border-line text-secondary text-xs font-semibold transition cursor-pointer"
                     >
                       {actionResultLinkLabel(msg.action_result)} →
                     </button>
@@ -675,7 +675,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
 
                 {/* Speaker Controls */}
                 {!isUser && (
-                  <div className="pt-1 flex items-center justify-between text-[10px] text-muted border-t border-line/60">
+                  <div className="pt-1 flex items-center justify-between text-xs text-muted border-t border-line/60">
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
@@ -715,7 +715,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                     </div>
 
                     {msg.tone && (
-                      <span className="text-[9px] text-muted capitalize">
+                      <span className="text-xs text-muted capitalize">
                         {msg.tone}
                       </span>
                     )}
@@ -733,7 +733,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
               <PlaceholderMascot state="studying" className="w-4 h-4" />
             </div>
             <div className="bg-surface border border-line px-3.5 py-2.5 rounded-[12px] rounded-bl-none shadow-sm flex items-center gap-2">
-              <span className="text-[11px] font-medium text-muted">{MASCOT_NAME} is thinking</span>
+              <span className="text-xs font-medium text-muted">{MASCOT_NAME} is thinking</span>
               <div className="flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "0ms" }} />
                 <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "150ms" }} />
@@ -751,7 +751,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
         <button
           type="button"
           onClick={() => handleQuickReply("break")}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-warning-light hover:opacity-90 border border-warning/25 text-warning text-[11px] font-semibold transition shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-warning-light hover:opacity-90 border border-warning/25 text-warning text-xs font-semibold transition shrink-0 cursor-pointer"
         >
           <Coffee className="w-3 h-3" />
           <span>Let's take a break</span>
@@ -760,7 +760,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
         <button
           type="button"
           onClick={() => handleQuickReply("continue")}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-accent-light hover:opacity-90 border border-accent/25 text-accent text-[11px] font-semibold transition shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-subtle hover:opacity-90 border border-line text-secondary text-xs font-semibold transition shrink-0 cursor-pointer"
         >
           <Play className="w-3 h-3" />
           <span>Continue studying</span>
@@ -769,7 +769,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
         <button
           type="button"
           onClick={() => handleQuickReply("explain")}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-primary-light hover:opacity-90 border border-primary/25 text-primary text-[11px] font-semibold transition shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-primary-light hover:opacity-90 border border-primary/25 text-primary text-xs font-semibold transition shrink-0 cursor-pointer"
         >
           <HelpCircle className="w-3 h-3" />
           <span>Explain this topic</span>
@@ -778,7 +778,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
         <button
           type="button"
           onClick={() => handleQuickReply("sleepy")}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-error-light hover:opacity-90 border border-error/25 text-error text-[11px] font-semibold transition shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-error-light hover:opacity-90 border border-error/25 text-error text-xs font-semibold transition shrink-0 cursor-pointer"
         >
           <Coffee className="w-3 h-3" />
           <span>I'm feeling sleepy</span>
@@ -787,7 +787,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
 
       {/* Error Banner with Retry */}
       {error && (
-        <div className="shrink-0 px-4 py-2 bg-error-light border-t border-error/25 text-error text-[11px] flex items-center justify-between">
+        <div className="shrink-0 px-4 py-2 bg-error-light border-t border-error/25 text-error text-xs flex items-center justify-between">
           <div className="flex items-center gap-1.5 min-w-0">
             <AlertCircle className="w-3.5 h-3.5 text-error shrink-0" />
             <span className="truncate">{error}</span>
@@ -795,7 +795,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
           <button
             type="button"
             onClick={() => handleSendMessage()}
-            className="text-[10px] underline font-bold hover:text-heading shrink-0 ml-2"
+            className="text-xs underline font-bold hover:text-heading shrink-0 ml-2"
           >
             Retry
           </button>
@@ -804,12 +804,12 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
 
       {/* Speech Recognition Error Banner */}
       {speechRecError && (
-        <div className="shrink-0 px-4 py-2 bg-warning-light border-t border-warning/25 text-warning text-[11px] flex items-center justify-between">
+        <div className="shrink-0 px-4 py-2 bg-warning-light border-t border-warning/25 text-warning text-xs flex items-center justify-between">
           <span className="truncate">{speechRecError}</span>
           <button
             type="button"
             onClick={resetTranscript}
-            className="text-[10px] underline font-bold hover:text-heading shrink-0 ml-2"
+            className="text-xs underline font-bold hover:text-heading shrink-0 ml-2"
           >
             Dismiss
           </button>
@@ -818,7 +818,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
 
       {/* Active Listening Indicator */}
       {isListening && (
-        <div className="shrink-0 px-4 py-1.5 bg-error-light border-t border-error/25 text-error text-[11px] flex items-center justify-between animate-pulse">
+        <div className="shrink-0 px-4 py-1.5 bg-error-light border-t border-error/25 text-error text-xs flex items-center justify-between animate-pulse">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="w-2 h-2 rounded-full bg-error animate-ping" />
             <span className="font-semibold truncate">Listening... Speak your question</span>
@@ -826,7 +826,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
           <button
             type="button"
             onClick={stopListening}
-            className="text-[10px] font-bold underline hover:text-heading ml-2"
+            className="text-xs font-bold underline hover:text-heading ml-2"
           >
             Stop
           </button>
@@ -878,7 +878,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
           disabled={sending}
           rows={1}
           placeholder={`Reply to ${MASCOT_NAME}...`}
-          className="flex-1 bg-subtle border border-line rounded-btn px-3 py-2.5 min-h-[44px] text-xs text-heading placeholder:text-muted focus:outline-none focus:border-primary focus:bg-surface resize-none max-h-20 leading-snug"
+          className="flex-1 bg-subtle border border-control-border rounded-btn px-3 py-2.5 min-h-[44px] text-xs text-heading placeholder:text-muted focus:outline-none focus:border-primary focus:bg-surface resize-none max-h-20 leading-snug"
         />
 
         <button
@@ -888,7 +888,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
             handleSendMessage();
           }}
           disabled={sending || !inputMessage.trim()}
-          className="p-2.5 rounded-btn bg-primary hover:bg-primary-hover text-white font-bold transition disabled:opacity-40 disabled:cursor-not-allowed shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center shadow-sm"
+          className="p-2.5 rounded-btn bg-primary hover:bg-primary-hover text-on-primary font-bold transition disabled:opacity-40 disabled:cursor-not-allowed shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center shadow-sm"
           title="Send message"
           aria-label="Send message"
         >

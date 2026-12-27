@@ -50,7 +50,7 @@ export const CreateCourseModal: React.FC<CreateCourseModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-in fade-in duration-200">
       <div className="bg-surface w-full max-w-md rounded-2xl p-6 shadow-dropdown border border-line relative text-body">
         <button
           onClick={onClose}
@@ -85,7 +85,7 @@ export const CreateCourseModal: React.FC<CreateCourseModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Operating Systems & Architecture"
-              className="w-full px-3.5 py-2.5 rounded-btn bg-subtle border border-line text-heading placeholder:text-muted text-sm focus:outline-none focus:border-primary focus:bg-surface transition"
+              className="w-full px-3.5 py-2.5 rounded-btn bg-subtle border border-control-border text-heading placeholder:text-muted text-sm focus:outline-none focus:border-primary focus:bg-surface transition"
             />
           </div>
 
@@ -101,7 +101,7 @@ export const CreateCourseModal: React.FC<CreateCourseModalProps> = ({
                 required
                 value={goalDays}
                 onChange={(e) => setGoalDays(parseInt(e.target.value) || 1)}
-                className="w-full px-3.5 py-2.5 rounded-btn bg-subtle border border-line text-heading text-sm focus:outline-none focus:border-primary focus:bg-surface transition"
+                className="w-full px-3.5 py-2.5 rounded-btn bg-subtle border border-control-border text-heading text-sm focus:outline-none focus:border-primary focus:bg-surface transition"
               />
             </div>
 
@@ -117,7 +117,7 @@ export const CreateCourseModal: React.FC<CreateCourseModalProps> = ({
                 required
                 value={hoursPerDay}
                 onChange={(e) => setHoursPerDay(parseFloat(e.target.value) || 0.5)}
-                className="w-full px-3.5 py-2.5 rounded-btn bg-subtle border border-line text-heading text-sm focus:outline-none focus:border-primary focus:bg-surface transition"
+                className="w-full px-3.5 py-2.5 rounded-btn bg-subtle border border-control-border text-heading text-sm focus:outline-none focus:border-primary focus:bg-surface transition"
               />
             </div>
           </div>
@@ -156,7 +156,7 @@ export const CreateCourseModal: React.FC<CreateCourseModalProps> = ({
             <button
               type="submit"
               disabled={submitting}
-              className="flex items-center gap-1.5 px-5 py-2 rounded-btn text-xs font-semibold text-white bg-primary hover:bg-primary-hover shadow-sm transition disabled:opacity-50 min-h-[44px]"
+              className="flex items-center gap-1.5 px-5 py-2 rounded-btn text-xs font-semibold text-on-primary bg-primary hover:bg-primary-hover shadow-sm transition disabled:opacity-50 min-h-[44px]"
             >
               <Plus className="w-4 h-4" />
               <span>{submitting ? "Creating..." : "Create Course"}</span>

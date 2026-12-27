@@ -93,7 +93,7 @@ export const WeeklyRecapCard: React.FC<WeeklyRecapCardProps> = ({ courseId }) =>
           <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {tiles.map((t) => (
               <div key={t.label} className="rounded-xl bg-subtle border border-line px-3 py-2">
-                <dt className="text-[10px] font-semibold text-muted uppercase">{t.label}</dt>
+                <dt className="text-xs font-semibold text-muted uppercase">{t.label}</dt>
                 <dd className="text-sm font-bold text-heading">{t.value}</dd>
               </div>
             ))}

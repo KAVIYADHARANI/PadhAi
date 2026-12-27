@@ -328,8 +328,8 @@ export const LessonView: React.FC<LessonViewProps> = ({
             onClick={handleToggleLessonComplete}
             className={`flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold transition border min-h-[44px] ${
               progress?.completed
-                ? "bg-accent-light text-accent border-accent/30"
-                : "bg-primary text-white border-primary hover:bg-primary-hover"
+                ? "bg-subtle text-secondary border-line"
+                : "bg-primary text-on-primary border-primary hover:bg-primary-hover"
             }`}
           >
             <CheckCircle2 className="w-4 h-4" />
@@ -343,7 +343,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-3">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="text-[10px] font-extrabold uppercase px-3 py-1 rounded-full bg-primary-light text-primary border border-primary/25">
+              <span className="text-xs font-extrabold uppercase px-3 py-1 rounded-full bg-primary-light text-primary border border-primary/25">
                 Day {roadmapItem.day}
               </span>
               <span className="text-xs font-semibold text-muted">
@@ -374,11 +374,11 @@ export const LessonView: React.FC<LessonViewProps> = ({
             </div>
             <div className="w-full bg-codeblock rounded-full h-2 overflow-hidden">
               <div
-                className="bg-gradient-to-r from-[#4F46E5] to-[#0D9488] h-2 rounded-full transition-all duration-500"
+                className="bg-primary h-2 rounded-full transition-all duration-500"
                 style={{ width: `${overallPercent}%` }}
               />
             </div>
-            <div className="flex items-center justify-between text-[10px] text-muted pt-1">
+            <div className="flex items-center justify-between text-xs text-muted pt-1">
               <span>{completedSectionsCount}/{totalSections} Sections</span>
               <span>{progress?.quiz_completed ? "Quiz Done" : "Quiz Pending"}</span>
             </div>
@@ -388,7 +388,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
         {/* Learning Objectives pills */}
         {roadmapItem.learning_objectives && roadmapItem.learning_objectives.length > 0 && (
           <div className="space-y-2 pt-2 border-t border-line">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted">
+            <p className="text-xs font-bold uppercase tracking-wider text-muted">
               Target Learning Objectives
             </p>
             <div className="flex flex-wrap gap-2">
@@ -433,7 +433,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
               <Icon className="w-4 h-4" />
               <span>{tab.label}</span>
               {typeof tab.count === "number" && tab.count > 0 && (
-                <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-codeblock text-body border border-line font-semibold">
+                <span className="text-xs px-1.5 py-0.2 rounded-md bg-codeblock text-body border border-line font-semibold">
                   {tab.count}
                 </span>
               )}
@@ -491,7 +491,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
           {/* Prerequisites callout */}
           {lesson.content.prerequisites && lesson.content.prerequisites.length > 0 && (
             <div className="p-4 rounded-2xl bg-subtle border border-line text-xs space-y-1.5">
-              <p className="font-bold text-primary uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+              <p className="font-bold text-primary uppercase tracking-wider text-xs flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-primary" />
                 Assumed Prerequisites
               </p>
@@ -512,7 +512,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                 <div
                   key={section.id || idx}
                   className={`bg-surface rounded-2xl p-6 border transition-all duration-300 space-y-4 shadow-sm ${
-                    isDone ? "border-accent/35 bg-accent-light/25" : "border-line"
+                    isDone ? "border-success/35 bg-success-tint" : "border-line"
                   }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-line">
@@ -529,7 +529,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                       onClick={() => handleToggleSectionComplete(section.id)}
                       className={`px-3 py-1 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition border w-fit ${
                         isDone
-                          ? "bg-accent-light text-accent border-accent/25"
+                          ? "bg-subtle text-secondary border-line"
                           : "bg-subtle text-muted border-line hover:text-heading"
                       }`}
                     >
@@ -546,7 +546,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                   {/* Code snippet if present */}
                   {section.code_snippet && (
                     <div className="rounded-xl overflow-hidden border border-line bg-codeblock">
-                      <div className="flex items-center justify-between px-3 py-1.5 bg-subtle border-b border-line text-[10px] text-muted">
+                      <div className="flex items-center justify-between px-3 py-1.5 bg-subtle border-b border-line text-xs text-muted">
                         <span className="font-mono">Code Snippet / Formula</span>
                         <button
                           onClick={() => handleCopyCode(section.code_snippet!, section.id)}
@@ -556,7 +556,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                           <span>{copiedIndex === section.id ? "Copied!" : "Copy"}</span>
                         </button>
                       </div>
-                      <pre className="p-3 text-xs font-mono text-emerald-700 dark:text-emerald-300 overflow-x-auto">
+                      <pre className="p-3 text-xs font-mono text-success dark:text-success overflow-x-auto">
                         {section.code_snippet}
                       </pre>
                     </div>
@@ -568,7 +568,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                       {section.key_concepts.map((kc, i) => (
                         <span
                           key={i}
-                          className="text-[10px] font-semibold px-2.5 py-0.5 rounded-md bg-subtle border border-line text-body"
+                          className="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-subtle border border-line text-body"
                         >
                           {kc}
                         </span>
@@ -578,7 +578,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
 
                   {/* Citations */}
                   {section.source_citations && section.source_citations.length > 0 && (
-                    <div className="pt-2 text-[11px] text-muted flex items-center gap-2 flex-wrap">
+                    <div className="pt-2 text-xs text-muted flex items-center gap-2 flex-wrap">
                       <span className="font-semibold text-muted">Source:</span>
                       {section.source_citations.map((c, i) => (
                         <span key={i} className="text-primary font-mono">
@@ -633,7 +633,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                         <span>{m.misconception}</span>
                       </div>
                     </div>
-                    <div className="flex items-start gap-2 text-accent">
+                    <div className="flex items-start gap-2 text-secondary">
                       <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                       <div>
                         <span className="font-bold">Correction: </span>
@@ -650,7 +650,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
           {/* Lesson Summary & Takeaways */}
           <div className="bg-surface rounded-2xl p-6 border border-line space-y-4 shadow-sm">
             <h3 className="text-sm font-bold uppercase tracking-wider text-heading flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-accent" />
+              <CheckCircle2 className="w-4 h-4 text-secondary" />
               Lesson Summary & Takeaways
             </h3>
             <p className="text-xs sm:text-sm text-body leading-relaxed">
@@ -659,7 +659,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
             <ul className="space-y-1.5 pt-2">
               {lesson.content.takeaways.map((t, idx) => (
                 <li key={idx} className="text-xs text-body flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-accent mt-1.5 shrink-0" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-secondary mt-1.5 shrink-0" />
                   <span>{t}</span>
                 </li>
               ))}
@@ -669,14 +669,14 @@ export const LessonView: React.FC<LessonViewProps> = ({
           {/* Sources Provenance Drawer */}
           {lesson.sources && lesson.sources.length > 0 && (
             <div className="p-4 rounded-2xl bg-subtle border border-line text-xs space-y-2">
-              <p className="font-bold text-muted text-[11px] uppercase tracking-wider">
+              <p className="font-bold text-muted text-xs uppercase tracking-wider">
                 Grounded Course Document Sources
               </p>
               <div className="flex flex-wrap gap-2">
                 {lesson.sources.map((s, idx) => (
                   <span
                     key={idx}
-                    className="text-[11px] px-2.5 py-1 rounded-lg bg-surface border border-line text-body"
+                    className="text-xs px-2.5 py-1 rounded-lg bg-surface border border-line text-body"
                   >
                     {s.document_name} • Page {s.page}
                   </span>
@@ -701,14 +701,14 @@ export const LessonView: React.FC<LessonViewProps> = ({
               </div>
 
               <div className="p-4 rounded-xl bg-subtle border border-line text-xs sm:text-sm text-heading">
-                <p className="font-semibold text-muted text-[11px] uppercase mb-1">
+                <p className="font-semibold text-muted text-xs uppercase mb-1">
                   Problem Statement
                 </p>
                 <p>{example.problem}</p>
               </div>
 
               <div className="space-y-2 text-xs sm:text-sm">
-                <p className="font-semibold text-muted text-[11px] uppercase">
+                <p className="font-semibold text-muted text-xs uppercase">
                   Step-by-Step Solution
                 </p>
                 <div className="space-y-2">
@@ -717,7 +717,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                       key={sIdx}
                       className="flex items-start gap-3 p-3 rounded-xl bg-subtle border border-line"
                     >
-                      <span className="w-5 h-5 rounded-full bg-primary-light text-primary border border-primary/25 flex items-center justify-center text-[10px] font-bold shrink-0">
+                      <span className="w-5 h-5 rounded-full bg-primary-light text-primary border border-primary/25 flex items-center justify-center text-xs font-bold shrink-0">
                         {sIdx + 1}
                       </span>
                       <span className="text-body leading-relaxed">{step}</span>
@@ -726,7 +726,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-accent-light border border-accent/25 text-xs text-accent">
+              <div className="p-3 rounded-xl bg-subtle border border-line text-xs text-secondary">
                 <span className="font-bold">Why this works: </span>
                 <span>{example.explanation}</span>
               </div>
@@ -752,10 +752,10 @@ export const LessonView: React.FC<LessonViewProps> = ({
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-primary-light text-primary border border-primary/25">
+                    <span className="text-xs font-bold uppercase px-2 py-0.5 rounded-md bg-primary-light text-primary border border-primary/25">
                       {res.domain}
                     </span>
-                    <span className="text-[10px] text-muted font-semibold uppercase">
+                    <span className="text-xs text-muted font-semibold uppercase">
                       {res.level}
                     </span>
                   </div>
@@ -768,7 +768,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                 </div>
 
                 <div className="space-y-3 pt-3 border-t border-line">
-                  <div className="text-[11px] text-muted">
+                  <div className="text-xs text-muted">
                     <span className="text-primary font-semibold">Objective: </span>
                     <span>{res.learning_objective}</span>
                   </div>
@@ -822,7 +822,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-primary text-white hover:bg-primary-hover transition"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-primary text-on-primary hover:bg-primary-hover transition"
               >
                 <span>Find Tutorials on YouTube</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -842,22 +842,22 @@ export const LessonView: React.FC<LessonViewProps> = ({
                       className="w-full h-40 object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-80 group-hover:opacity-100 transition">
-                      <div className="w-12 h-12 rounded-full bg-primary text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                      <div className="w-12 h-12 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
                         <Play className="w-5 h-5 ml-0.5 fill-current" />
                       </div>
                     </div>
-                    <span className="absolute bottom-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded bg-black/80 text-white">
+                    <span className="absolute bottom-2 right-2 text-xs font-bold px-2 py-0.5 rounded bg-black/80 text-white">
                       {video.duration}
                     </span>
                   </div>
 
                   <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
                     <div className="space-y-1">
-                      <p className="text-[11px] font-semibold text-muted">{video.channel_name}</p>
+                      <p className="text-xs font-semibold text-muted">{video.channel_name}</p>
                       <h3 className="text-xs sm:text-sm font-bold text-heading line-clamp-2">
                         {video.title}
                       </h3>
-                      <p className="text-[11px] text-muted line-clamp-2">
+                      <p className="text-xs text-muted line-clamp-2">
                         {video.relevance_reason}
                       </p>
                     </div>
@@ -876,7 +876,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
 
           {/* Video Modal Player */}
           {activeVideoId && (
-            <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+            <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
               <div className="w-full max-w-4xl bg-surface rounded-3xl overflow-hidden border border-line shadow-2xl space-y-4 p-4">
                 <div className="flex items-center justify-between px-2">
                   <h3 className="text-sm font-bold text-heading">Video Tutorial Player</h3>
@@ -926,7 +926,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                       <h3 className="text-sm sm:text-base font-bold text-heading">
                         Exercise {idx + 1}: {exercise.exercise_type.toUpperCase()}
                       </h3>
-                      <span className="text-[10px] px-2 py-0.5 rounded font-semibold bg-codeblock text-body border border-line">
+                      <span className="text-xs px-2 py-0.5 rounded font-semibold bg-codeblock text-body border border-line">
                         {exercise.difficulty}
                       </span>
                     </div>
@@ -935,7 +935,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                       onClick={() => handleMarkExerciseComplete(exercise.id)}
                       className={`px-3 py-1 rounded-xl text-xs font-semibold border flex items-center gap-1.5 transition ${
                         isAttempted
-                          ? "bg-accent-light text-accent border-accent/25"
+                          ? "bg-subtle text-secondary border-line"
                           : "bg-subtle text-body border-line hover:text-heading"
                       }`}
                     >
@@ -986,12 +986,12 @@ export const LessonView: React.FC<LessonViewProps> = ({
 
                     {/* Render Solution */}
                     {showSolution && (
-                      <div className="p-4 rounded-xl bg-accent-light border border-accent/25 space-y-2 text-xs text-accent">
+                      <div className="p-4 rounded-xl bg-subtle border border-line space-y-2 text-xs text-secondary">
                         <p className="font-bold">Official Solution:</p>
                         <pre className="font-mono bg-codeblock text-heading border border-line p-3 rounded-lg overflow-x-auto whitespace-pre-wrap">
                           {exercise.solution}
                         </pre>
-                        <p className="text-[11px] opacity-90">{exercise.explanation}</p>
+                        <p className="text-xs opacity-90">{exercise.explanation}</p>
                       </div>
                     )}
                   </div>
@@ -1042,7 +1042,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
 
                       if (quizSubmitted) {
                         if (opt === q.answer) {
-                          optionStyle = "bg-accent-light border-accent text-heading font-semibold";
+                          optionStyle = "bg-subtle border-secondary text-heading font-semibold";
                         } else if (isOptionSelected && !isCorrect) {
                           optionStyle = "bg-error-light border-error text-heading font-semibold";
                         }
@@ -1058,7 +1058,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                         >
                           <span>{opt}</span>
                           {quizSubmitted && opt === q.answer && (
-                            <CheckCircle2 className="w-4 h-4 text-accent shrink-0" />
+                            <CheckCircle2 className="w-4 h-4 text-secondary shrink-0" />
                           )}
                         </button>
                       );
@@ -1070,12 +1070,12 @@ export const LessonView: React.FC<LessonViewProps> = ({
                     <div
                       className={`p-3 rounded-xl text-xs border ${
                         isCorrect
-                          ? "bg-accent-light border-accent/25 text-accent"
+                          ? "bg-subtle border-line text-secondary"
                           : "bg-error-light border-error/25 text-error"
                       }`}
                     >
                       <p className="font-bold">{isCorrect ? "Correct!" : "Not quite."}</p>
-                      <p className="text-[11px] mt-0.5 opacity-95">{q.explanation}</p>
+                      <p className="text-xs mt-0.5 opacity-95">{q.explanation}</p>
                     </div>
                   )}
                 </div>
@@ -1087,7 +1087,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
             <button
               onClick={handleSubmitQuiz}
               disabled={Object.keys(quizAnswers).length === 0}
-              className="w-full py-3 rounded-xl font-bold text-xs bg-primary hover:bg-primary-hover text-white transition disabled:opacity-50"
+              className="w-full py-3 rounded-xl font-bold text-xs bg-primary hover:bg-primary-hover text-on-primary transition disabled:opacity-50"
             >
               Submit Knowledge Check
             </button>
@@ -1112,7 +1112,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
             <Sparkles className="w-4 h-4 text-primary" />
             <div>
               <h2 className="text-sm font-bold text-heading">Ask {MASCOT_NAME} for this Lesson</h2>
-              <p className="text-[11px] text-muted">
+              <p className="text-xs text-muted">
                 Grounded in your course documents, lesson notes, and current study goals.
               </p>
             </div>
@@ -1130,7 +1130,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
               <button
                 key={idx}
                 onClick={() => handleSendTutorChat(chip)}
-                className="text-[11px] px-3 py-1.5 rounded-xl bg-subtle border border-line text-body hover:text-heading hover:border-primary/40 transition"
+                className="text-xs px-3 py-1.5 rounded-xl bg-subtle border border-line text-body hover:text-heading hover:border-primary/40 transition"
               >
                 {chip}
               </button>
@@ -1156,7 +1156,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                   <div
                     className={`max-w-[85%] p-3.5 rounded-2xl text-xs sm:text-sm leading-relaxed ${
                       msg.role === "user"
-                        ? "bg-primary text-white rounded-br-none"
+                        ? "bg-primary text-on-primary rounded-br-none"
                         : "bg-surface border border-line text-body rounded-bl-none shadow-sm"
                     }`}
                   >
@@ -1167,7 +1167,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                     )}
 
                     {msg.sources && msg.sources.length > 0 && (
-                      <div className="mt-2 pt-2 border-t border-line text-[10px] text-primary">
+                      <div className="mt-2 pt-2 border-t border-line text-xs text-primary">
                         <span>Grounded in: </span>
                         {msg.sources.map((s, sIdx) => (
                           <span key={sIdx} className="font-mono">
@@ -1203,12 +1203,12 @@ export const LessonView: React.FC<LessonViewProps> = ({
               onChange={(e) => setChatInput(e.target.value)}
               placeholder={`Ask a question about ${lesson.title}...`}
               disabled={chatLoading}
-              className="flex-1 px-4 py-2.5 rounded-xl bg-subtle border border-line text-xs sm:text-sm text-heading placeholder:text-muted focus:outline-none focus:border-primary focus:bg-surface transition"
+              className="flex-1 px-4 py-2.5 rounded-xl bg-subtle border border-control-border text-xs sm:text-sm text-heading placeholder:text-muted focus:outline-none focus:border-primary focus:bg-surface transition"
             />
             <button
               type="submit"
               disabled={!chatInput.trim() || chatLoading}
-              className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white transition disabled:opacity-50"
+              className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary transition disabled:opacity-50"
             >
               <Send className="w-4 h-4" />
             </button>
@@ -1237,7 +1237,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
               value={reflectionText}
               onChange={(e) => setReflectionText(e.target.value)}
               placeholder="e.g., In-order traversal of a BST always yields sorted keys because left subtree is always smaller than the root..."
-              className="w-full p-4 rounded-2xl bg-subtle border border-line text-xs sm:text-sm text-heading placeholder:text-muted focus:outline-none focus:border-primary focus:bg-surface transition"
+              className="w-full p-4 rounded-2xl bg-subtle border border-control-border text-xs sm:text-sm text-heading placeholder:text-muted focus:outline-none focus:border-primary focus:bg-surface transition"
             />
             <div className="flex justify-end">
               <button
@@ -1262,8 +1262,8 @@ export const LessonView: React.FC<LessonViewProps> = ({
               onClick={handleToggleLessonComplete}
               className={`px-5 py-2.5 rounded-xl text-xs font-bold transition border flex items-center justify-center gap-2 ${
                 progress?.completed
-                  ? "bg-accent-light text-accent border-accent/25"
-                  : "bg-primary text-white border-transparent hover:bg-primary-hover"
+                  ? "bg-subtle text-secondary border-line"
+                  : "bg-primary text-on-primary border-transparent hover:bg-primary-hover"
               }`}
             >
               <CheckCircle2 className="w-4 h-4" />
