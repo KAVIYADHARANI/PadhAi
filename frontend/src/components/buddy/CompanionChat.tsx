@@ -13,6 +13,7 @@ import {
   Send,
   Sparkles,
   Square,
+  Trash2,
   Volume2,
   X,
 } from "lucide-react";
@@ -22,8 +23,9 @@ import { ActiveReminder, reminderManager } from "../../buddy/reminderManager";
 import { api, ApiError } from "../../services/api";
 import { speechService, useSpeechRecognition } from "../../services/voice";
 import { actionResultLinkLabel, ChatNavigate, tabForAgent } from "../../services/chatNavigation";
-import { ChatAction, ChatMessage, RoadmapItem } from "../../types";
+import { ChatAction, ChatMessage, RoadmapItem, SourceReference } from "../../types";
 import { Tutor } from "../tutor/Tutor";
+import { Dialog, ErrorNote } from "../ui";
 
 export interface CompanionChatProps {
   courseId: number;
@@ -45,8 +47,9 @@ export interface CompanionChatProps {
  * Lightweight inline markdown and citation renderer.
  * Ensures code blocks scroll horizontally INSIDE the block only,
  * and text wraps naturally with zero horizontal scrolling on bubbles.
+ * With onCite, each page marker is a button that opens its source.
  */
-export function renderMarkdownContent(content: string): React.ReactNode {
+export function renderMarkdownContent(content: string, onCite?: (page: number) => void): React.ReactNode {
   const parts = content.split(/(```[\s\S]*?```)/g);
 
   return parts.map((part, pIdx) => {
@@ -78,21 +81,21 @@ export function renderMarkdownContent(content: string): React.ReactNode {
           if (line.startsWith("### ")) {
             return (
               <h4 key={lIdx} className="font-bold text-heading text-xs pt-1">
-                {formatInline(line.slice(4))}
+                {formatInline(line.slice(4), onCite)}
               </h4>
             );
           }
           if (line.startsWith("## ")) {
             return (
               <h3 key={lIdx} className="font-bold text-heading text-sm pt-1">
-                {formatInline(line.slice(3))}
+                {formatInline(line.slice(3), onCite)}
               </h3>
             );
           }
           if (line.startsWith("# ")) {
             return (
               <h2 key={lIdx} className="font-bold text-heading text-base pt-1">
-                {formatInline(line.slice(2))}
+                {formatInline(line.slice(2), onCite)}
               </h2>
             );
           }
@@ -102,7 +105,7 @@ export function renderMarkdownContent(content: string): React.ReactNode {
             return (
               <div key={lIdx} className="flex items-start gap-1.5 ml-2 text-xs">
                 <span className="text-primary font-bold">•</span>
-                <span className="flex-1">{formatInline(line.trim().slice(2))}</span>
+                <span className="flex-1">{formatInline(line.trim().slice(2), onCite)}</span>
               </div>
             );
           }
@@ -113,14 +116,14 @@ export function renderMarkdownContent(content: string): React.ReactNode {
             return (
               <div key={lIdx} className="flex items-start gap-1.5 ml-2 text-xs">
                 <span className="text-primary font-semibold">{numMatch[1]}.</span>
-                <span className="flex-1">{formatInline(numMatch[2])}</span>
+                <span className="flex-1">{formatInline(numMatch[2], onCite)}</span>
               </div>
             );
           }
 
           return (
             <p key={lIdx} className="text-xs leading-relaxed break-words">
-              {formatInline(line)}
+              {formatInline(line, onCite)}
             </p>
           );
         })}
@@ -129,7 +132,7 @@ export function renderMarkdownContent(content: string): React.ReactNode {
   });
 }
 
-function formatInline(str: string): React.ReactNode[] {
+function formatInline(str: string, onCite?: (page: number) => void): React.ReactNode[] {
   const tokens = str.split(/(`[^`]+`|\*\*[^*]+\*\*|\[(?:doc\s+)?p\.?\s*\d+\])/g);
   return tokens.map((token, tIdx) => {
     if (token.startsWith("`") && token.endsWith("`")) {
@@ -150,6 +153,18 @@ function formatInline(str: string): React.ReactNode[] {
       );
     }
     if (/^\[(?:doc\s+)?p\.?\s*\d+\]$/i.test(token)) {
+      if (onCite) {
+        return (
+          <button
+            key={tIdx}
+            type="button"
+            onClick={() => onCite(Number(token.match(/\d+/)![0]))}
+            className="relative mx-0.5 min-h-0 min-w-0 rounded-full border border-primary/20 bg-primary-light px-1.5 py-0.5 text-xs font-medium text-primary underline after:absolute after:-inset-2"
+          >
+            {token}
+          </button>
+        );
+      }
       return (
         <span
           key={tIdx}
@@ -184,6 +199,12 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const [isSpeechPaused, setIsSpeechPaused] = useState(false);
   const [lastHandledReminderId, setLastHandledReminderId] = useState<string | null>(null);
+
+  // The page a student clicked, with what the reply sent about it.
+  const [cited, setCited] = useState<{ page: number; sources: SourceReference[] } | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [clearError, setClearError] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -298,6 +319,25 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
     setIsSpeechPaused(false);
   };
 
+  const openPage = (page: number, sources: SourceReference[] = []) =>
+    setCited({ page, sources: sources.filter((src) => src.page === page) });
+
+  const handleClear = async () => {
+    setClearing(true);
+    setClearError(null);
+    try {
+      await api.clearChatHistory(courseId);
+      handleStopSpeech();
+      setMessages([]);
+      setError(null);
+      setConfirmClear(false);
+    } catch (err) {
+      setClearError(`The conversation was not cleared: ${err instanceof ApiError ? err.message : "check your connection."}`);
+    } finally {
+      setClearing(false);
+    }
+  };
+
   // Quick replies speak only lines from the reviewed bank; a pack without one stays quiet.
   const reply = (said: string, trigger: string) => {
     const line = selectBuddyLine(trigger, "friendly_checkin", linePack);
@@ -356,8 +396,8 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
     }
   };
 
-  // Send message to Tutor API. Wires every SSE callback the backend emits so the
-  // companion matches ChatView: guardrail `replace`, sources/citations, chips, agent.
+  // Send message to Tutor API. Wires every SSE callback the backend emits:
+  // guardrail `replace`, sources/citations, chips, agent.
   const handleFollowUpChip = (msg: ChatMessage) => {
     const tab = tabForAgent(msg.follow_up_agent);
     if (tab && tab !== "chat" && onNavigate) {
@@ -454,6 +494,13 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
       } else {
         setError("Failed to send message. Please retry.");
       }
+      // Never resent by itself: the server may already have answered and charged it.
+      // The question goes back in the box, so Retry or Send repeats it only if the student asks.
+      setMessages((prev) => {
+        const at = prev.indexOf(userMessage);
+        return at < 0 ? prev : [...prev.slice(0, at), ...prev.slice(at + 2)];
+      });
+      if (!action) setInputMessage(text);
     } finally {
       setSending(false);
     }
@@ -494,6 +541,18 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          {messages.length > 0 && (
+            <button
+              type="button"
+              onClick={() => { setClearError(null); setConfirmClear(true); }}
+              disabled={sending}
+              className="inline-flex items-center justify-center rounded-lg text-muted transition hover:bg-codeblock hover:text-heading disabled:opacity-50"
+              title="Clear conversation"
+              aria-label="Clear conversation"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
           {onMinimize && (
             <button
               type="button"
@@ -603,7 +662,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                   {isUser ? (
                     <p className="whitespace-pre-wrap break-words">{msg.content}</p>
                   ) : (
-                    renderMarkdownContent(bodyToRender)
+                    renderMarkdownContent(bodyToRender, (page) => openPage(page, msg.sources))
                   )}
                 </div>
 
@@ -615,15 +674,17 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                       Sources:
                     </span>
                     {(msg.sources?.length
-                      ? msg.sources.map((src) => `${src.document_name} p.${src.page}`)
-                      : msg.citations
+                      ? msg.sources.map((src) => ({ label: `${src.document_name} p.${src.page}`, open: () => setCited({ page: src.page, sources: [src] }) }))
+                      : msg.citations.map((cite) => ({ label: cite, open: () => openPage(Number(cite.match(/\d+/)?.[0] ?? 0)) }))
                     ).map((cite, cIdx) => (
-                      <span
+                      <button
                         key={cIdx}
-                        className="px-1.5 py-0.5 rounded bg-primary-light border border-primary/20 text-xs font-medium text-primary"
+                        type="button"
+                        onClick={cite.open}
+                        className="px-1.5 rounded bg-primary-light border border-primary/20 text-left text-xs font-medium text-primary underline"
                       >
-                        {cite}
-                      </span>
+                        {cite.label}
+                      </button>
                     ))}
                   </div>
                 )}
@@ -787,7 +848,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
           </div>
           <button
             type="button"
-            onClick={() => handleSendMessage()}
+            onClick={() => (inputMessage.trim() ? handleSendMessage() : loadHistory())}
             className="text-xs underline font-bold hover:text-heading shrink-0 ml-2"
           >
             Retry
@@ -888,6 +949,37 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
           <Send className="w-4 h-4" />
         </button>
       </form>
+
+      {cited && (
+        <Dialog label={`Source, page ${cited.page}`} onClose={() => setCited(null)} className="max-w-lg space-y-4">
+          <h3 className="text-lg">From your notes, page {cited.page}</h3>
+          {/* Excerpts are uploaded text: always plain text, never markdown or HTML. */}
+          {cited.sources.map((src, i) => (
+            <div key={i} className="space-y-1">
+              <p className="flex items-center gap-2 font-bold text-heading"><BookOpen size={16} aria-hidden /> {src.document_name}</p>
+              {src.excerpt && <blockquote className="whitespace-pre-line break-words rounded bg-codeblock p-3">{src.excerpt}</blockquote>}
+            </div>
+          ))}
+          {!cited.sources.some((src) => src.excerpt) && (
+            <p className="text-muted">The excerpt is not saved with older answers. Open this page in your document, or ask again to see it here.</p>
+          )}
+          <div className="flex justify-end">
+            <button type="button" className="btn-quiet" onClick={() => setCited(null)}>Close</button>
+          </div>
+        </Dialog>
+      )}
+
+      {confirmClear && (
+        <Dialog label="Clear conversation?" onClose={() => !clearing && setConfirmClear(false)} className="max-w-sm space-y-4">
+          <h3 className="text-lg">Clear conversation?</h3>
+          <p>This deletes every message with {MASCOT_NAME} in this course. It cannot be undone.</p>
+          {clearError && <ErrorNote message={clearError} />}
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn-quiet" onClick={() => setConfirmClear(false)} disabled={clearing}>Keep it</button>
+            <button type="button" className="btn bg-error text-surface" onClick={handleClear} disabled={clearing}>{clearing ? "Clearing…" : "Clear conversation"}</button>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 };

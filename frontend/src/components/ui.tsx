@@ -18,7 +18,11 @@ export const Dialog: React.FC<{ label: string; onClose: () => void; children: Re
   }, [opener, focusSelf]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") return onClose();
+    if (e.key === "Escape") {
+      // A panel under the dialog also closes on Escape; one press closes only the dialog.
+      e.stopPropagation();
+      return onClose();
+    }
     if (e.key !== "Tab") return;
     const all = Array.from(ref.current!.querySelectorAll<HTMLElement>(FOCUSABLE));
     if (!all.length) return e.preventDefault();
