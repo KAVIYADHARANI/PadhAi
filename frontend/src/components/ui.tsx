@@ -37,11 +37,11 @@ export const Dialog: React.FC<{ label: string; onClose: () => void; children: Re
 };
 
 /** A real error, with a way to retry. */
-export const ErrorNote: React.FC<{ message: string; onRetry?: () => void }> = ({ message, onRetry }) => (
+export const ErrorNote: React.FC<{ message: string; onRetry?: () => void; retryLabel?: string }> = ({ message, onRetry, retryLabel = "Try again" }) => (
   <div role="alert" className="flex flex-wrap items-center gap-3 rounded border border-error/40 bg-error-tint p-3 text-error">
     <AlertCircle size={20} aria-hidden className="shrink-0" />
     <span className="min-w-0 flex-1 font-bold">{message}</span>
-    {onRetry && <button type="button" className="btn-quiet" onClick={onRetry}>Try again</button>}
+    {onRetry && <button type="button" className="btn-quiet" onClick={onRetry}>{retryLabel}</button>}
   </div>
 );
 

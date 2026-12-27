@@ -234,6 +234,7 @@ describe("LessonView Component", () => {
       />
     );
 
+    fireEvent.click(await screen.findByRole("button", { name: "Next step" }));
     await waitFor(() => {
       expect(screen.getByText("Mark as Read")).toBeInTheDocument();
     });
@@ -260,11 +261,7 @@ describe("LessonView Component", () => {
       />
     );
 
-    await waitFor(() => {
-      expect(screen.getByText("Practice Exercises")).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByText("Practice Exercises"));
+    fireEvent.click(await screen.findByRole("button", { name: /^Practice Exercises/ }));
 
     await waitFor(() => {
       expect(screen.getByText(/Verify if the set of 2x2 symmetric matrices/)).toBeInTheDocument();
@@ -290,11 +287,13 @@ describe("LessonView Component", () => {
       />
     );
 
-    await waitFor(() => {
-      expect(screen.getByText("Mark Complete")).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByText("Mark Complete"));
+    // Finishing is the main button on the last step: walk there.
+    let next = await screen.findByRole("button", { name: "Next step" });
+    while (screen.queryByRole("button", { name: "Next step" })) {
+      next = screen.getByRole("button", { name: "Next step" });
+      fireEvent.click(next);
+    }
+    fireEvent.click(screen.getByRole("button", { name: /Finish lesson/ }));
 
     await waitFor(() => {
       expect(api.updateLessonProgress).toHaveBeenCalledWith(
@@ -367,6 +366,29 @@ describe("LessonView Component", () => {
     await waitFor(() => {
       expect(screen.getByText("Mastering Vector Spaces and Subspaces")).toBeInTheDocument();
     });
+  });
+
+  it("shows a failed question as an error, not as a tutor reply", async () => {
+    vi.mocked(api.sendLessonChatMessage).mockRejectedValue(new ApiError(429, "Daily limit reached"));
+    render(<LessonView course={mockCourse} roadmapItem={mockRoadmapItem} taskId="d1_t1" onBackToRoadmap={vi.fn()} />);
+    const input = await screen.findByPlaceholderText(/Ask a question about/);
+    fireEvent.change(input, { target: { value: "Why?" } });
+    fireEvent.submit(input.closest("form")!);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Daily limit reached");
+  });
+
+  it("marks a wrong choice with words and offers the next lesson once complete", async () => {
+    const open = vi.fn();
+    vi.mocked(api.getLessonProgress).mockResolvedValue({ ...mockProgress, completed: true });
+    vi.mocked(api.updateLessonProgress).mockResolvedValue({ ...mockProgress, completed: true });
+    render(<LessonView course={mockCourse} roadmapItem={mockRoadmapItem} taskId="d1_t1" onBackToRoadmap={vi.fn()} nextLesson={{ title: "Bases", open }} />);
+    await screen.findByRole("button", { name: "Next step" });
+    while (screen.queryByRole("button", { name: "Next step" })) fireEvent.click(screen.getByRole("button", { name: "Next step" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unit vector" }));
+    fireEvent.click(screen.getByText("Submit Knowledge Check"));
+    expect(await screen.findByRole("button", { name: /Unit vector/ })).toHaveTextContent("Your answer");
+    fireEvent.click(screen.getByRole("button", { name: /Next lesson: Bases/ }));
+    expect(open).toHaveBeenCalledOnce();
   });
 
   it("says when the reflection was not saved and keeps the text", async () => {
