@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowRight, Flame, Layers, Plus, Target, X } from "lucide-react";
+import { ArrowRight, Flame, Layers, Mic, MicOff, Plus, Target, X } from "lucide-react";
 import { MASCOT_NAME } from "../brand";
 import { Course, CreateCourseInput, CourseTab } from "../types";
 import { api, DashboardSummary } from "../services/api";
@@ -10,6 +10,7 @@ import { FocusChart } from "../components/FocusChart";
 import { Tutor } from "../components/tutor/Tutor";
 import { CompanionChat } from "../components/buddy/CompanionChat";
 import { pickCourse } from "../services/pickCourse";
+import { useSpeechRecognition } from "../services/voice";
 import { ErrorNote } from "../components/ui";
 
 interface DashboardPageProps {
@@ -34,6 +35,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
   const [finding, setFinding] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
   const [asked, setAsked] = useState<{ course: Course; text: string; matched: boolean; n: number } | null>(null);
+
+  const { isListening, transcript, error: micError, startListening, stopListening, resetTranscript } = useSpeechRecognition();
+  // Spoken words fill the box; the student still presses Ask.
+  useEffect(() => {
+    if (transcript) setQuestion(transcript);
+  }, [transcript]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -70,6 +77,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
   const ask = async (fallback: Course) => {
     const text = question.trim();
     if (!text || finding) return;
+    stopListening();
+    resetTranscript();
     setFinding(true);
     setAskError(null);
     try {
@@ -176,7 +185,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
           )}
           {/* One square card around her and the question box; closed, she stands alone. */}
           {!asked && (
-            <div className={bubble ? "relative flex w-72 max-w-full flex-col items-center gap-2 rounded-lg border border-control-border bg-surface p-3 shadow-3" : ""}>
+            <div className={bubble ? "relative flex w-80 max-w-full flex-col items-center gap-2 rounded-lg border border-control-border bg-surface p-3 shadow-3" : ""}>
               {bubble && (
                 <button type="button" className="btn absolute right-0 top-0 text-muted" onClick={() => setBubble(false)} aria-label="Hide question box">
                   <X size={16} aria-hidden />
@@ -188,9 +197,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
                   <form className="flex w-full gap-2" onSubmit={(e) => { e.preventDefault(); ask(next); }}>
                     <input aria-label="Ask me anything" placeholder="Ask me anything…" value={question} disabled={finding}
                       onChange={(e) => setQuestion(e.target.value)} className="field min-w-0 flex-1 rounded-full text-sm" />
+                    <button type="button" className={isListening ? "btn text-error" : "btn text-muted"} onClick={isListening ? stopListening : startListening}
+                      aria-label={isListening ? "Stop microphone" : "Start microphone"}>
+                      {isListening ? <MicOff size={20} aria-hidden /> : <Mic size={20} aria-hidden />}
+                    </button>
                     <button type="submit" className="btn-quiet" disabled={finding || !question.trim()}>{finding ? "Finding…" : "Ask"}</button>
                   </form>
-                  {askError && <p role="alert" className="text-sm text-error">{askError}</p>}
+                  {isListening && <p role="status" className="text-sm text-muted">Listening…</p>}
+                  {(askError || micError) && <p role="alert" className="text-sm text-error">{askError || micError}</p>}
                 </>
               )}
             </div>

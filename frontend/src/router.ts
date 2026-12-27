@@ -8,7 +8,7 @@ export type Route =
   | { name: "course"; courseId: number; tab: CourseTab }
   | { name: "lesson"; courseId: number; itemId: number; taskId: string };
 
-const TABS: readonly string[] = ["materials", "roadmap", "chat", "quiz", "flashcards", "progress"];
+const TABS: readonly string[] = ["materials", "roadmap", "quiz", "flashcards", "progress"];
 
 export function parseHash(hash: string): Route {
   const [head, id, section, itemId, taskId] = hash.replace(/^#\/?/, "").split("/");

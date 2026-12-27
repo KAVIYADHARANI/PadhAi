@@ -29,7 +29,10 @@ These replace anything above that says otherwise.
 - The camera now stops when you leave a course.
 - Tamil-English slang is read with an Indian English voice, Tamil script with a Tamil one, if the browser has them. Not heard by ear.
 - Tests changed with these: the camera panel tests, the top bar test and one title in `BuddyMascot.test.tsx`. The voice reminder toggle test was replaced by a study mode test.
-- Now 212 tests pass; lint and build pass.
+- The Ask tab was removed: questions go to the tutor (home box, tap on a course page) or the lesson box. Old `/chat` links open Today. Gone from the UI with it: tone picker, Integrity Mode switch (the tutor chat always keeps it on), Auto-Read, clear conversation, and opening a source excerpt. `ChatView.tsx` and its tests are still in the code, unused.
+- The home question box has a microphone button. Not tried with a real microphone.
+- Fixed: the tutor's speech bubble ran off the right edge of course pages.
+- Now 213 tests pass; lint and build pass.
 
 Asked for and **not built**, because it needs a backend change: one teacher that knows every subject and understands any request typed or spoken (for example "Mam, inniku naan enna padikanum?") and then plans and navigates.
 

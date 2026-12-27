@@ -4,7 +4,6 @@ import { BuddyState, QuizEvent } from "../buddy/types";
 import { Buddy } from "../components/buddy/Buddy";
 import { CameraMonitor } from "../components/buddy/CameraMonitor";
 import { signalManager } from "../buddy/signalManager";
-import { ChatView } from "../components/ChatView";
 import { DocumentUpload } from "../components/DocumentUpload";
 import { FlashcardsView } from "../components/FlashcardsView";
 import { LessonView } from "../components/LessonView";
@@ -85,7 +84,6 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
   const navTabs: Array<{ id: CourseTab; label: string; active: boolean }> = [
     { id: "roadmap", label: "Today", active: activeTab === "roadmap" },
     { id: "materials", label: "Notes", active: activeTab === "materials" },
-    { id: "chat", label: "Ask", active: activeTab === "chat" },
     { id: "quiz", label: "Practise", active: practising },
     { id: "progress", label: "Progress", active: activeTab === "progress" },
   ];
@@ -156,8 +154,6 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
               />
             ))}
 
-          {activeTab === "chat" && <ChatView course={course} onNavigate={handleChatNavigate} />}
-
           {practising && (
             <div role="group" aria-label="Practise with" className="flex gap-1">
               <button type="button" aria-pressed={activeTab === "quiz"} onClick={() => setActiveTab("quiz")} className={tabClass(activeTab === "quiz")}>Quiz</button>
@@ -180,7 +176,6 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
             currentLesson={currentLessonData}
             onNavigate={handleChatNavigate}
             onNavigateToQuiz={() => setActiveTab("quiz")}
-            onNavigateToChat={() => setActiveTab("chat")}
             onNavigateToFlashcards={() => setActiveTab("flashcards")}
             lastQuizEvent={lastQuizEvent}
             onStatus={(state, timer) => setBuddy({ state, timer })}

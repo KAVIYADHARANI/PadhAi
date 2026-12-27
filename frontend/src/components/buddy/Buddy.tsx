@@ -40,7 +40,6 @@ export interface BuddyProps {
   courseId: number;
   currentLesson?: { item: RoadmapItem; taskId: string; lessonTitle?: string } | null;
   onNavigateToQuiz?: () => void;
-  onNavigateToChat?: () => void;
   onNavigateToFlashcards?: () => void;
   onNavigate?: ChatNavigate;
   lastQuizEvent?: QuizEvent | null;
@@ -55,7 +54,6 @@ export const Buddy: React.FC<BuddyProps> = ({
   courseId,
   currentLesson,
   onNavigateToQuiz,
-  onNavigateToChat,
   onNavigateToFlashcards,
   onNavigate,
   lastQuizEvent,
@@ -247,7 +245,7 @@ export const Buddy: React.FC<BuddyProps> = ({
           {(dialogueLine || isTalking || activeReminder) && (
             <div
               onClick={() => setIsCompanionChatOpen(true)}
-              className="absolute -top-20 z-20 max-w-xs animate-in fade-in slide-in-from-bottom-2 duration-300 cursor-pointer group"
+              className="absolute bottom-full right-0 z-20 w-56 whitespace-normal animate-in fade-in slide-in-from-bottom-2 duration-300 cursor-pointer group"
               title={`Chat with ${MASCOT_NAME}`}
               role="button"
               tabIndex={0}
@@ -385,18 +383,6 @@ export const Buddy: React.FC<BuddyProps> = ({
             >
               <Play className="w-3.5 h-3.5 text-secondary" />
               <span>Quiz me now</span>
-            </button>
-          )}
-          {onNavigateToChat && (
-            <button
-              onClick={() => {
-                setShowQuickMenu(false);
-                onNavigateToChat();
-              }}
-              className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-subtle flex items-center gap-2 transition-colors text-body"
-            >
-              <MessageSquare className="w-3.5 h-3.5 text-primary" />
-              <span>Ask course tutor</span>
             </button>
           )}
           {onNavigateToFlashcards && (

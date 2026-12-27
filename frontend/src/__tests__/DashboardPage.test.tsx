@@ -139,6 +139,15 @@ describe("DashboardPage (I2: real data only)", () => {
     expect(screen.getByText("From your FPGA notes")).toBeInTheDocument();
   });
 
+  it("has a microphone for asking by voice", async () => {
+    const course = { id: 1, user_id: 1, name: "Arch", goal_days: 10, hours_per_day: 1, level: "beginner", created_at: "2026-12-01T00:00:00Z" } as const;
+    vi.mocked(api.getCourses).mockResolvedValue([course]);
+    vi.mocked(api.getDashboardSummary).mockRejectedValue(new Error("offline"));
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Start microphone" }));
+    expect(await screen.findByRole("button", { name: "Stop microphone" })).toBeInTheDocument();
+  });
+
   it("does not call a failed load an empty account", async () => {
     vi.mocked(api.getCourses).mockRejectedValue(new Error("Server said no"));
     vi.mocked(api.getDashboardSummary).mockRejectedValue(new Error("offline"));
