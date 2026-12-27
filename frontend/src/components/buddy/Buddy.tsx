@@ -210,11 +210,11 @@ export const Buddy: React.FC<BuddyProps> = ({
             <button
               type="button"
               onClick={() => onCollapsedChange(true)}
-              className="absolute right-0 top-0 p-1 rounded-full bg-surface border border-line text-muted hover:text-heading shadow-sm z-10 transition"
+              className="btn absolute right-0 top-0 z-10 px-0 text-muted hover:text-heading"
               title="Minimize companion"
               aria-label="Minimize companion"
             >
-              <Minimize2 className="w-3 h-3" />
+              <Minimize2 size={16} aria-hidden />
             </button>
           )}
 
@@ -222,7 +222,7 @@ export const Buddy: React.FC<BuddyProps> = ({
           {(dialogueLine || isTalking || activeReminder) && (
             <div
               onClick={() => setIsCompanionChatOpen(true)}
-              className="absolute bottom-full right-0 z-20 w-56 whitespace-normal animate-in fade-in slide-in-from-bottom-2 duration-300 cursor-pointer group"
+              className="absolute bottom-full right-0 z-20 w-56 animate-in fade-in slide-in-from-bottom-2 duration-300 cursor-pointer group"
               title={`Chat with ${MASCOT_NAME}`}
               role="button"
               tabIndex={0}
@@ -245,7 +245,7 @@ export const Buddy: React.FC<BuddyProps> = ({
                       reminderManager.dismiss();
                     }
                   }}
-                  className="p-1 text-muted hover:text-heading shrink-0 -mr-1 -mt-1"
+                  className="btn -my-2 -mr-3 shrink-0 px-0 text-muted hover:text-heading"
                   title="Dismiss message"
                   aria-label="Dismiss message"
                 >
@@ -269,9 +269,9 @@ export const Buddy: React.FC<BuddyProps> = ({
           />
 
           {/* Companion Control Badge */}
-          <div className="mt-2 flex items-center gap-1.5 bg-subtle border border-line px-3.5 py-1.5 rounded-full shadow-sm text-xs">
+          <div className="mt-1 flex items-center whitespace-nowrap rounded-full border border-line bg-subtle pl-3 text-sm">
             <span
-              className={`w-2 h-2 rounded-full ${
+              className={`mr-2 w-2 h-2 rounded-full ${
                 restState.isActive || snapshot.pomodoro_phase === "break"
                   ? "bg-warning animate-pulse"
                   : snapshot.state === "celebrate"
@@ -293,7 +293,7 @@ export const Buddy: React.FC<BuddyProps> = ({
                 setIsMuted(nextMuted);
                 speechService.setMuted(nextMuted);
               }}
-              className="ml-1 p-0.5 text-muted hover:text-heading transition-colors"
+              className="btn px-0 text-muted hover:text-heading"
               title={isMuted ? "Unmute spoken reminders" : "Mute spoken reminders"}
             >
               {isMuted ? (
@@ -304,7 +304,7 @@ export const Buddy: React.FC<BuddyProps> = ({
             </button>
             <button
               onClick={() => setShowQuickMenu(!showQuickMenu)}
-              className="p-0.5 text-muted hover:text-primary transition-colors"
+              className="btn px-0 text-muted hover:text-primary"
               title="Companion menu"
             >
               <Sparkles className="w-3.5 h-3.5 text-primary" />

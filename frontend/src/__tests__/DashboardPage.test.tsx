@@ -62,7 +62,7 @@ describe("DashboardPage (I2: real data only)", () => {
     expect(screen.getByTestId("mastery-empty")).toBeInTheDocument();
     expect(screen.getByTestId("focus-avg")).toHaveTextContent("—");
     expect(screen.getByTestId("due-cards")).toHaveTextContent("0");
-    expect(screen.queryByText(/Streak/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Days in a row/)).not.toBeInTheDocument();
     expect(screen.queryByText("89%")).not.toBeInTheDocument();
     expect(screen.queryByText("Core Principles")).not.toBeInTheDocument();
   });
@@ -82,7 +82,7 @@ describe("DashboardPage (I2: real data only)", () => {
 
     await waitFor(() => expect(screen.getByTestId("due-cards")).toHaveTextContent("5"));
     expect(screen.getByTestId("focus-avg")).toHaveTextContent("73%");
-    expect(screen.getByText("3-Day Streak")).toBeInTheDocument();
+    expect(screen.getByText("Days in a row").nextSibling).toHaveTextContent("3 days");
     expect(screen.queryByTestId("trend-empty")).not.toBeInTheDocument();
     expect(screen.queryByTestId("mastery-empty")).not.toBeInTheDocument();
   });

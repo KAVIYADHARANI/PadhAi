@@ -125,7 +125,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
 
   return (
     // Wide screens keep a free column for her; elsewhere the last content can scroll clear of her.
-    <div className={error || (!loading && !courses.length) ? "pb-24" : asked ? "pb-24 xl:pr-[26rem]" : open ? "pb-80 xl:pb-24 xl:pr-[21rem]" : "pb-24"}>
+    <div className={error || (!loading && !courses.length) ? "pb-24" : asked ? "pb-[90vh] sm:pb-[42rem] xl:pb-24 xl:pr-[26rem]" : open ? "pb-80 xl:pb-24 xl:pr-[21rem]" : "pb-24"}>
     <div className="mx-auto max-w-5xl space-y-6 px-3 pt-6 sm:px-6">
       {loading ? (
         <div role="status" className="space-y-4">
@@ -221,7 +221,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
             {streak > 0 && (
               <div className="card">
                 <dt className="flex items-center gap-2 text-sm text-muted"><Flame size={16} aria-hidden /> Days in a row</dt>
-                <dd className="text-2xl font-extrabold text-heading">{streak}-Day Streak</dd>
+                <dd className="text-2xl font-extrabold text-heading">{streak} {streak === 1 ? "day" : "days"}</dd>
               </div>
             )}
             <div className="card">

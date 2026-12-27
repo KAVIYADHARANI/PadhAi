@@ -95,7 +95,7 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
   const [tutorOpen, setTutorOpen] = useTutorOpen();
   const [chatOpen, setChatOpen] = useState(false);
   // Wide screens keep a free column for her; elsewhere the last content can scroll clear of her.
-  const room = chatOpen ? "pb-24 xl:pr-[26rem]" : tutorOpen ? "pb-96 xl:pb-24 xl:pr-64" : "pb-24";
+  const room = chatOpen ? "pb-[90vh] sm:pb-[42rem] xl:pb-24 xl:pr-[26rem]" : tutorOpen ? "pb-96 xl:pb-24 xl:pr-64" : "pb-24";
 
   return (
     <div className={onLesson ? "" : room}>
@@ -175,7 +175,7 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
         </div>
 
         {/* Always mounted in the same place, so the study session and timer survive every screen. */}
-        <aside className={`fixed bottom-2 right-2 z-40 flex flex-col items-center gap-1 whitespace-nowrap ${tutorOpen ? "w-60 rounded-lg border border-control-border bg-surface p-2 shadow-3" : ""}`} hidden={onLesson} data-testid="buddy-panel" aria-label="Study buddy">
+        <aside className={`fixed bottom-2 right-2 z-40 flex flex-col items-center gap-1 ${tutorOpen ? "w-60 rounded-lg border border-control-border bg-surface p-2 shadow-3" : ""}`} hidden={onLesson} data-testid="buddy-panel" aria-label="Study buddy">
           <Buddy
             collapsed={!tutorOpen}
             onCollapsedChange={(collapsed) => setTutorOpen(!collapsed)}
