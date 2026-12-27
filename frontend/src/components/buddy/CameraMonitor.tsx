@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useState } from "react";
+import { Dialog } from "../ui";
 import {
   AlertTriangle,
   Camera,
@@ -212,16 +213,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
 
       {/* Responsive Right-Side Drawer with Backdrop */}
       {showDrawer && (
-        <div className="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true">
-          {/* Dimmed backdrop preventing background interaction */}
-          <div
-            onClick={() => setShowDrawer(false)}
-            className="fixed inset-0 bg-black/60 transition-opacity animate-in fade-in duration-200"
-          />
-
-          {/* Drawer container pinned to right on desktop/tablet, bottom-sheet/full on mobile */}
-          <div className="fixed inset-y-0 right-0 z-50 flex max-w-full pl-0 sm:pl-10">
-            <div className="w-screen max-w-full sm:w-[400px] md:w-[420px] bg-surface border-l border-line shadow-2xl flex flex-col h-full transform transition ease-in-out duration-300 animate-in slide-in-from-right">
+        <Dialog label="Focus & Drowsiness Sensor" onClose={() => setShowDrawer(false)} drawer className="sm:w-[400px] md:w-[420px]">
               {/* Drawer Header (pinned) */}
               <div className="shrink-0 px-6 py-4 border-b border-line flex items-center justify-between bg-surface">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -422,7 +414,8 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                   )}
                 </div>
 
-                {/* Alert Simulator for Instant Verification */}
+                {/* Developer tools: test alerts (development builds only) */}
+                {import.meta.env.DEV && (
                 <div className="p-3.5 rounded-2xl bg-subtle border border-line space-y-2.5 min-w-0">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-heading">
                     <Zap className="w-3.5 h-3.5 text-primary" />
@@ -471,6 +464,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                     </button>
                   </div>
                 </div>
+                )}
 
                 {/* Real-time Telemetry Viewer */}
                 {cameraState.isEnabled && (
@@ -570,7 +564,8 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                   </div>
                 )}
 
-                {/* Offline Signal Recorder for Threshold Calibration */}
+                {/* Developer tool: signal recorder for threshold calibration */}
+                {import.meta.env.DEV && (
                 <div className="pt-2 border-t border-line flex items-center justify-between min-w-0">
                   <div className="text-xs text-muted min-w-0 pr-2">
                     <span className="font-semibold text-heading block truncate">Calibration Recorder</span>
@@ -599,6 +594,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                     </button>
                   )}
                 </div>
+                )}
               </div>
 
               {/* Drawer Footer (pinned) */}
@@ -611,9 +607,7 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
                   Done
                 </button>
               </div>
-            </div>
-          </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

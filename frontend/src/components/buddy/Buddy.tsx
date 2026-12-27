@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useState } from "react";
+import { Dialog } from "../ui";
 import { createPortal } from "react-dom";
 import { MASCOT_NAME } from "../../brand";
 import { getBuddyLine, PersonaPackName } from "../../buddy/lines";
@@ -423,8 +424,13 @@ export const Buddy: React.FC<BuddyProps> = ({
       {/* Break Time Banner / Active Suggestion Modal.
           In a portal, so it still shows when the course page hides this panel on other tabs. */}
       {snapshot.active_suggestion && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-in fade-in">
-          <div className="bg-surface border border-line rounded-2xl p-6 max-w-sm w-full shadow-dropdown space-y-4">
+        <Dialog
+          label={snapshot.active_suggestion.title || "Review with Flashcards?"}
+          onClose={() => handleBreakAction("dismiss")}
+          backdrop={false}
+          focusSelf
+          className="max-w-sm space-y-4"
+        >
             <div className="flex items-start gap-3">
               <div className="p-2.5 bg-primary-light text-primary rounded-xl shrink-0">
                 <Coffee className="w-6 h-6" />
@@ -456,8 +462,7 @@ export const Buddy: React.FC<BuddyProps> = ({
                 </button>
               ))}
             </div>
-          </div>
-        </div>,
+        </Dialog>,
         document.body
       )}
 
@@ -466,7 +471,7 @@ export const Buddy: React.FC<BuddyProps> = ({
         <div className="mt-2 text-center">
           <button
             onClick={() => endBreak()}
-            className="text-xs text-warning hover:underline font-semibold"
+            className="btn btn-quiet text-xs"
           >
             End break early
           </button>
@@ -475,8 +480,7 @@ export const Buddy: React.FC<BuddyProps> = ({
 
       {/* Settings Modal */}
       {showSettings && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-in fade-in">
-          <div className="bg-surface border border-line rounded-2xl p-6 max-w-sm w-full shadow-dropdown space-y-4">
+        <Dialog label="Companion Preferences" onClose={() => setShowSettings(false)} className="max-w-sm space-y-4">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <div className="flex items-center gap-2 text-heading font-semibold text-sm">
                 <Settings className="w-4 h-4 text-primary" />
@@ -484,6 +488,7 @@ export const Buddy: React.FC<BuddyProps> = ({
               </div>
               <button
                 onClick={() => setShowSettings(false)}
+                aria-label="Close preferences"
                 className="text-muted hover:text-heading"
               >
                 <X className="w-4 h-4" />
@@ -492,10 +497,11 @@ export const Buddy: React.FC<BuddyProps> = ({
 
             <div className="space-y-3.5 text-xs text-body">
               <div>
-                <label className="block text-xs font-semibold text-heading mb-1">
+                <label htmlFor="buddy-address" className="block text-xs font-semibold text-heading mb-1">
                   How should {MASCOT_NAME} address you?
                 </label>
                 <input
+                  id="buddy-address"
                   type="text"
                   maxLength={50}
                   value={addressTerm}
@@ -506,10 +512,11 @@ export const Buddy: React.FC<BuddyProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-heading mb-1">
+                <label htmlFor="buddy-persona" className="block text-xs font-semibold text-heading mb-1">
                   Persona Style & Tone
                 </label>
                 <select
+                  id="buddy-persona"
                   value={personaMode}
                   onChange={(e) => setPersonaMode(e.target.value as any)}
                   className="w-full bg-subtle border border-control-border rounded-btn px-3 py-2 text-heading text-xs focus:outline-none focus:border-primary focus:bg-surface"
@@ -548,8 +555,7 @@ export const Buddy: React.FC<BuddyProps> = ({
                 Save Preferences
               </button>
             </div>
-          </div>
-        </div>
+        </Dialog>
       )}
 
       {/* Interactive Companion Conversation Panel */}

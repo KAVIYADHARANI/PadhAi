@@ -4,16 +4,17 @@ import { AlertCircle, WifiOff } from "lucide-react";
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 /** Modal dialog: traps Tab, closes on Escape or backdrop click, returns focus to the opener. */
-export const Dialog: React.FC<{ label: string; onClose: () => void; children: React.ReactNode; className?: string }> = ({
-  label, onClose, children, className = "max-w-md",
+export const Dialog: React.FC<{ label: string; onClose: () => void; children: React.ReactNode; className?: string;
+  drawer?: boolean; focusSelf?: boolean; backdrop?: boolean }> = ({
+  label, onClose, children, className = "max-w-md", drawer, focusSelf, backdrop = true,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   // Read before the children mount, so an autoFocus field is not mistaken for the opener.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   useEffect(() => {
-    if (!ref.current?.contains(document.activeElement)) (ref.current?.querySelector<HTMLElement>(FOCUSABLE) ?? ref.current)?.focus();
+    if (!ref.current?.contains(document.activeElement)) ((focusSelf ? null : ref.current?.querySelector<HTMLElement>(FOCUSABLE)) ?? ref.current)?.focus();
     return () => opener?.focus();
-  }, [opener]);
+  }, [opener, focusSelf]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") return onClose();
@@ -28,9 +29,10 @@ export const Dialog: React.FC<{ label: string; onClose: () => void; children: Re
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={`fixed inset-0 z-50 flex bg-black/60 ${drawer ? "justify-end sm:pl-10" : "items-center justify-center p-4"}`}
+      onMouseDown={(e) => backdrop && e.target === e.currentTarget && onClose()}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} onKeyDown={onKeyDown}
-        className={`max-h-full w-full overflow-y-auto rounded-lg border border-line bg-surface p-5 text-body shadow-3 ${className}`}>
+        className={`w-full bg-surface text-body shadow-3 ${drawer ? "flex h-full flex-col border-l border-line" : "max-h-full overflow-y-auto rounded-lg border border-line p-5"} ${className}`}>
         {children}
       </div>
     </div>
