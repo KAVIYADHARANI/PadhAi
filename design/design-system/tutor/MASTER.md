@@ -19,7 +19,7 @@ motion, medium density. Bolder ideas only on the sign-in screen.
 | muted | #565E78 | #A9B2CA | secondary text |
 | line | #D5DBE8 | #343B5A | dividers |
 | control-border | #7C86A0 | #6F7A99 | inputs and buttons |
-| primary / primary-hover | #AC4C18 / #964114 | #F08A4B / #F6A16C | the one main action, active state |
+| primary / primary-hover | #B4501A / #964114 | #F08A4B / #F6A16C | the one main action, active state |
 | primary-tint | #FBEBDF | #3A2A27 | active background |
 | on-primary | #FFFFFF | #141829 | text on primary |
 | secondary | #2F3B66 | #A9B2CA | secondary emphasis, chart line |

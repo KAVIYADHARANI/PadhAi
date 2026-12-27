@@ -459,6 +459,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
   return (
     <div
       role="dialog"
+      onKeyDown={(e) => e.key === "Escape" && onClose()}
       aria-label={`${MASCOT_NAME} Study Companion`}
       className={`flex flex-col bg-surface border border-line shadow-panel overflow-hidden w-full sm:w-[380px] h-[85vh] sm:h-[min(600px,80vh)] rounded-t-2xl sm:rounded-2xl select-text transition-all animate-in slide-in-from-bottom-3 duration-200 z-40 ${className}`}
     >
