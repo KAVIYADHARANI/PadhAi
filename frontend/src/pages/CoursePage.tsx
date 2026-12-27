@@ -126,7 +126,7 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
           {activeTab === "materials" && (
             <>
               <h2 className="text-lg">Your notes</h2>
-              <DocumentUpload courseId={course.id} />
+              <DocumentUpload courseId={course.id} onNext={() => setActiveTab("roadmap")} />
             </>
           )}
 

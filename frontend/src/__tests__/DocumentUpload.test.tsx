@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DocumentUpload } from "../components/DocumentUpload";
+import { api } from "../services/api";
 
 vi.mock("../services/api", async () => {
   const actual = await vi.importActual<typeof import("../services/api")>("../services/api");
@@ -30,5 +31,15 @@ describe("DocumentUpload (I1: PDF only)", () => {
 
     expect(await screen.findByText(IMAGE_UPLOAD_MESSAGE)).toBeInTheDocument();
     expect(api.uploadDocument).not.toHaveBeenCalled();
+  });
+
+  it("can be opened from the keyboard and reports a failed load as a failure", async () => {
+    vi.mocked(api.getCourseDocuments).mockRejectedValueOnce(new Error("Server said no")).mockResolvedValue([]);
+    render(<DocumentUpload courseId={1} />);
+    expect(screen.getByRole("button", { name: /Upload course syllabus/ })).toBeEnabled();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Server said no");
+    expect(screen.queryByText(/No documents uploaded yet/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/No documents uploaded yet/)).toBeInTheDocument();
   });
 });
