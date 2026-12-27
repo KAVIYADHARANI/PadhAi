@@ -6,8 +6,9 @@
  * 2. SpeechSynthesis for natural voice responses.
  * 3. Text cleaning: strips citation tokens like [doc p.N] and Markdown formatting
  *    before speech synthesis, preserving them in the written response.
- * 4. Safety & Privacy: Audio is processed client-side by browser APIs;
- *    no raw audio is ever stored or transmitted to server endpoints.
+ * 4. Privacy: this app never records, stores or sends audio to its own server. The browser
+ *    turns speech into text, and some browsers send the audio to their own online service to
+ *    do so. Some voices for reading aloud are online too.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -192,6 +193,22 @@ export class SpeechService {
 
 export const speechService = new SpeechService();
 
+/** Languages the microphone can listen for. */
+export const VOICE_LANGS = [
+  { id: "en-IN", label: "English" },
+  { id: "ta-IN", label: "Tamil" },
+] as const;
+export type VoiceLang = (typeof VOICE_LANGS)[number]["id"];
+const LANG_KEY = "voice_input_lang";
+
+function savedLang(): VoiceLang {
+  try {
+    return localStorage.getItem(LANG_KEY) === "ta-IN" ? "ta-IN" : "en-IN";
+  } catch {
+    return "en-IN";
+  }
+}
+
 /**
  * Speech Recognition Hook
  * Provides microphone-driven voice input for the study companion using Web Speech API.
@@ -200,6 +217,7 @@ export function useSpeechRecognition() {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [lang, setLangState] = useState<VoiceLang>(savedLang);
 
   const recognitionRef = useRef<any>(null);
   const isSupported =
@@ -208,6 +226,7 @@ export function useSpeechRecognition() {
 
   const stopListening = useCallback(() => {
     if (recognitionRef.current) {
+      recognitionRef.current.onend = null; // stopped for good: a pending language switch must not restart it
       try {
         recognitionRef.current.stop();
       } catch {
@@ -241,7 +260,10 @@ export function useSpeechRecognition() {
 
       recognition.continuous = false;
       recognition.interimResults = true;
-      recognition.lang = "en-US";
+      // Read at the start, so a choice made in another question box counts here too.
+      const spoken = savedLang();
+      setLangState(spoken);
+      recognition.lang = spoken;
 
       recognition.onstart = () => {
         setIsListening(true);
@@ -285,11 +307,29 @@ export function useSpeechRecognition() {
     }
   }, [isSupported, stopListening]);
 
+  /** Remembers the language. While listening, starts again in the new one. */
+  const setLang = (next: VoiceLang) => {
+    setLangState(next);
+    try {
+      localStorage.setItem(LANG_KEY, next);
+    } catch {
+      // Private browsing: the default is used next time.
+    }
+    const current = recognitionRef.current;
+    if (!isListening || !current) return;
+    current.onresult = null;
+    current.onerror = null; // stopping on purpose is not an error
+    // A browser runs one recognition at a time, so the next starts when this one has ended.
+    current.onend = startListening;
+    current.abort();
+  };
+
   // Clean up on component unmount
   useEffect(() => {
     return () => {
       if (recognitionRef.current) {
         try {
+          recognitionRef.current.onend = null; // so a language switch cannot restart it
           recognitionRef.current.abort();
         } catch {
           // ignore
@@ -304,6 +344,8 @@ export function useSpeechRecognition() {
     isListening,
     transcript,
     error,
+    lang,
+    setLang,
     startListening,
     stopListening,
     resetTranscript,

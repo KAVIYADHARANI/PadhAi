@@ -141,7 +141,7 @@ describe("DashboardPage (I2: real data only)", () => {
 
   it("starts the tutor as a small button on a phone and remembers that she was opened", async () => {
     window.innerWidth = 390;
-    localStorage.clear();
+    localStorage.removeItem("tutor_open_small");
     try {
       const course = { id: 1, user_id: 1, name: "Arch", goal_days: 10, hours_per_day: 1, level: "beginner", created_at: "2026-12-01T00:00:00Z" } as const;
       vi.mocked(api.getCourses).mockResolvedValue([course]);
@@ -158,7 +158,7 @@ describe("DashboardPage (I2: real data only)", () => {
       expect(screen.queryByRole("textbox", { name: "Ask me anything" })).not.toBeInTheDocument();
     } finally {
       window.innerWidth = 1440;
-      localStorage.clear();
+      localStorage.removeItem("tutor_open_small");
     }
   });
 

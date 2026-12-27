@@ -89,3 +89,5 @@ if (typeof window !== "undefined") {
 
 // Tests run as a wide screen, where the corner tutor starts open. Phone tests set their own width.
 window.innerWidth = 1440;
+// The first-use microphone note has its own test; elsewhere it counts as read.
+localStorage.setItem("voice_note_seen", "true");

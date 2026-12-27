@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft, ArrowRight, CheckCircle2, ChevronLeft, Code2, Copy, ExternalLink, Eye, Lightbulb, Pause,
   Play, RefreshCw, Send, Video, Volume2, XCircle,
-  Maximize2, Mic, MicOff,
+  Maximize2,
 } from "lucide-react";
 import { renderMarkdownContent } from "./buddy/CompanionChat";
 import { MASCOT_NAME } from "../brand";
@@ -13,6 +13,7 @@ import { Tutor } from "./tutor/Tutor";
 import { navigate } from "../router";
 import { CameraMonitor } from "./buddy/CameraMonitor";
 import { Dialog, ErrorNote } from "./ui";
+import { MicButton, VoiceStatus } from "./VoiceInput";
 import {
   Course,
   Lesson,
@@ -99,7 +100,8 @@ export const LessonView: React.FC<LessonViewProps> = ({
   >([]);
   const [chatInput, setChatInput] = useState<string>("");
   const [chatLoading, setChatLoading] = useState<boolean>(false);
-  const { isListening, transcript, error: micError, startListening, stopListening, resetTranscript } = useSpeechRecognition();
+  const voice = useSpeechRecognition();
+  const { transcript, stopListening, resetTranscript } = voice;
   // Spoken words fill the box; the student still presses send.
   useEffect(() => {
     if (transcript) setChatInput(transcript);
@@ -924,18 +926,14 @@ export const LessonView: React.FC<LessonViewProps> = ({
 
       {ready && panel === "lesson" && (
         <footer className="border-t border-line">
-          {micError && <p role="alert" className="mx-auto max-w-3xl px-4 pt-2 text-sm text-error md:px-8">{micError}</p>}
+          <VoiceStatus voice={voice} className="mx-auto max-w-3xl px-4 pt-1 md:px-8" />
           <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2 px-4 py-2 md:px-8">
           <form onSubmit={(e) => { e.preventDefault(); handleSendTutorChat(); }} className="order-2 flex w-full gap-2 md:order-1 md:w-auto md:flex-1">
             <label htmlFor="lesson-ask" className="sr-only">Ask about this lesson</label>
             <input id="lesson-ask" value={chatInput} onChange={(e) => setChatInput(e.target.value)} disabled={chatLoading}
-              placeholder={isListening ? "Listening…" : "Ask a question about this lesson"} className="field min-w-0 flex-1 rounded-full px-4" />
+              placeholder="Ask a question about this lesson" className="field min-w-0 flex-1 rounded-full px-4" />
             {/* Reading aloud stops first, so the microphone does not hear the tutor. */}
-            <button type="button" className={isListening ? "btn-quiet text-error" : "btn-quiet"} disabled={chatLoading}
-              onClick={isListening ? stopListening : () => { stopReading(); startListening(); }}
-              aria-label={isListening ? "Stop microphone" : "Start microphone"}>
-              {isListening ? <MicOff size={20} aria-hidden /> : <Mic size={20} aria-hidden />}
-            </button>
+            <MicButton voice={voice} disabled={chatLoading} onStart={stopReading} />
             <button type="submit" className="btn-quiet" disabled={!chatInput.trim() || chatLoading} aria-label={`Ask ${MASCOT_NAME}`}><Send size={20} aria-hidden /></button>
           </form>
           <div className="order-1 flex w-full gap-2 md:order-2 md:ml-auto md:w-auto">

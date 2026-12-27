@@ -5,8 +5,6 @@ import {
   Coffee,
   HelpCircle,
   Layers,
-  Mic,
-  MicOff,
   Pause,
   Play,
   RefreshCw,
@@ -26,6 +24,7 @@ import { actionResultLinkLabel, ChatNavigate, tabForAgent } from "../../services
 import { ChatAction, ChatMessage, RoadmapItem, SourceReference } from "../../types";
 import { Tutor } from "../tutor/Tutor";
 import { Dialog, ErrorNote } from "../ui";
+import { MicButton, VoiceStatus } from "../VoiceInput";
 
 export interface CompanionChatProps {
   courseId: number;
@@ -210,15 +209,8 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // Voice input recognition hook
-  const {
-    isSupported: isSpeechRecSupported,
-    isListening,
-    transcript,
-    error: speechRecError,
-    startListening,
-    stopListening,
-    resetTranscript,
-  } = useSpeechRecognition();
+  const voice = useSpeechRecognition();
+  const { isListening, transcript, stopListening, resetTranscript } = voice;
 
   // Load existing course chat history on mount
   const loadHistory = useCallback(async () => {
@@ -856,36 +848,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
         </div>
       )}
 
-      {/* Speech Recognition Error Banner */}
-      {speechRecError && (
-        <div className="shrink-0 px-4 py-2 bg-warning-light border-t border-warning/25 text-warning text-xs flex items-center justify-between">
-          <span className="truncate">{speechRecError}</span>
-          <button
-            type="button"
-            onClick={resetTranscript}
-            className="text-xs underline font-bold hover:text-heading shrink-0 ml-2"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* Active Listening Indicator */}
-      {isListening && (
-        <div className="shrink-0 px-4 py-1.5 bg-error-light border-t border-error/25 text-error text-xs flex items-center justify-between animate-pulse">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="w-2 h-2 rounded-full bg-error animate-ping" />
-            <span className="font-semibold truncate">Listening... Speak your question</span>
-          </div>
-          <button
-            type="button"
-            onClick={stopListening}
-            className="text-xs font-bold underline hover:text-heading ml-2"
-          >
-            Stop
-          </button>
-        </div>
-      )}
+      <VoiceStatus voice={voice} className="shrink-0 border-t border-line px-4 py-1" />
 
       {/* Sticky Input Bar */}
       <form
@@ -895,29 +858,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
         }}
         className="shrink-0 p-3 border-t border-line bg-surface flex items-center gap-2"
       >
-        <button
-          type="button"
-          onClick={isListening ? stopListening : startListening}
-          className={`p-2.5 rounded-btn border transition flex items-center justify-center shrink-0 min-h-[44px] min-w-[44px] ${
-            isListening
-              ? "bg-error-light border-error/40 text-error animate-pulse"
-              : "bg-subtle border-line text-muted hover:text-heading hover:bg-codeblock"
-          }`}
-          title={
-            !isSpeechRecSupported
-              ? "Speech recognition is not supported in this browser"
-              : isListening
-              ? "Click to stop dictating"
-              : "Click to dictate with your voice"
-          }
-          aria-label={isListening ? "Stop microphone" : "Start microphone"}
-        >
-          {isListening ? (
-            <MicOff className="w-4 h-4 text-error" />
-          ) : (
-            <Mic className="w-4 h-4" />
-          )}
-        </button>
+        <MicButton voice={voice} onStart={handleStopSpeech} className="btn-quiet shrink-0 px-2" />
 
         <textarea
           ref={inputRef}

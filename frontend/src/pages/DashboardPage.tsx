@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Flame, Layers, Mic, MicOff, Plus, Target, X } from "lucide-react";
+import { ArrowRight, Flame, Layers, Plus, Target, X } from "lucide-react";
 import { MASCOT_NAME } from "../brand";
 import { Course, CreateCourseInput, CourseTab } from "../types";
 import { api, DashboardSummary } from "../services/api";
@@ -13,6 +13,7 @@ import { pickCourse } from "../services/pickCourse";
 import { useSpeechRecognition } from "../services/voice";
 import { useTutorOpen } from "../hooks/useTutorOpen";
 import { ErrorNote } from "../components/ui";
+import { MicButton, VoiceStatus } from "../components/VoiceInput";
 
 interface DashboardPageProps {
   onSelectCourse: (course: Course, tab?: CourseTab) => void;
@@ -38,7 +39,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
   const [askError, setAskError] = useState<string | null>(null);
   const [asked, setAsked] = useState<{ course: Course; text: string; matched: boolean; n: number } | null>(null);
 
-  const { isListening, transcript, error: micError, startListening, stopListening, resetTranscript } = useSpeechRecognition();
+  const voice = useSpeechRecognition();
+  const { transcript, stopListening, resetTranscript } = voice;
   // Spoken words fill the box; the student still presses Ask.
   useEffect(() => {
     if (transcript) setQuestion(transcript);
@@ -200,14 +202,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
               <form className="flex w-full gap-2" onSubmit={(e) => { e.preventDefault(); ask(next); }}>
                 <input ref={askBox} aria-label="Ask me anything" placeholder="Ask me anything…" value={question} disabled={finding}
                   onChange={(e) => setQuestion(e.target.value)} className="field min-w-0 flex-1 rounded-full text-sm" />
-                <button type="button" className={isListening ? "btn text-error" : "btn text-muted"} onClick={isListening ? stopListening : startListening}
-                  aria-label={isListening ? "Stop microphone" : "Start microphone"}>
-                  {isListening ? <MicOff size={20} aria-hidden /> : <Mic size={20} aria-hidden />}
-                </button>
+                <MicButton voice={voice} className="btn" />
                 <button type="submit" className="btn-quiet" disabled={finding || !question.trim()}>{finding ? "Finding…" : "Ask"}</button>
               </form>
-              {isListening && <p role="status" className="text-sm text-muted">Listening…</p>}
-              {(askError || micError) && <p role="alert" className="text-sm text-error">{askError || micError}</p>}
+              <VoiceStatus voice={voice} />
+              {askError && <p role="alert" className="text-sm text-error">{askError}</p>}
             </div>
           )}
         </div>

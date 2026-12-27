@@ -106,6 +106,15 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onBack }) => {
           <hr className="border-line" />
 
           <div>
+            <h3 className="text-base font-bold text-heading">Microphone & Voice</h3>
+            <p className="text-sm text-body mt-1 leading-relaxed">
+              The microphone is optional and listens only after you press its button. Your browser turns your speech into text; some browsers send the sound to their own online service to do this. {PRODUCT_NAME} never receives or stores the sound. It gets the text only when you send your question. Reading answers aloud also uses your browser, and some of its voices work online.
+            </p>
+          </div>
+
+          <hr className="border-line" />
+
+          <div>
             <h3 className="text-base font-bold text-heading">Anonymous Observability & Security</h3>
             <p className="text-sm text-body mt-1 leading-relaxed">
               Our backend auditing systems strictly track numerical telemetry (latency, token count, guardrail layer triggered). It is architecturally impossible for conversation text or document notes to be stored in our monitoring sinks.
