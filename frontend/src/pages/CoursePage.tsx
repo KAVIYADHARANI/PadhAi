@@ -187,8 +187,9 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
             onNavigateToFlashcards={() => setActiveTab("flashcards")}
             lastQuizEvent={lastQuizEvent}
             onStatus={(state, timer) => setBuddy({ state, timer })}
+            camera={<CameraMonitor />}
           />
-          <CameraMonitor onlyWhenOn={!tutorOpen} />
+          {!tutorOpen && <CameraMonitor dotOnly className="pointer-events-none absolute right-4 top-2 sm:right-6" />}
         </aside>
       </div>
     </div>

@@ -26,13 +26,14 @@ import {
   Layers,
   MessageSquare,
   Minimize2,
+  MoreHorizontal,
   Play,
   RotateCcw,
   Settings,
-  Sparkles,
   Volume2,
   VolumeX,
   X,
+  type LucideIcon,
 } from "lucide-react";
 
 export interface BuddyProps {
@@ -45,7 +46,9 @@ export interface BuddyProps {
   /** Lets screens without the buddy card (a lesson) show its state and timer. */
   onStatus?: (state: BuddyState, timer: string) => void;
   className?: string;
-  /** Given by a screen that keeps the buddy in its corner: shows her as a small button. */
+  /** The camera button, shown in the row under her. */
+  camera?: React.ReactNode;
+  /** Given by a screen that keeps the buddy in its corner: shows only her figure. */
   collapsed?: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
   /** The chat is wider than she is, so the screen can make room for it. */
@@ -64,6 +67,7 @@ export const Buddy: React.FC<BuddyProps> = ({
   onCollapsedChange,
   onChatOpenChange,
   onStatus,
+  camera,
 }) => {
   const {
     snapshot,
@@ -260,24 +264,9 @@ export const Buddy: React.FC<BuddyProps> = ({
             className="h-28 w-28 sm:h-36 sm:w-36"
           />
 
-          {/* Companion Control Badge */}
-          <div className="mt-1 flex items-center whitespace-nowrap rounded-full border border-line bg-subtle pl-3 text-sm">
-            <span
-              className={`mr-2 w-2 h-2 rounded-full ${
-                restState.isActive || snapshot.pomodoro_phase === "break"
-                  ? "bg-warning animate-pulse"
-                  : snapshot.state === "celebrate"
-                  ? "bg-success"
-                  : "bg-primary"
-              }`}
-            />
-            <span className="font-semibold text-heading">
-              {restState.isActive
-                ? `Rest: ${formatTime(restState.remainingS)}`
-                : snapshot.pomodoro_phase === "break"
-                ? `Break: ${formatTime(snapshot.pomodoro_time_remaining_s)}`
-                : `Study: ${formatTime(snapshot.pomodoro_time_remaining_s)}`}
-            </span>
+          {/* One row: the time, then equal icons */}
+          <div className="mt-1 flex w-full items-center border-t border-line pt-1">
+            <span className="flex-1 whitespace-nowrap pl-2 text-sm font-bold tabular-nums text-heading">{statusTimer.replace(" ", ": ")}</span>
             <button
               type="button"
               onClick={() => {
@@ -288,94 +277,32 @@ export const Buddy: React.FC<BuddyProps> = ({
               className="btn px-0 text-muted hover:text-heading"
               title={isMuted ? "Unmute spoken reminders" : "Mute spoken reminders"}
             >
-              {isMuted ? (
-                <VolumeX className="w-3.5 h-3.5 text-warning" />
-              ) : (
-                <Volume2 className="w-3.5 h-3.5 text-muted" />
-              )}
+              {isMuted ? <VolumeX size={20} aria-hidden /> : <Volume2 size={20} aria-hidden />}
             </button>
-            <button
-              onClick={() => setShowQuickMenu(!showQuickMenu)}
-              className="btn px-0 text-muted hover:text-primary"
-              title="Companion menu"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-primary" />
+            {camera}
+            <button type="button" onClick={() => setShowQuickMenu(!showQuickMenu)} aria-expanded={showQuickMenu} className="btn px-0 text-muted hover:text-heading" title="Companion menu">
+              <MoreHorizontal size={20} aria-hidden />
             </button>
           </div>
-
         </>
       )}
 
       {/* Quick-Action Popup Menu */}
-      {showQuickMenu && (
-        <div className="absolute bottom-12 right-0 z-30 w-52 bg-surface border border-line rounded-xl shadow-dropdown p-1.5 space-y-0.5 text-xs text-body animate-in fade-in zoom-in-95">
-          <div className="px-2.5 py-1.5 text-xs font-semibold text-muted uppercase tracking-wider border-b border-line">
-            {MASCOT_NAME} Actions
-          </div>
-          <button
-            onClick={() => {
-              setShowQuickMenu(false);
-              setIsCompanionChatOpen(true);
-            }}
-            className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-primary-light flex items-center gap-2 transition-colors font-semibold text-primary"
-          >
-            <MessageSquare className="w-3.5 h-3.5 text-primary" />
-            <span>Chat with {MASCOT_NAME}</span>
-          </button>
-          <button
-            onClick={() => {
-              setShowQuickMenu(false);
-              handleMascotTap();
-            }}
-            className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-subtle flex items-center gap-2 transition-colors text-body"
-          >
-            <Volume2 className="w-3.5 h-3.5 text-primary" />
-            <span>Chatter with me</span>
-          </button>
-          <button
-            onClick={() => {
-              setShowQuickMenu(false);
-              requestBreak();
-            }}
-            className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-warning-light flex items-center gap-2 transition-colors text-warning"
-          >
-            <Coffee className="w-3.5 h-3.5 text-warning" />
-            <span>Take 5m break</span>
-          </button>
-          {onNavigateToQuiz && (
-            <button
-              onClick={() => {
-                setShowQuickMenu(false);
-                onNavigateToQuiz();
-              }}
-              className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-subtle flex items-center gap-2 transition-colors text-secondary"
-            >
-              <Play className="w-3.5 h-3.5 text-secondary" />
-              <span>Quiz me now</span>
+      {showQuickMenu && !collapsed && (
+        <div className="absolute bottom-14 right-0 z-30 w-52 rounded-lg border border-line bg-surface p-1 shadow-3">
+          {([
+            [MessageSquare, `Chat with ${MASCOT_NAME}`, () => setIsCompanionChatOpen(true)],
+            [Volume2, "Chatter with me", handleMascotTap],
+            [Coffee, "Take 5m break", () => requestBreak()],
+            onNavigateToQuiz && [Play, "Quiz me now", onNavigateToQuiz],
+            onNavigateToFlashcards && [Layers, "Review flashcards", onNavigateToFlashcards],
+            [Settings, "Companion settings", () => setShowSettings(true)],
+          ].filter(Boolean) as [LucideIcon, string, () => void][]).map(([Icon, label, act]) => (
+            <button key={label} type="button" onClick={() => { setShowQuickMenu(false); act(); }}
+              className="flex min-h-[44px] w-full items-center gap-3 rounded px-3 text-left text-sm text-heading hover:bg-subtle">
+              <Icon size={16} aria-hidden className="text-muted" /> {label}
             </button>
-          )}
-          {onNavigateToFlashcards && (
-            <button
-              onClick={() => {
-                setShowQuickMenu(false);
-                onNavigateToFlashcards();
-              }}
-              className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-primary-light flex items-center gap-2 transition-colors text-primary"
-            >
-              <Layers className="w-3.5 h-3.5 text-primary" />
-              <span>Review flashcards</span>
-            </button>
-          )}
-          <button
-            onClick={() => {
-              setShowQuickMenu(false);
-              setShowSettings(true);
-            }}
-            className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-subtle flex items-center gap-2 transition-colors border-t border-line text-muted mt-1"
-          >
-            <Settings className="w-3.5 h-3.5 text-muted" />
-            <span>Companion settings</span>
-          </button>
+          ))}
         </div>
       )}
 

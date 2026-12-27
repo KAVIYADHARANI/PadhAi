@@ -1,10 +1,10 @@
 /**
- * Camera status badge and its small panel: camera on or off, and Screen or Book/Notes.
+ * Camera button and its small panel: camera on or off, and Screen or Book/Notes.
  * The camera is opt-in and frames never leave the browser.
  */
 
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, CameraOff, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, Camera, CameraOff, RotateCcw, X } from "lucide-react";
 import { Dialog } from "../ui";
 import { focusEvaluator, FocusState } from "../../buddy/focusEvaluator";
 import { signalManager } from "../../buddy/signalManager";
@@ -12,8 +12,8 @@ import { CameraState } from "../../buddy/types";
 
 interface CameraMonitorProps {
   className?: string;
-  /** Show the badge only while the camera is on. */
-  onlyWhenOn?: boolean;
+  /** Only a small dot, and only while the camera is on. */
+  dotOnly?: boolean;
 }
 
 const MODES = [
@@ -21,7 +21,7 @@ const MODES = [
   { id: "book_notes", label: "Book / Notes" },
 ] as const;
 
-export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "", onlyWhenOn = false }) => {
+export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "", dotOnly = false }) => {
   const [cameraState, setCameraState] = useState<CameraState>(signalManager.getState());
   const [focusState, setFocusState] = useState<FocusState>(focusEvaluator.getState());
   const [showDrawer, setShowDrawer] = useState(false);
@@ -49,83 +49,28 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "", on
     else await signalManager.start();
   };
 
-  if (onlyWhenOn && !cameraState.isEnabled) return null;
+  const [status, dot] = !cameraState.isEnabled ? ["Camera Off", ""]
+    : focusState === "looking_away" ? ["Looking Away", "bg-warning"]
+    : focusState === "drowsy" ? ["Drowsiness Alert", "bg-error"]
+    : cameraState.isLowQuality || focusState === "uncertain" ? ["Low Light (Presence)", "bg-warning"]
+    : ["Sensor Active", "bg-success"];
+
+  if (dotOnly) {
+    // The camera is never on without a sign of it.
+    return cameraState.isEnabled ? (
+      <span role="img" aria-label={`Camera on: ${status}`} title={`Camera on: ${status}`} className={`h-3 w-3 rounded-full ring-2 ring-surface ${dot} ${className}`} />
+    ) : null;
+  }
 
   return (
     <div className={`relative ${className}`}>
-      {/* Always-visible camera status */}
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setShowDrawer(true)}
-          className={`group flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium transition cursor-pointer select-none ${
-            !cameraState.isEnabled
-              ? "bg-surface text-muted border-line hover:bg-subtle hover:text-heading"
-              : focusState === "looking_away"
-              ? "bg-warning-light text-warning border-warning/30 hover:opacity-90"
-              : focusState === "drowsy"
-              ? "bg-error-light text-error border-error/30 hover:opacity-90"
-              : cameraState.isLowQuality || focusState === "uncertain"
-              ? "bg-warning-light text-warning border-warning/30 hover:opacity-90"
-              : "bg-subtle text-secondary border-line hover:opacity-90"
-          }`}
-          title="Camera settings"
-        >
-          {!cameraState.isEnabled ? (
-            <>
-              <CameraOff className="w-3.5 h-3.5 text-muted" />
-              <span className="max-md:sr-only">Camera Off</span>
-            </>
-          ) : focusState === "looking_away" ? (
-            <>
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-warning opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-warning"></span>
-              </span>
-              <span className="max-md:sr-only">Looking Away</span>
-            </>
-          ) : focusState === "drowsy" ? (
-            <>
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-error opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-error"></span>
-              </span>
-              <span className="max-md:sr-only">Drowsiness Alert</span>
-            </>
-          ) : cameraState.isLowQuality || focusState === "uncertain" ? (
-            <>
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-warning opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-warning"></span>
-              </span>
-              <span className="truncate max-w-[120px] max-md:sr-only">Low Light (Presence)</span>
-            </>
-          ) : (
-            <>
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-success"></span>
-              </span>
-              <span className="max-md:sr-only">Sensor Active</span>
-            </>
-          )}
-        </button>
+      <button type="button" onClick={() => setShowDrawer(true)} className="btn relative px-0 text-muted hover:text-heading" title={`Camera settings: ${status}`}>
+        {cameraState.isEnabled ? <Camera size={20} aria-hidden /> : <CameraOff size={20} aria-hidden />}
+        {dot && <span aria-hidden className={`absolute right-2 top-2 h-2 w-2 rounded-full ${dot}`} />}
+        <span className="sr-only">{status}</span>
+      </button>
 
-        {/* Quick turn-off button when active */}
-        {cameraState.isEnabled && (
-          <button
-            type="button"
-            onClick={handleToggleCamera}
-            className="p-1.5 rounded-xl bg-surface text-muted hover:text-error hover:bg-error-light border border-line transition"
-            title="Turn camera sensor off instantly"
-          >
-            <CameraOff className="w-3.5 h-3.5" />
-          </button>
-        )}
-      </div>
-
-      {/* Responsive Right-Side Drawer with Backdrop */}
-      {showDrawer && (
+            {showDrawer && (
         <Dialog label="Camera" onClose={() => setShowDrawer(false)} className="max-w-xs space-y-4">
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-lg">Camera</h3>
