@@ -507,7 +507,7 @@ export const api = {
     courseId: number,
     topicId?: number | null
   ): Promise<FlashcardListResponse> {
-    const url = topicId
+    const url = topicId != null
       ? `/api/flashcards?course_id=${courseId}&topic_id=${topicId}`
       : `/api/flashcards?course_id=${courseId}`;
     return request<FlashcardListResponse>(url);

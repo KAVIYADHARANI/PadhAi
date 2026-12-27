@@ -11,8 +11,8 @@ import { speechService, useMuted, useSpeechRecognition } from "../services/voice
 import type { BuddyState, QuizEvent } from "../buddy/types";
 import { useActiveReminder } from "../hooks/useActiveReminder";
 import { Tutor } from "./tutor/Tutor";
-import { navigate } from "../router";
 import { CameraMonitor } from "./buddy/CameraMonitor";
+import { FlashcardsView } from "./FlashcardsView";
 import { QuizView } from "./QuizView";
 import { Dialog, ErrorNote } from "./ui";
 import { MicButton, MuteButton, VoiceStatus } from "./VoiceInput";
@@ -40,7 +40,7 @@ interface LessonViewProps {
   onQuizEvent?: (event: QuizEvent) => void;
 }
 
-type Panel = "lesson" | "quiz" | "resources" | "videos" | "exercises" | "reflection";
+type Panel = "lesson" | "quiz" | "flashcards" | "resources" | "videos" | "exercises" | "reflection";
 
 const QUICK_PROMPTS = [
   "Explain this like I'm a beginner",
@@ -422,6 +422,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
         {([
           ["lesson", "Lesson", 0],
           ["quiz", "Topic quiz", 0],
+          ["flashcards", "Topic flashcards", 0],
           ["exercises", "Practice Exercises", content?.exercises.length],
           ["resources", "Web Docs", lesson?.web_resources.length],
           ["videos", "Video Tutorials", lesson?.youtube_resources.length],
@@ -432,9 +433,6 @@ export const LessonView: React.FC<LessonViewProps> = ({
             {label}{count ? ` (${count})` : ""}
           </button>
         ))}
-        <button type="button" className="btn px-3 text-sm text-muted hover:bg-subtle" onClick={() => navigate({ name: "course", courseId: course.id, tab: "flashcards" })}>
-          Flashcards
-        </button>
         <button type="button" className="btn ml-auto px-3 text-sm text-muted hover:bg-subtle" onClick={handleRegenerateLesson} disabled={generating} title="Write these notes again">
           <RefreshCw size={16} aria-hidden className={generating ? "animate-spin" : ""} /> {generating ? "Regenerating..." : "Regenerate Notes"}
         </button>
@@ -655,8 +653,9 @@ export const LessonView: React.FC<LessonViewProps> = ({
               </div>
             )}
 
-      {/* A plan can outlive its topic (topics extracted again); 0 matches none, and the quiz says so. */}
+      {/* A plan can outlive its topic (topics extracted again); 0 matches none, and both screens say so. */}
       {ready && panel === "quiz" && <QuizView courseId={course.id} topicId={roadmapItem.topic_id ?? 0} onQuizEvent={onQuizEvent} />}
+      {ready && panel === "flashcards" && <FlashcardsView courseId={course.id} topicId={roadmapItem.topic_id ?? 0} onNavigateToQuiz={() => setPanel("quiz")} />}
 
       {/* Tab 3: Curated Web Resources */}
       {ready && lesson && panel === "resources" && (

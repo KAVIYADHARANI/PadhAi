@@ -14,6 +14,8 @@ vi.mock("../services/api", () => ({
     getLessonProgress: vi.fn(),
     updateLessonProgress: vi.fn(),
     sendLessonChatMessage: vi.fn(),
+    getCourseFlashcards: vi.fn(),
+    getDueFlashcards: vi.fn(),
   },
   ApiError: class ApiError extends Error {
     status: number;
@@ -470,10 +472,17 @@ describe("LessonView Component", () => {
     expect(window.location.hash).toBe(hash);
   });
 
-  it("opens the course's flashcards from inside a lesson", async () => {
+  it("has flashcards on this lesson's topic only, without leaving the lesson", async () => {
+    vi.mocked(api.getCourseTopics).mockResolvedValue([{ id: 101, course_id: 1, name: "Vector Spaces" }, { id: 102, course_id: 1, name: "Matrices" }]);
+    vi.mocked(api.getCourseFlashcards).mockResolvedValue({ cards: [], total_count: 0, due_count: 0 });
+    vi.mocked(api.getDueFlashcards).mockResolvedValue([]);
+    const hash = window.location.hash;
     render(<LessonView course={mockCourse} roadmapItem={mockRoadmapItem} taskId="d1_t1" onBackToRoadmap={vi.fn()} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Flashcards" }));
-    expect(window.location.hash).toBe(`#/course/${mockCourse.id}/flashcards`);
-    window.location.hash = "";
+    fireEvent.click(await screen.findByRole("button", { name: "Topic flashcards" }));
+    expect(await screen.findByRole("heading", { name: "Flashcards on Vector Spaces" })).toBeInTheDocument();
+    expect(screen.queryByText("Matrices")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Take a Quiz" }));
+    expect(await screen.findByRole("heading", { name: "Quiz on Vector Spaces" })).toBeInTheDocument();
+    expect(window.location.hash).toBe(hash);
   });
 });

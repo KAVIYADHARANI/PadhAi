@@ -153,6 +153,38 @@ describe("FlashcardsView Component", () => {
     expect(await screen.findByText(/Reps: 7/)).toBeInTheDocument();
   });
 
+  it("reviews only the chosen topic's cards, also after the last one", async () => {
+    const other: Flashcard = { ...mockCards[1], id: 103, topic_id: 2, front: "What is a subnet?" };
+    vi.mocked(api.getDueFlashcards).mockResolvedValue([other, mockCards[0]]);
+    vi.mocked(api.reviewFlashcard).mockResolvedValue({
+      card: mockCards[0], new_interval_days: 1, new_ease_factor: 2.6, next_due_date: mockCards[0].due_date,
+    });
+    render(<FlashcardsView courseId={1} topicId={1} />);
+
+    expect(await screen.findByText("Card 1 of 1 Due")).toBeInTheDocument();
+    expect(screen.getByText("What is virtual memory?")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Flashcards on Operating Systems" })).toBeInTheDocument();
+    expect(screen.queryByText("All Topics")).not.toBeInTheDocument();
+    expect(screen.queryByText("Networking")).not.toBeInTheDocument();
+    expect(api.getCourseFlashcards).toHaveBeenCalledWith(1, 1);
+
+    vi.mocked(api.getDueFlashcards).mockResolvedValue([other]);
+    fireEvent.click(screen.getByRole("button", { name: /Reveal Answer/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Perfect/i }));
+    expect(await screen.findByText("All caught up on reviews!")).toBeInTheDocument();
+    expect(screen.getByText("Review Due (0)")).toBeInTheDocument();
+
+    vi.mocked(api.generateFlashcards).mockResolvedValue([]);
+    fireEvent.click(screen.getByText("Generate Cards"));
+    await waitFor(() => expect(api.generateFlashcards).toHaveBeenCalledWith(1, 1, 5));
+  });
+
+  it("says so when the lesson's topic no longer exists, and offers no cards", async () => {
+    render(<FlashcardsView courseId={1} topicId={0} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/topic is no longer in your course/);
+    expect(screen.queryByText("Generate Cards")).not.toBeInTheDocument();
+  });
+
   it("triggers AI flashcard generation", async () => {
     const generatedCard: Flashcard = {
       id: 103,

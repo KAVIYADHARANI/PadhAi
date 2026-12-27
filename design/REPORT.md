@@ -21,7 +21,6 @@ These replace anything above that says otherwise.
 - Full-width top bar. Sign out and "Privacy & delete account" are in the account menu.
 - The dashboard banner at the top shows what to study next and can open today's unfinished lesson. This is chosen by code, with no AI call.
 - The tutor waits in the bottom corner, in one square card. On the dashboard you can type a question there; code picks the course by matching course and topic names, then that course's chat answers. If nothing matches it asks the next course and says so.
-- Quiz and Flashcards can be opened from inside a lesson.
 - Lesson ask box and Back/Next sit under the board. Suggested questions show as buttons.
 - In lessons you drag the line between the tutor and the board to resize them, and there is a "Full screen study" mode.
 - The tutor hops, sways and jumps with what is happening, and correct answers get confetti. All of it stops with reduced motion.
@@ -71,16 +70,18 @@ All are in `frontend/src/buddy/engine.ts`, each with tests that failed first.
 - **Strict and kind reactions**, only while the camera is on: she frowns when the student leaves the frame or looks away for 8 seconds and stays so until they are back, and comforts them when they might be tired. She is never strict during a break. The frown is the idle picture with the brows, eyelids and mouth redrawn (`strict.webp`). She speaks aloud only when the student leaves the frame, unless she is muted or something is already being read aloud.
 
 - **Two separate quizzes:** "Topic quiz" inside a lesson asks 5 questions on that lesson's topic only, without leaving the lesson. "Whole subject quiz" under Practise asks one question from every topic (backend: `generate_course_quiz` in `backend/app/ai/quiz/quiz_gen.py`). The topic list on the Practise page is gone; Progress and the chat can still open a quiz on one topic.
+- **Topic flashcards** inside a lesson: review, browse and generate only that lesson's topic, without leaving the lesson. Practise still has the whole subject's flashcards. Fixed with it: choosing a topic there did not filter the review pile. The test of the lesson's link to the course flashcards was replaced.
+- **Next AI model:** a model that is over its limit was already left at once for the next one. Now a request that a model refuses, for example because it is too long, also moves on at once instead of being sent to the same model two more times. Tested with fake provider replies, not a real limit.
 - **Mute** is also inside lessons and is remembered after a reload. While she is muted, Listen and Read aloud are disabled.
 
 ## Checks run
 
 | Check | Result |
 |---|---|
-| `npm test` | 258 of 258 pass (179 before the work) |
+| `npm test` | 260 of 260 pass (179 before the work) |
 | `npm run lint`, `npm run build` | pass; the large-chunk warning from before is still there (main JS 946 kB) |
 | Brand lint | pass |
-| Backend tests and ruff | 465 pass; ruff passes |
+| Backend tests and ruff | 468 pass; ruff passes |
 | Tutor card on home, study plan and chat at 390, 820, 1280 and 1440 | same size and place, she is centred in it, no horizontal scroll; page margins equal at 1280 and 1440 |
 | Strict and kind reactions on the study plan and in a lesson at 390 and 1440, light and dark | shown, by sending the reminder in code, not with a real camera |
 | Round 2: dashboard, study plan, lesson, quiz and tutor chat at 390, 820 and 1440, light and dark (66 screens) | no horizontal scroll |

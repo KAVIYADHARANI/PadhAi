@@ -14,9 +14,12 @@ import {
 import { MASCOT_NAME } from "../brand";
 import { api } from "../services/api";
 import { Flashcard, Topic } from "../types";
+import { ErrorNote } from "./ui";
 
 interface FlashcardsViewProps {
   courseId: number;
+  /** Only this topic, with no way to pick another; used inside a lesson. */
+  topicId?: number;
   initialTopicId?: number | null;
   onNavigateToQuiz?: () => void;
 }
@@ -34,12 +37,14 @@ const QUALITY_RATINGS = [
 
 export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
   courseId,
+  topicId,
   initialTopicId = null,
   onNavigateToQuiz,
 }) => {
   const [mode, setMode] = useState<ViewMode>("review");
   const [topics, setTopics] = useState<Topic[]>([]);
-  const [selectedTopicId, setSelectedTopicId] = useState<number | null>(initialTopicId);
+  const [pickedTopicId, setSelectedTopicId] = useState<number | null>(initialTopicId);
+  const selectedTopicId = topicId ?? pickedTopicId;
   const [allCards, setAllCards] = useState<Flashcard[]>([]);
   const [dueCards, setDueCards] = useState<Flashcard[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
@@ -57,6 +62,11 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  const loadDueCards = useCallback(async () => {
+    const cards = await api.getDueFlashcards(courseId);
+    return selectedTopicId === null ? cards : cards.filter((c) => c.topic_id === selectedTopicId);
+  }, [courseId, selectedTopicId]);
+
   // Load topics and cards
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -65,7 +75,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       const [topicsRes, listRes, dueRes] = await Promise.all([
         api.getCourseTopics(courseId),
         api.getCourseFlashcards(courseId, selectedTopicId),
-        api.getDueFlashcards(courseId),
+        loadDueCards(),
       ]);
       setTopics(topicsRes);
       setAllCards(listRes.cards);
@@ -79,7 +89,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [courseId, selectedTopicId]);
+  }, [courseId, selectedTopicId, loadDueCards]);
 
   useEffect(() => {
     loadData();
@@ -121,7 +131,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
         setIsFlipped(false);
       } else {
         // Refresh due deck upon finishing
-        const updatedDue = await api.getDueFlashcards(courseId);
+        const updatedDue = await loadDueCards();
         setDueCards(updatedDue);
         setDueCount(updatedDue.length);
         setCurrentCardIndex(0);
@@ -146,15 +156,20 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
   };
 
   const activeCard = dueCards[currentCardIndex];
+  const topic = topics.find((t) => t.id === topicId);
+
+  if (topicId !== undefined && !loading && !error && !topic) {
+    return <ErrorNote message="This topic is no longer in your course. Make the study plan again to get flashcards for it." />;
+  }
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Top Header & Mode Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-line">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-2 border-b border-line">
         <div>
           <h2 className="text-xl font-bold text-heading flex items-center gap-2.5">
             <Layers className="w-5 h-5 text-primary" />
-            <span>Spaced Repetition Flashcards</span>
+            <span>{topic ? `Flashcards on ${topic.name}` : "Spaced Repetition Flashcards"}</span>
           </h2>
           <p className="text-xs text-muted mt-0.5">
             Cards come back just before you are likely to forget them.
@@ -219,32 +234,34 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       )}
 
       {/* Topic Filter Row */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
-        <span className="text-muted font-medium shrink-0">Topic:</span>
-        <button
-          onClick={() => setSelectedTopicId(null)}
-          className={`px-3 py-1 rounded-pill border shrink-0 transition text-xs ${
-            selectedTopicId === null
-              ? "bg-primary-light border-primary text-primary font-semibold"
-              : "bg-surface border-line text-muted hover:text-heading"
-          }`}
-        >
-          All Topics
-        </button>
-        {topics.map((t) => (
+      {topicId === undefined && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+          <span className="text-muted font-medium shrink-0">Topic:</span>
           <button
-            key={t.id}
-            onClick={() => setSelectedTopicId(t.id)}
+            onClick={() => setSelectedTopicId(null)}
             className={`px-3 py-1 rounded-pill border shrink-0 transition text-xs ${
-              selectedTopicId === t.id
+              selectedTopicId === null
                 ? "bg-primary-light border-primary text-primary font-semibold"
                 : "bg-surface border-line text-muted hover:text-heading"
             }`}
           >
-            {t.name}
+            All Topics
           </button>
-        ))}
-      </div>
+          {topics.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setSelectedTopicId(t.id)}
+              className={`px-3 py-1 rounded-pill border shrink-0 transition text-xs ${
+                selectedTopicId === t.id
+                  ? "bg-primary-light border-primary text-primary font-semibold"
+                  : "bg-surface border-line text-muted hover:text-heading"
+              }`}
+            >
+              {t.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Loading State */}
       {loading ? (
@@ -343,7 +360,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
               </div>
               <h3 className="text-lg font-bold text-heading">All caught up on reviews!</h3>
               <p className="text-xs text-muted leading-relaxed">
-                You have reviewed all due cards for this course. {MASCOT_NAME} recommends testing your recall
+                You have reviewed all due cards for this {selectedTopicId === null ? "course" : "topic"}. {MASCOT_NAME} recommends testing your recall
                 with a practice quiz or generating new flashcards for upcoming roadmap tasks.
               </p>
               {sessionCompletedCount > 0 && (

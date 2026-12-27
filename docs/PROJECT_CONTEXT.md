@@ -48,7 +48,7 @@ This example uses the test PDF from the browser run on 2026-12-12 (3 pages of st
 3. **Upload notes.** They upload the PDF. The app reads the text of each page, cuts it into pieces ("chunks"), turns each chunk into a list of numbers that captures its meaning ("embedding"), and groups chunks into topics. The PDF was ready in 11.5 s.
 4. **Ask questions.** They ask "What is photosynthesis?". The app finds the most relevant chunks, sends them with the question to an AI model, checks that the page numbers in the answer are real, and shows the answer with its sources. They ask in Tanglish ("Photosynthesis na enna? Simple ah sollu") and get an answer too. They ask "Who won the 2011 cricket world cup?" and the app says the notes do not cover it.
 5. **Practice.** They take a 5-question quiz on a lesson's topic, or a quiz on the whole subject with one question from every topic. Each answer updates their "mastery" score for that topic. Topics below 60% become "weak topics".
-6. **Review.** They make flashcards. A spaced-repetition rule (SM-2) decides when each card comes back.
+6. **Review.** They make flashcards, for the whole subject or for a lesson's topic. A spaced-repetition rule (SM-2) decides when each card comes back.
 7. **Plan.** They generate a day-by-day study plan. Weak topics come first. Each task can open a lesson with notes, exercises and web links.
 8. **Study with the buddy.** A Pomodoro timer and the mascot Parama-AI keep them company. If they turn on the camera, the browser estimates focus and tiredness and the buddy suggests a break. Only numbers (for example, average focus) are saved.
 9. **See progress.** The dashboard shows due cards, a 7-day focus trend, a streak and topic mastery. A weekly recap summarises their week.
@@ -437,6 +437,7 @@ File: `backend/app/core/quota.py`.
 
 - Providers are tried in the order of `LLM_CHAIN`. The default order is `groq, openrouter, cerebras, google`; only providers with a key are used.
 - Failed calls are retried (`LLM_MAX_RETRIES=2`, with a short random back-off). An empty reply counts as a failed call.
+- The next provider is tried at once, without a retry, when a provider is over its limit or out of credit (HTTP 429, 402; other keys of that provider first) or refuses the request, for example because it is too long for the model (HTTP 400, 413, 422). Broken JSON from Groq (`json_validate_failed`) is retried.
 - Groq `gpt-oss` models think before they write, and that uses up the output limit. `GPT_OSS_REASONING_EFFORT` (default `low`) keeps it short.
 - OpenRouter sets credit aside for the longest possible reply and answers HTTP 402 if the balance is too small. `OPENROUTER_MAX_TOKENS` (default 4096) limits the reply.
 - When the smart model of every provider fails, the fast model answers (`LLM_SMART_FALLS_BACK_TO_FAST`, on by default). Groq counts its limits per model, so this often works when `gpt-oss-120b` is over its limit. The answer can be weaker. The Paper 1 script turns this off.
