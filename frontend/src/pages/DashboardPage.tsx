@@ -133,7 +133,28 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
           </button>
         </div>
       ) : (
-        // The teacher waits in the corner and says what to do next.
+        <>
+        <section className="space-y-3 rounded-lg bg-tutor-stage p-4 text-center sm:p-6 sm:text-left">
+          <h1 className="text-2xl md:text-3xl">Carry on with {next.name}</h1>
+          <p>
+            {weakest && weakest.course_id === next.id
+              ? `Your weakest topic there is ${weakest.topic}, at ${Math.round(weakest.mastery_pct)}%.`
+              : "Open it to see today's lesson."}
+            {summary && summary.due_cards > 0 ? ` Cards due for review: ${summary.due_cards}.` : ""}
+          </p>
+          {plan?.task && <p className="text-sm font-bold text-heading">Today: {plan.task}</p>}
+          {plan?.error && <p role="alert" className="text-sm text-error">Your study plan could not be loaded: {plan.error}</p>}
+          {plan?.taskId ? (
+            <button type="button" className="btn-primary" onClick={() => navigate({ name: "lesson", courseId: next.id, itemId: plan.itemId!, taskId: plan.taskId! })}>
+              Start today's lesson <ArrowRight size={20} aria-hidden />
+            </button>
+          ) : (
+            <button type="button" className="btn-primary" onClick={() => onSelectCourse(next)}>
+              Open {next.name} <ArrowRight size={20} aria-hidden />
+            </button>
+          )}
+        </section>
+        {/* The teacher waits in the corner, ready for a question. */}
         <div className="fixed bottom-2 right-2 z-40 flex max-w-[calc(100vw-1rem)] flex-col items-end gap-1">
           {asked && (
             <>
@@ -155,28 +176,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
           )}
           {!asked && bubble && (
             <section className="relative w-72 max-w-full space-y-2 rounded-lg border border-control-border bg-surface p-4 shadow-3">
-              <button type="button" className="btn absolute right-0 top-0 text-muted" onClick={() => setBubble(false)} aria-label="Hide suggestion">
+              <button type="button" className="btn absolute right-0 top-0 text-muted" onClick={() => setBubble(false)} aria-label="Hide question box">
                 <X size={16} aria-hidden />
               </button>
-              <h1 className="pr-10 text-lg">Carry on with {next.name}</h1>
-              <p className="text-sm">
-                {weakest && weakest.course_id === next.id
-                  ? `Your weakest topic there is ${weakest.topic}, at ${Math.round(weakest.mastery_pct)}%.`
-                  : "Open it to see today's lesson."}
-                {summary && summary.due_cards > 0 ? ` Cards due for review: ${summary.due_cards}.` : ""}
-              </p>
-              {plan?.task && <p className="text-sm font-bold text-heading">Today: {plan.task}</p>}
-              {plan?.error && <p role="alert" className="text-sm text-error">Your study plan could not be loaded: {plan.error}</p>}
-              {plan?.taskId ? (
-                <button type="button" className="btn-primary" onClick={() => navigate({ name: "lesson", courseId: next.id, itemId: plan.itemId!, taskId: plan.taskId! })}>
-                  Start today's lesson <ArrowRight size={20} aria-hidden />
-                </button>
-              ) : (
-                <button type="button" className="btn-primary" onClick={() => onSelectCourse(next)}>
-                  Open {next.name} <ArrowRight size={20} aria-hidden />
-                </button>
-              )}
-              <form className="flex gap-2 border-t border-line pt-2" onSubmit={(e) => { e.preventDefault(); ask(next); }}>
+              <form className="flex gap-2 pr-9" onSubmit={(e) => { e.preventDefault(); ask(next); }}>
                 <input aria-label="Ask me anything" placeholder="Ask me anything…" value={question} disabled={finding}
                   onChange={(e) => setQuestion(e.target.value)} className="field min-w-0 flex-1 rounded-full text-sm" />
                 <button type="submit" className="btn-quiet" disabled={finding || !question.trim()}>{finding ? "Finding…" : "Ask"}</button>
@@ -184,8 +187,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
               {askError && <p role="alert" className="text-sm text-error">{askError}</p>}
             </section>
           )}
-          {!asked && <Tutor onTap={() => setBubble(!bubble)} ariaLabel="What should I study next?" className="h-28 w-28 sm:h-44 sm:w-44" />}
+          {!asked && <Tutor onTap={() => setBubble(!bubble)} ariaLabel="Ask a question" className="h-28 w-28 sm:h-44 sm:w-44" />}
         </div>
+        </>
       )}
 
       {!loading && (

@@ -19,14 +19,17 @@ Audit items C1, C2, H1 to H14 and the Medium items are addressed, with the excep
 These replace anything above that says otherwise.
 
 - Full-width top bar. Sign out and "Privacy & delete account" are in the account menu.
-- The tutor waits in the bottom corner. On the dashboard she shows what to study next and can open today's unfinished lesson. This is chosen by code, with no AI call.
+- The dashboard banner at the top shows what to study next and can open today's unfinished lesson. This is chosen by code, with no AI call.
+- The tutor waits in the bottom corner. On the dashboard you can type a question there; code picks the course by matching course and topic names, then that course's chat answers. If nothing matches it asks the next course and says so.
+- Quiz and Flashcards can be opened from inside a lesson. The quiz start button is inside the chosen topic's box.
+- Lesson ask box and Back/Next sit under the board. Suggested questions show as buttons.
 - In lessons you drag the line between the tutor and the board to resize them, and there is a "Full screen study" mode.
 - The tutor hops, sways and jumps with what is happening, and correct answers get confetti. All of it stops with reduced motion.
 - The camera panel has only on/off and Screen or Book / Notes. **Removed:** the privacy text (one line remains, "Video stays on this device."), Presence Only and Camera Off modes, spoken focus reminder switches, test alerts, live signals and the recorder. A saved "spoken reminders on" setting is now ignored.
 - The camera now stops when you leave a course.
 - Tamil-English slang is read with an Indian English voice, Tamil script with a Tamil one, if the browser has them. Not heard by ear.
 - Tests changed with these: the camera panel tests, the top bar test and one title in `BuddyMascot.test.tsx`. The voice reminder toggle test was replaced by a study mode test.
-- Now 207 tests pass; lint and build pass.
+- Now 212 tests pass; lint and build pass.
 
 Asked for and **not built**, because it needs a backend change: one teacher that knows every subject and understands any request typed or spoken (for example "Mam, inniku naan enna padikanum?") and then plans and navigates.
 
