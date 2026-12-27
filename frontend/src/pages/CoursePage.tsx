@@ -94,8 +94,8 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
 
   const [tutorOpen, setTutorOpen] = useTutorOpen();
   const [chatOpen, setChatOpen] = useState(false);
-  // Wide screens keep a free column for her; elsewhere the last content can scroll clear of her.
-  const room = chatOpen ? "pb-[90vh] sm:pb-[42rem] xl:pb-24 xl:pr-[26rem]" : tutorOpen ? "pb-96 xl:pb-24 xl:pr-64" : "pb-24";
+  // Wide screens keep equal room on both sides, so the page stays centred; elsewhere the last content can scroll clear of her.
+  const room = chatOpen ? "pb-[90vh] sm:pb-[42rem] xl:pb-24 xl:pr-[26rem]" : tutorOpen ? "pb-96 xl:px-64 xl:pb-24" : "pb-32 xl:px-32";
 
   return (
     <div className={onLesson ? "" : room}>

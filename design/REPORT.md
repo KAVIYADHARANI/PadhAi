@@ -20,7 +20,7 @@ These replace anything above that says otherwise.
 
 - Full-width top bar. Sign out and "Privacy & delete account" are in the account menu.
 - The dashboard banner at the top shows what to study next and can open today's unfinished lesson. This is chosen by code, with no AI call.
-- The tutor waits in the bottom corner (on phones and tablets as a small button). On the dashboard you can type a question there; code picks the course by matching course and topic names, then that course's chat answers. If nothing matches it asks the next course and says so.
+- The tutor waits in the bottom corner (on phones and tablets as a small figure). On the dashboard you can type a question there; code picks the course by matching course and topic names, then that course's chat answers. If nothing matches it asks the next course and says so.
 - Quiz and Flashcards can be opened from inside a lesson. The quiz start button is inside the chosen topic's box.
 - Lesson ask box and Back/Next sit under the board. Suggested questions show as buttons.
 - In lessons you drag the line between the tutor and the board to resize them, and there is a "Full screen study" mode.
@@ -30,7 +30,7 @@ These replace anything above that says otherwise.
 - Tamil-English slang is read with an Indian English voice, Tamil script with a Tamil one, if the browser has them. Not heard by ear.
 - Tests changed with these: the camera panel tests, the top bar test and one title in `BuddyMascot.test.tsx`. The voice reminder toggle test was replaced by a study mode test.
 - The Ask tab was removed: questions go to the tutor (home box, tap on a course page) or the lesson box. Old `/chat` links open Today. Gone from the UI with it: tone picker, Integrity Mode switch (the tutor chat always keeps it on) and Auto-Read.
-- The home, lesson and tutor chat question boxes have a microphone button. Not tried with a real microphone.
+- The home, lesson and tutor chat question boxes have the microphone on the left and send on the right, inside the box. Not tried with a real microphone.
 - Fixed: the tutor's speech bubble ran off the right edge of course pages.
 
 Asked for and **not built**, because it needs a backend change: one teacher that knows every subject and understands any request typed or spoken (for example "Mam, inniku naan enna padikanum?") and then plans and navigates.
@@ -40,7 +40,7 @@ Asked for and **not built**, because it needs a backend change: one teacher that
 One commit per item.
 
 1. **Sources and clear conversation** are back, in the tutor chat. A page marker or source opens its excerpt as plain text. "Clear conversation" asks first and shows a failure. `ChatView.tsx` is deleted.
-2. **The tutor no longer covers content.** From 1280 px wide she has her own free column. Below that she starts as a small button, and the page can scroll clear of her when she is open. The student's choice is remembered, separately for wide and small screens. On phones and tablets an open chat is a panel over the page until it is closed.
+2. **The tutor no longer covers content.** From 1280 px wide the page keeps equal room on both sides, so it stays centred beside her. Below that she starts as a small figure, and the page can scroll clear of her when she is open. The student's choice is remembered, separately for wide and small screens. On wide screens the page moves left while her chat is open. On phones and tablets an open chat is a panel over the page until it is closed.
 3. **Phone lesson:** one scrolling row of tabs and one row for the tutor. Text starts at 240 px, 28% of an 844 px screen.
 4. **Quiz answers** say "Correct answer" (green) and "Your answer". The chunk number is hidden.
 5. **Voice input** listens in Indian English by default, with Tamil as a remembered choice for every question box. The comment in `voice.ts` is corrected, the privacy page has a microphone section, and a short note shows before first use.

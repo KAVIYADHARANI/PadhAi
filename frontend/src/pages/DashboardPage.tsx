@@ -124,8 +124,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
   const emptyBox = "rounded border border-dashed border-line bg-subtle p-4 text-muted";
 
   return (
-    // Wide screens keep a free column for her; elsewhere the last content can scroll clear of her.
-    <div className={error || (!loading && !courses.length) ? "pb-24" : asked ? "pb-[90vh] sm:pb-[42rem] xl:pb-24 xl:pr-[26rem]" : open ? "pb-80 xl:pb-24 xl:pr-[21rem]" : "pb-24"}>
+    // Wide screens keep equal room on both sides, so the page stays centred; elsewhere the last content can scroll clear of her.
+    <div className={error || (!loading && !courses.length) ? "pb-24" : asked ? "pb-[90vh] sm:pb-[42rem] xl:pb-24 xl:pr-[26rem]" : open ? "pb-80 xl:px-64 xl:pb-24" : "pb-32"}>
     <div className="mx-auto max-w-5xl space-y-6 px-3 pt-6 sm:px-6">
       {loading ? (
         <div role="status" className="space-y-4">
@@ -189,12 +189,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
               />
             </>
           )}
-          {/* One square card around her and the question box; closed, a small button. */}
+          {/* One square card around her and the question box; closed, only her. */}
           {!asked && !open && (
-            <Tutor size="head" onTap={() => setOpen(true)} ariaLabel="Ask a question" className="h-16 w-16 border border-control-border shadow-3" />
+            <Tutor onTap={() => setOpen(true)} ariaLabel="Ask a question" className="h-20 w-20 sm:h-28 sm:w-28" />
           )}
           {!asked && open && (
-            <div className="relative flex w-80 max-w-full flex-col items-center gap-2 rounded-lg border border-control-border bg-surface p-3 shadow-3">
+            <div className="relative flex w-60 max-w-full flex-col items-center gap-2 rounded-lg border border-control-border bg-surface p-3 shadow-3">
               <button type="button" className="btn absolute right-0 top-0 text-muted" onClick={() => setOpen(false)} aria-label="Hide question box">
                 <X size={16} aria-hidden />
               </button>

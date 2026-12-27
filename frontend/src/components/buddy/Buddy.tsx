@@ -194,15 +194,7 @@ export const Buddy: React.FC<BuddyProps> = ({
   return (
     <div className={`relative flex flex-col items-center select-none ${className}`}>
       {collapsed ? (
-        <button
-          type="button"
-          onClick={() => onCollapsedChange?.(false)}
-          className="flex w-16 flex-col items-center rounded-lg border border-control-border bg-surface p-1 text-sm font-bold text-heading shadow-3"
-          aria-label={`Open ${MASCOT_NAME}`}
-        >
-          <Tutor size="head" state={snapshot.state} className="h-12 w-12" />
-          <span title={statusTimer}>{statusTimer.split(" ")[1]}</span>
-        </button>
+        <Tutor state={snapshot.state} onTap={() => onCollapsedChange?.(false)} title={statusTimer} ariaLabel={`Open ${MASCOT_NAME}`} className="h-20 w-20 sm:h-28 sm:w-28" />
       ) : (
         <>
           {/* Floating Minimize Button */}
