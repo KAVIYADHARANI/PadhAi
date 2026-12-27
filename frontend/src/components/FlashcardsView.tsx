@@ -74,8 +74,8 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       setDueCards(dueRes);
       setCurrentCardIndex(0);
       setIsFlipped(false);
-    } catch {
-      setError("Failed to load flashcards. Please try again.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to load flashcards. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -98,8 +98,8 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       } else {
         setSuccessMessage("All key concepts for this topic already have flashcards.");
       }
-    } catch {
-      setError("Failed to generate flashcards. Please check document chunks.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to generate flashcards.");
     } finally {
       setGenerating(false);
     }
@@ -127,8 +127,8 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
         setCurrentCardIndex(0);
         setIsFlipped(false);
       }
-    } catch {
-      setError("Failed to record card review. Please try again.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to record card review. Please try again.");
     } finally {
       setIsSubmittingReview(false);
     }
@@ -140,8 +140,8 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       setAllCards((prev) => prev.filter((c) => c.id !== cardId));
       setDueCards((prev) => prev.filter((c) => c.id !== cardId));
       setTotalCount((prev) => Math.max(0, prev - 1));
-    } catch {
-      setError("Failed to delete flashcard.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to delete flashcard.");
     }
   };
 
@@ -157,7 +157,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
             <span>Spaced Repetition Flashcards</span>
           </h2>
           <p className="text-xs text-muted mt-0.5">
-            Powered by the SM-2 learning algorithm for optimal active recall and retention.
+            Cards come back just before you are likely to forget them.
           </p>
         </div>
 
@@ -165,7 +165,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
           <div className="bg-codeblock p-1 rounded-xl border border-line flex items-center">
             <button
               onClick={() => setMode("review")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition min-h-[36px] ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition min-h-[44px] ${
                 mode === "review"
                   ? "bg-surface text-primary shadow-sm"
                   : "text-muted hover:text-heading"
@@ -178,7 +178,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                 setMode("browse");
                 loadData(); // reviews change due dates
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition min-h-[36px] ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition min-h-[44px] ${
                 mode === "browse"
                   ? "bg-surface text-primary shadow-sm"
                   : "text-muted hover:text-heading"
@@ -304,7 +304,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                 </div>
               </div>
 
-              {/* SM-2 Rating Controls (Shown after flip) */}
+              {/* Rating controls (Shown after flip) */}
               {isFlipped ? (
                 <div className="space-y-2 animate-in fade-in duration-200">
                   <p className="text-center text-xs font-semibold text-muted">
@@ -400,6 +400,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                           onClick={() => handleDeleteCard(card.id)}
                           className="text-muted hover:text-error transition p-1"
                           title="Delete card"
+                          aria-label={`Delete card: ${card.front}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
