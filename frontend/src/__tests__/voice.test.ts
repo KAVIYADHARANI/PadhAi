@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { cleanTextForSpeech, speechService } from "../services/voice";
+import { cleanTextForSpeech, pickIndianVoice, speechService } from "../services/voice";
 
 describe("Voice Utilities and SpeechService", () => {
   beforeEach(() => {
@@ -93,5 +93,23 @@ def sigmoid(x):
       speechService.resume();
       expect(window.speechSynthesis.resume).toHaveBeenCalled();
     });
+  });
+});
+
+describe("pickIndianVoice", () => {
+  const voices = [
+    { name: "Google US English", lang: "en-US" },
+    { name: "Microsoft Neerja Online (Natural)", lang: "en-IN" },
+    { name: "Microsoft Pallavi Online (Natural)", lang: "ta-IN" },
+  ] as SpeechSynthesisVoice[];
+
+  it("uses an Indian voice for Tamil-English slang and a Tamil one for Tamil script", () => {
+    expect(pickIndianVoice("Padikka vaa, boss!", voices)?.lang).toBe("en-IN");
+    expect(pickIndianVoice("வணக்கம்", voices)?.lang).toBe("ta-IN");
+  });
+
+  it("leaves plain English, and browsers without such a voice, to the usual choice", () => {
+    expect(pickIndianVoice("The data is ready.", voices)).toBeNull();
+    expect(pickIndianVoice("Padikka vaa", voices.slice(0, 1))).toBeNull();
   });
 });

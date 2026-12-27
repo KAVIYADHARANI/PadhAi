@@ -58,6 +58,17 @@ export function cleanTextForSpeech(text: string): string {
   return cleaned;
 }
 
+// Words that mark Tamil-English slang written in Latin letters.
+const TANGLISH = /\b(da|dei|macha|thambi|vaa|vaanga|panna|pannu|pannalam|padikka|solren|sollu|innum|indha|enna|illa|seri|romba|konjam|puriyalaya|purinjudha|nalla)\b/i;
+
+/** Slang gets an Indian voice; Tamil script gets a Tamil one. Null when the browser has neither. */
+export function pickIndianVoice(text: string, voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
+  const lang = /[\u0B80-\u0BFF]/.test(text) ? "ta-in" : TANGLISH.test(text) ? "en-in" : null;
+  if (!lang) return null;
+  const matching = voices.filter((v) => v.lang.replace("_", "-").toLowerCase() === lang);
+  return matching.find((v) => /Neerja|Pallavi|Heera|Natural/.test(v.name)) ?? matching[0] ?? null;
+}
+
 export interface SpeechOptions {
   rate?: number;
   pitch?: number;
@@ -144,11 +155,13 @@ export class SpeechService {
       const voices = window.speechSynthesis.getVoices();
       if (voices.length > 0) {
         const preferredVoice =
+          pickIndianVoice(cleanedText, voices) ||
           voices.find((v) => v.lang.startsWith("en") && (v.name.includes("Google") || v.name.includes("Natural") || v.name.includes("Samantha"))) ||
           voices.find((v) => v.lang.startsWith("en")) ||
           voices[0];
         if (preferredVoice) {
           utterance.voice = preferredVoice;
+          utterance.lang = preferredVoice.lang;
         }
       }
 
