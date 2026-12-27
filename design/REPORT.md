@@ -7,7 +7,7 @@ Branch `redesign/tutor-ui`, started from `fix/gateway-and-audit` at 21d7eb5. Not
 - New tokens, self-hosted fonts and a tutor character with six poses (`frontend/src/components/tutor/`).
 - Lesson screen rebuilt as tutor and whiteboard, one step at a time, ending in "Finish lesson".
 - Hash URLs (`frontend/src/router.ts`); the `?preview=course` login bypass is gone.
-- Course sections are now Today, Notes, Ask, Practise, Progress.
+- Course sections are now Today, Notes, Practise, Progress.
 - Dashboard rebuilt, with focus and drowsy minutes on separate charts.
 - Shared dialog, error note and offline banner (`frontend/src/components/ui.tsx`).
 - Camera test buttons and the signal recorder show only in development builds.
@@ -20,7 +20,7 @@ These replace anything above that says otherwise.
 
 - Full-width top bar. Sign out and "Privacy & delete account" are in the account menu.
 - The dashboard banner at the top shows what to study next and can open today's unfinished lesson. This is chosen by code, with no AI call.
-- The tutor waits in the bottom corner. On the dashboard you can type a question there; code picks the course by matching course and topic names, then that course's chat answers. If nothing matches it asks the next course and says so.
+- The tutor waits in the bottom corner (on phones and tablets as a small button). On the dashboard you can type a question there; code picks the course by matching course and topic names, then that course's chat answers. If nothing matches it asks the next course and says so.
 - Quiz and Flashcards can be opened from inside a lesson. The quiz start button is inside the chosen topic's box.
 - Lesson ask box and Back/Next sit under the board. Suggested questions show as buttons.
 - In lessons you drag the line between the tutor and the board to resize them, and there is a "Full screen study" mode.
@@ -29,33 +29,50 @@ These replace anything above that says otherwise.
 - The camera now stops when you leave a course.
 - Tamil-English slang is read with an Indian English voice, Tamil script with a Tamil one, if the browser has them. Not heard by ear.
 - Tests changed with these: the camera panel tests, the top bar test and one title in `BuddyMascot.test.tsx`. The voice reminder toggle test was replaced by a study mode test.
-- The Ask tab was removed: questions go to the tutor (home box, tap on a course page) or the lesson box. Old `/chat` links open Today. Gone from the UI with it: tone picker, Integrity Mode switch (the tutor chat always keeps it on), Auto-Read, clear conversation, and opening a source excerpt. `ChatView.tsx` and its tests are still in the code, unused.
-- The home and lesson question boxes have a microphone button. Not tried with a real microphone.
+- The Ask tab was removed: questions go to the tutor (home box, tap on a course page) or the lesson box. Old `/chat` links open Today. Gone from the UI with it: tone picker, Integrity Mode switch (the tutor chat always keeps it on) and Auto-Read.
+- The home, lesson and tutor chat question boxes have a microphone button. Not tried with a real microphone.
 - Fixed: the tutor's speech bubble ran off the right edge of course pages.
-- Now 214 tests pass; lint and build pass.
 
 Asked for and **not built**, because it needs a backend change: one teacher that knows every subject and understands any request typed or spoken (for example "Mam, inniku naan enna padikanum?") and then plans and navigates.
+
+## Round 2 (`design/REVIEW_ROUND_2.md`)
+
+One commit per item.
+
+1. **Sources and clear conversation** are back, in the tutor chat. A page marker or source opens its excerpt as plain text. "Clear conversation" asks first and shows a failure. `ChatView.tsx` is deleted.
+2. **The tutor no longer covers content.** From 1280 px wide she has her own free column. Below that she starts as a small button, and the page can scroll clear of her when she is open. The student's choice is remembered, separately for wide and small screens. On phones and tablets an open chat is a panel over the page until it is closed.
+3. **Phone lesson:** one scrolling row of tabs and one row for the tutor. Text starts at 240 px, 28% of an 844 px screen.
+4. **Quiz answers** say "Correct answer" (green) and "Your answer". The chunk number is hidden.
+5. **Voice input** listens in Indian English by default, with Tamil as a remembered choice for every question box. The comment in `voice.ts` is corrected, the privacy page has a microphone section, and a short note shows before first use.
+6. **Study plan page** shows one progress line. The badge, capital-letter labels and four stat boxes are gone. The dashboard says "3 days", and the tutor's corner icons are centred.
+
+Limits in the data, which need a backend change to lift:
+
+- Lesson chat replies carry no excerpts (`backend/app/api/lessons.py` leaves them out), so lesson sources cannot be opened.
+- Saved chat history keeps only the page, not the excerpt. After a reload, opening a source says so and suggests asking again.
+- Quiz results carry chunk ids but no page. A page shows only when the explanation text itself cites one.
 
 ## Checks run
 
 | Check | Result |
 |---|---|
-| `npm test` | 203 of 203 pass (179 before the work) |
-| `npm run lint`, `npm run build` | pass; the large-chunk warning from before is still there (main JS 970 kB) |
+| `npm test` | 218 of 218 pass (179 before the work) |
+| `npm run lint`, `npm run build` | pass; the large-chunk warning from before is still there (main JS 946 kB) |
 | Brand lint | pass |
-| Screens at 390, 820, 1180 and 1440, light and dark | no horizontal scroll |
-| Text contrast and size, automated | no text under 4.5:1 (3:1 large) and none under 14 px on the screens captured |
-| Targets under 44 px | only the task checkbox glyph; its label is 44 px |
-| Keyboard, 40 Tab presses on dashboard, lesson, quiz, sign-in | a visible ring on every stop |
-| Six poses from real UI actions | idle, explaining, thinking, celebrating, encouraging, break all seen |
-| Reload, Back, signed-out direct link | work; the direct link shows sign-in |
+| Round 2: dashboard, study plan, lesson, quiz and tutor chat at 390, 820 and 1440, light and dark (66 screens) | no horizontal scroll |
+| Round 2: tutor open and closed on dashboard, study plan and quiz, and the chat open on the study plan | nothing covered at 1440; at 390 and 820 the end of the page scrolls clear of her |
+| Text contrast and size, automated | no text under 4.5:1 (3:1 large) and none under 14 px on those 66 screens |
+| Targets under 44 px | the task checkbox, whose label is 44 px, and the page marker inside answer text (26 px high, with a larger tap area around it) |
+| Keyboard, 40 Tab presses on dashboard, lesson, quiz, sign-in | a visible ring on every stop (before round 2, not repeated) |
+| Six poses from real UI actions | idle, explaining, thinking, celebrating, encouraging, break all seen (before round 2, not repeated) |
+| Reload, Back, signed-out direct link | work; the direct link shows sign-in (before round 2, not repeated) |
 
-The running-app checks used the real frontend with **stubbed sign-in and made-up API data** in Edge. Speech was stubbed to hold the "explaining" pose. Screenshots are in `design/screenshots/after/` (not committed).
+The running-app checks used the real frontend with **stubbed sign-in and made-up API data** in Edge. Speech was stubbed to hold the "explaining" pose. Screenshots are in `design/screenshots/round2/` (not committed).
 
 ## Not checked
 
 - Real backend, Google sign-in, real uploads and real AI answers.
-- Voice input and output, camera and focus tracking.
+- Voice input and output with a real microphone and speakers, in English or Tamil; camera and focus tracking.
 - Screen reader, real phone, on-screen keyboard, iOS or Firefox.
 - Tamil and maths glyphs by eye.
 - Contrast of control borders and icons (3:1) in the running app.
@@ -63,14 +80,18 @@ The running-app checks used the real frontend with **stubbed sign-in and made-up
 
 ## Test changes
 
-No test was skipped or removed without a replacement. Approved replacements: three in `BuddyMascot.test.tsx`; the two `MascotPlaceholder` tests, now `DashboardPage.test.tsx`; lesson navigation in `LessonView.test.tsx`.
+No test was skipped. Approved replacements: three in `BuddyMascot.test.tsx`; the two `MascotPlaceholder` tests, now `DashboardPage.test.tsx`; lesson navigation in `LessonView.test.tsx`.
+
+Round 2 deleted `ChatActions.test.tsx`, `ChatVoice.test.tsx` and the `ChatView` tests in `RoadmapAndChat.test.tsx` (now `RoadmapView.test.tsx`). The excerpt, clear, voice and chat error checks moved to `CompanionChat.test.tsx`. The Auto-Read and Integrity switch checks went with those features.
 
 Beyond your approved list, please check these:
 
 - `QuizAndProgress.test.tsx`: two course-page tests rewritten for the new tab names and URLs; they now also cover the lesson route.
 - `CompanionChat.test.tsx`: three quick-reply tests now expect line-bank text; the citation test expects the marker twice (inline and under Sources).
+- `QuizAndProgress.test.tsx`: the check for the chunk text now checks that no chunk number shows; new checks cover the two answer labels.
+- `DashboardPage.test.tsx`: the streak check expects "3 days".
 
-New tests: dialog and error parts, router, pose priority, and additions for the lesson, dashboard and upload.
+New tests: dialog and error parts, router, pose priority and voice input, plus additions for the lesson, dashboard and upload.
 
 ## Lines for you to review
 
@@ -83,9 +104,6 @@ No new buddy lines were written.
 ## Still open
 
 - **H15 (separate bug, from reading the code, not run):** after a break the buddy state stays `welcome_back`, so focus samples stop until another event.
-- The "Let's take a break" quick reply in the floating chat starts no timer: `CoursePage.tsx` passes an empty `onRequestBreak`. The old false "Break timer started" message is gone.
-- Quiz feedback still shows `chunk #12`, because a test asserts that text. Changing it needs your approval.
-- Ask still shows an agent label such as "Tutor" or "quiz_gen" (part of M5); a test asserts it.
-- There are still three chat interfaces. Merging them was not done.
-- On a 390 px phone the course tabs and lesson tabs wrap onto extra rows, and the floating chat button can cover content.
+- The "Let's take a break" quick reply starts a break on course pages. On the dashboard it starts none, because no study timer runs there.
+- There are two chat interfaces, the tutor chat and the lesson chat. Merging them was not done.
 - The tutor art is placeholder quality and looks soft when large. Replace the files in `frontend/src/assets/tutor/`.
