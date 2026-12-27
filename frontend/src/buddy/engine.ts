@@ -48,6 +48,9 @@ export class BuddyEngine {
   private pomodoroTimeRemainingS: number;
   private pomodoroCompletedCount: number = 0;
   private sessionElapsedS: number = 0;
+  private unbrokenStudyS: number = 0; // work time since the last break of 3+ minutes
+  private resting: boolean = false; // unlike the timer phase, false once the student declines a break
+  private breakElapsedMs: number = 0; // whole ms, so a 180 s break is never 179.999… s
 
   private activeSuggestion: BreakSuggestion | null = null;
   private queuedSuggestion: BreakSuggestion | null = null;
@@ -167,8 +170,17 @@ export class BuddyEngine {
       this.updateSignals(signalsUpdate, nowMs);
     }
 
-    const deltaS = Math.max(0, (nowMs - this.lastTickMs) / 1000);
+    const deltaMs = Math.max(0, nowMs - this.lastTickMs);
+    const deltaS = deltaMs / 1000;
     this.lastTickMs = nowMs;
+
+    // Before the hidden-tab return: time away from the tab during a break is still a break.
+    if (this.resting) {
+      this.breakElapsedMs += deltaMs;
+      if (this.breakElapsedMs >= 3 * 60_000) this.unbrokenStudyS = 0;
+    } else {
+      this.breakElapsedMs = 0;
+    }
 
     // 1. Tab visibility handling: when hidden, transition to 'away'
     if (!this.signals.tab_visible) {
@@ -182,6 +194,7 @@ export class BuddyEngine {
 
     // 2. Timers accumulation
     this.sessionElapsedS += deltaS;
+    if (!this.resting) this.unbrokenStudyS += deltaS;
 
     // Update attention from input recency if camera is not updating scores
     if (this.studyMode === "camera_off") {
@@ -416,7 +429,7 @@ export class BuddyEngine {
     }
 
     // 3. Long unbroken stretch (50+ min = 3000 s)
-    if (this.sessionElapsedS >= 50 * 60) {
+    if (this.unbrokenStudyS >= 50 * 60) {
       const suggestion: BreakSuggestion = {
         id: `unbroken_${nowMs}`,
         type: "eye_rest",
@@ -493,6 +506,7 @@ export class BuddyEngine {
   public startBreak(durationS?: number, _breakType: BreakType = "user_initiated"): void {
     const breakDur = durationS ?? this.config.break_duration_s;
     this.pomodoroPhase = "break";
+    this.resting = true;
     this.pomodoroTimeRemainingS = breakDur;
     this.nudgeStep = 0;
     this.transitionTo("break_time");
@@ -510,6 +524,7 @@ export class BuddyEngine {
   }
 
   private welcomeBack(): void {
+    this.resting = false;
     this.welcomeBackUntil = this.lastTickMs + 5000; // 5s greeting
     this.transitionTo("welcome_back");
   }
@@ -557,6 +572,7 @@ export class BuddyEngine {
         1800, // 30 minutes cap
         Math.round(this.currentCooldownS * 1.2)
       );
+      this.resting = false;
       this.transitionTo("studying");
     }
 

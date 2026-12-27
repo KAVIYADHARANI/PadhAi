@@ -262,4 +262,71 @@ describe("Study Buddy Rule Engine", () => {
       expect(run(engine, 404, 406, false).state).toBe("tired_check");
     });
   });
+
+  describe("Long-study check counts unbroken study", () => {
+    const MIN = 60;
+    // A long work phase, so only the breaks in the test happen.
+    const newEngine = () => new BuddyEngine(BASE_TIME, { work_duration_s: 3 * 60 * MIN });
+    const takeBreak = (engine: BuddyEngine, fromS: number, durationS: number) => {
+      engine.requestBreak(BASE_TIME + fromS * 1000, durationS);
+      return run(engine, fromS, fromS + durationS);
+    };
+
+    it("still prompts at 50 minutes without a break", () => {
+      const engine = newEngine();
+      expect(run(engine, 0, 50 * MIN - 1).active_suggestion).toBeNull();
+      expect(run(engine, 50 * MIN - 1, 50 * MIN).active_suggestion?.type).toBe("eye_rest");
+    });
+
+    it("a finished 5 minute break starts the 50 minutes again and leaves session_elapsed_s alone", () => {
+      const engine = newEngine();
+      run(engine, 0, 44 * MIN);
+      takeBreak(engine, 44 * MIN, 5 * MIN);
+
+      const before = run(engine, 49 * MIN, 99 * MIN - 1);
+      expect(before.active_suggestion).toBeNull();
+      expect(before.session_elapsed_s).toBe(99 * MIN - 1);
+      expect(run(engine, 99 * MIN - 1, 99 * MIN).active_suggestion?.type).toBe("eye_rest");
+    });
+
+    it("a break ended early after 3 minutes also starts the 50 minutes again", () => {
+      const engine = newEngine();
+      run(engine, 0, 44 * MIN);
+      engine.requestBreak(BASE_TIME + 44 * MIN * 1000, 5 * MIN);
+      run(engine, 44 * MIN, 47 * MIN);
+      engine.endBreak();
+      expect(run(engine, 47 * MIN, 97 * MIN - 1).active_suggestion).toBeNull();
+    });
+
+    it("breaks under 3 minutes do not reset it, do not add up, and are not counted as study", () => {
+      const engine = newEngine();
+      run(engine, 0, 40 * MIN);
+      takeBreak(engine, 40 * MIN, 2 * MIN);
+      run(engine, 42 * MIN, 46 * MIN);
+      takeBreak(engine, 46 * MIN, 2 * MIN);
+
+      // 44 minutes studied so far, so 6 more are needed.
+      expect(run(engine, 48 * MIN, 54 * MIN - 1).active_suggestion).toBeNull();
+      expect(run(engine, 54 * MIN - 1, 54 * MIN).active_suggestion?.type).toBe("eye_rest");
+    });
+
+    it("choosing to keep studying is not a break", () => {
+      const engine = new BuddyEngine(BASE_TIME); // the normal 25 minute timer offers a break
+      expect(run(engine, 0, 25 * MIN).active_suggestion?.type).toBe("pomodoro");
+      engine.respondToSuggestion("dismiss", BASE_TIME + 25 * MIN * 1000);
+
+      expect(run(engine, 25 * MIN, 50 * MIN - 1).active_suggestion).toBeNull();
+      expect(run(engine, 50 * MIN - 1, 50 * MIN).active_suggestion?.type).toBe("eye_rest");
+    });
+
+    it("break time spent on another tab counts as break", () => {
+      const engine = newEngine();
+      run(engine, 0, 44 * MIN);
+      engine.requestBreak(BASE_TIME + 44 * MIN * 1000, 5 * MIN);
+      engine.tick(BASE_TIME + (44 * MIN + 1) * 1000, { tab_visible: false });
+      engine.tick(BASE_TIME + 48 * MIN * 1000, { tab_visible: true });
+      engine.endBreak();
+      expect(run(engine, 48 * MIN, 60 * MIN).active_suggestion).toBeNull();
+    });
+  });
 });
