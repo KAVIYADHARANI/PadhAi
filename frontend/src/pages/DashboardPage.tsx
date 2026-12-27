@@ -174,19 +174,26 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
               />
             </>
           )}
-          {!asked && <Tutor onTap={() => setBubble(!bubble)} ariaLabel="Ask a question" className="h-28 w-28 sm:h-44 sm:w-44" />}
-          {!asked && bubble && (
-            <section className="relative w-72 max-w-full space-y-2 rounded-lg border border-control-border bg-surface p-4 shadow-3">
-              <button type="button" className="btn absolute right-0 top-0 text-muted" onClick={() => setBubble(false)} aria-label="Hide question box">
-                <X size={16} aria-hidden />
-              </button>
-              <form className="flex gap-2 pr-9" onSubmit={(e) => { e.preventDefault(); ask(next); }}>
-                <input aria-label="Ask me anything" placeholder="Ask me anything…" value={question} disabled={finding}
-                  onChange={(e) => setQuestion(e.target.value)} className="field min-w-0 flex-1 rounded-full text-sm" />
-                <button type="submit" className="btn-quiet" disabled={finding || !question.trim()}>{finding ? "Finding…" : "Ask"}</button>
-              </form>
-              {askError && <p role="alert" className="text-sm text-error">{askError}</p>}
-            </section>
+          {/* One square card around her and the question box; closed, she stands alone. */}
+          {!asked && (
+            <div className={bubble ? "relative flex w-72 max-w-full flex-col items-center gap-2 rounded-lg border border-control-border bg-surface p-3 shadow-3" : ""}>
+              {bubble && (
+                <button type="button" className="btn absolute right-0 top-0 text-muted" onClick={() => setBubble(false)} aria-label="Hide question box">
+                  <X size={16} aria-hidden />
+                </button>
+              )}
+              <Tutor onTap={() => setBubble(!bubble)} ariaLabel="Ask a question" className="h-28 w-28 sm:h-44 sm:w-44" />
+              {bubble && (
+                <>
+                  <form className="flex w-full gap-2" onSubmit={(e) => { e.preventDefault(); ask(next); }}>
+                    <input aria-label="Ask me anything" placeholder="Ask me anything…" value={question} disabled={finding}
+                      onChange={(e) => setQuestion(e.target.value)} className="field min-w-0 flex-1 rounded-full text-sm" />
+                    <button type="submit" className="btn-quiet" disabled={finding || !question.trim()}>{finding ? "Finding…" : "Ask"}</button>
+                  </form>
+                  {askError && <p role="alert" className="text-sm text-error">{askError}</p>}
+                </>
+              )}
+            </div>
           )}
         </div>
         </>
