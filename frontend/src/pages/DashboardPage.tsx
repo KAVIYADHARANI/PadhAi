@@ -155,7 +155,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
           )}
         </section>
         {/* The teacher waits in the corner, ready for a question. */}
-        <div className="fixed bottom-2 right-2 z-40 flex max-w-[calc(100vw-1rem)] flex-col items-end gap-1">
+        <div className="fixed bottom-2 right-2 z-40 flex max-w-[calc(100vw-1rem)] flex-col items-center gap-1">
           {asked && (
             <>
               <p role="status" className="rounded-full border border-line bg-surface px-3 py-1 text-sm font-bold text-heading shadow-2">
@@ -174,6 +174,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
               />
             </>
           )}
+          {!asked && <Tutor onTap={() => setBubble(!bubble)} ariaLabel="Ask a question" className="h-28 w-28 sm:h-44 sm:w-44" />}
           {!asked && bubble && (
             <section className="relative w-72 max-w-full space-y-2 rounded-lg border border-control-border bg-surface p-4 shadow-3">
               <button type="button" className="btn absolute right-0 top-0 text-muted" onClick={() => setBubble(false)} aria-label="Hide question box">
@@ -187,7 +188,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
               {askError && <p role="alert" className="text-sm text-error">{askError}</p>}
             </section>
           )}
-          {!asked && <Tutor onTap={() => setBubble(!bubble)} ariaLabel="Ask a question" className="h-28 w-28 sm:h-44 sm:w-44" />}
         </div>
         </>
       )}
