@@ -86,4 +86,32 @@ describe("DashboardPage (I2: real data only)", () => {
     await waitFor(() => expect(screen.getByTestId("due-cards")).toHaveTextContent("—"));
     expect(screen.getByTestId("focus-avg")).toHaveTextContent("—");
   });
+
+  it("gives a new student one main button and the tutor", async () => {
+    vi.mocked(api.getDashboardSummary).mockRejectedValue(new Error("offline"));
+    const { container } = renderPage();
+    expect(await screen.findByRole("heading", { name: "No courses yet" })).toBeInTheDocument();
+    expect(container.querySelectorAll(".btn-primary")).toHaveLength(1);
+    expect(container.querySelector("img.opacity-100")).toHaveAttribute("data-pose", "explaining");
+  });
+
+  it("names the course its one main button opens, with the tutor waiting", async () => {
+    const course = { id: 1, user_id: 1, name: "Arch", goal_days: 10, hours_per_day: 1, level: "beginner", created_at: "2026-12-01T00:00:00Z" } as const;
+    vi.mocked(api.getCourses).mockResolvedValue([course]);
+    vi.mocked(api.getDashboardSummary).mockRejectedValue(new Error("Summary is down"));
+    const { container } = renderPage();
+    expect(await screen.findByRole("heading", { name: "Carry on with Arch" })).toBeInTheDocument();
+    expect(container.querySelectorAll(".btn-primary")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /^Open Arch/ })).toHaveClass("btn-primary");
+    expect(container.querySelector("img.opacity-100")).toHaveAttribute("data-pose", "idle");
+    expect(screen.getByRole("alert")).toHaveTextContent("Summary is down");
+  });
+
+  it("does not call a failed load an empty account", async () => {
+    vi.mocked(api.getCourses).mockRejectedValue(new Error("Server said no"));
+    vi.mocked(api.getDashboardSummary).mockRejectedValue(new Error("offline"));
+    renderPage();
+    expect((await screen.findAllByRole("alert"))[0]).toHaveTextContent("Server said no");
+    expect(screen.queryByText("No courses yet")).not.toBeInTheDocument();
+  });
 });

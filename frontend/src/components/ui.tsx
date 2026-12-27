@@ -8,11 +8,12 @@ export const Dialog: React.FC<{ label: string; onClose: () => void; children: Re
   label, onClose, children, className = "max-w-md",
 }) => {
   const ref = useRef<HTMLDivElement>(null);
+  // Read before the children mount, so an autoFocus field is not mistaken for the opener.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    (ref.current?.querySelector<HTMLElement>("[autofocus]") ?? ref.current?.querySelector<HTMLElement>(FOCUSABLE) ?? ref.current)?.focus();
+    if (!ref.current?.contains(document.activeElement)) (ref.current?.querySelector<HTMLElement>(FOCUSABLE) ?? ref.current)?.focus();
     return () => opener?.focus();
-  }, []);
+  }, [opener]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") return onClose();

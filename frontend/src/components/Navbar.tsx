@@ -16,23 +16,20 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigateHome, onNavigatePrivac
 
   return (
     <header className="sticky top-0 z-50 w-full bg-surface border-b border-line shadow-sm transition-colors duration-150">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
         {/* Brand identity */}
         <button
           onClick={onNavigateHome}
           className="flex items-center gap-3 group text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1"
           aria-label={`${PRODUCT_NAME} Home`}
         >
-          <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center shadow-md shadow-primary/15 group-hover:scale-105 transition-transform shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center shadow-md shadow-primary/15 transition-transform shrink-0">
             <BookOpen className="w-5 h-5 text-on-primary" />
           </div>
           <div className="hidden sm:block">
             <div className="flex items-center gap-2">
               <span className="font-extrabold text-xl tracking-tight text-heading">
                 {PRODUCT_NAME}
-              </span>
-              <span className="text-xs uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-primary-light text-primary border border-primary/20">
-                Core
               </span>
             </div>
             <p className="text-xs text-muted font-medium">{TAGLINE}</p>
