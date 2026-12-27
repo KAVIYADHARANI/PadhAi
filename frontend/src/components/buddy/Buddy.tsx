@@ -14,7 +14,7 @@ import { useBuddyEngine } from "../../hooks/useBuddyEngine";
 import { speechService } from "../../services/voice";
 import { api } from "../../services/api";
 import { RoadmapItem } from "../../types";
-import { PlaceholderMascot } from "./PlaceholderMascot";
+import { Tutor } from "../tutor/Tutor";
 import { useStudySessionSync } from "../../hooks/useStudySessionSync";
 import { CompanionChat } from "./CompanionChat";
 
@@ -272,13 +272,14 @@ export const Buddy: React.FC<BuddyProps> = ({
           )}
 
           {/* Main Interactive Mascot Visual */}
-          <PlaceholderMascot
+          <Tutor
+            announce
             state={snapshot.state}
             isTalking={isTalking}
             onTap={handleMascotTap}
             title={`Chat with ${MASCOT_NAME}`}
             ariaLabel={`Chat with ${MASCOT_NAME}`}
-            className="w-28 h-28 sm:w-32 sm:h-32"
+            className="h-28 w-28 sm:h-36 sm:w-36"
           />
 
           {/* Companion Control Badge */}

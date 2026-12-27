@@ -14,7 +14,7 @@ import {
 import { MASCOT_NAME } from "../brand";
 import { QuizEvent } from "../buddy/types";
 import { Buddy } from "../components/buddy/Buddy";
-import { PlaceholderMascot } from "../components/buddy/PlaceholderMascot";
+import { Tutor } from "../components/tutor/Tutor";
 import { CompanionChat } from "../components/buddy/CompanionChat";
 import { ChatView } from "../components/ChatView";
 import { DocumentUpload } from "../components/DocumentUpload";
@@ -289,7 +289,7 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, onBack }) => {
             <X className="w-6 h-6" />
           ) : (
             <div className="relative">
-              <PlaceholderMascot state="idle" className="w-8 h-8 pointer-events-none" />
+              <Tutor size="head" className="h-9 w-9 pointer-events-none" />
               <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-secondary border-2 border-surface" />
             </div>
           )}

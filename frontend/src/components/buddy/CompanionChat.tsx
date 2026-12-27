@@ -22,7 +22,7 @@ import { api, ApiError } from "../../services/api";
 import { speechService, useSpeechRecognition } from "../../services/voice";
 import { actionResultLinkLabel, ChatNavigate, tabForAgent } from "../../services/chatNavigation";
 import { ChatAction, ChatMessage, RoadmapItem } from "../../types";
-import { PlaceholderMascot } from "./PlaceholderMascot";
+import { Tutor } from "../tutor/Tutor";
 
 export interface CompanionChatProps {
   courseId: number;
@@ -476,8 +476,8 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
       {/* Header */}
       <div className="shrink-0 px-4 py-3 border-b border-line bg-surface flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div className="w-8 h-8 rounded-full bg-primary-light border border-primary/20 flex items-center justify-center shrink-0">
-            <PlaceholderMascot state={sending ? "studying" : "idle"} isTalking={sending} className="w-6 h-6" />
+          <div className="shrink-0">
+            <Tutor size="head" busy={sending} className="h-8 w-8" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 min-w-0">
@@ -594,8 +594,8 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
               className={`flex items-end gap-2 ${isUser ? "justify-end" : "justify-start"} min-w-0`}
             >
               {!isUser && (
-                <div className="w-6 h-6 rounded-full bg-primary-light border border-primary/20 flex items-center justify-center shrink-0 mb-1">
-                  <PlaceholderMascot state="idle" className="w-4 h-4" />
+                <div className="shrink-0 mb-1">
+                  <Tutor size="head" className="h-7 w-7" />
                 </div>
               )}
 
@@ -729,8 +729,8 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
         {/* Typing indicator */}
         {sending && (
           <div className="flex items-end gap-2 justify-start min-w-0">
-            <div className="w-6 h-6 rounded-full bg-primary-light border border-primary/20 flex items-center justify-center shrink-0 mb-1">
-              <PlaceholderMascot state="studying" className="w-4 h-4" />
+            <div className="shrink-0 mb-1">
+              <Tutor size="head" busy className="h-7 w-7" />
             </div>
             <div className="bg-surface border border-line px-3.5 py-2.5 rounded-[12px] rounded-bl-none shadow-sm flex items-center gap-2">
               <span className="text-xs font-medium text-muted">{MASCOT_NAME} is thinking</span>

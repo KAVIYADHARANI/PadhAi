@@ -6,7 +6,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { getBuddyLine } from "../buddy/lines";
 import { Buddy } from "../components/buddy/Buddy";
-import { PlaceholderMascot } from "../components/buddy/PlaceholderMascot";
+import { Tutor } from "../components/tutor/Tutor";
+import { MASCOT_NAME } from "../brand";
 
 // Mock api service
 vi.mock("../services/api", () => ({
@@ -20,9 +21,12 @@ vi.mock("../services/api", () => ({
 }));
 
 describe("Study Companion Mascot and UI", () => {
-  it("renders PlaceholderMascot in ready state with SVG elements", () => {
+  const shown = (root: ParentNode) =>
+    [...root.querySelectorAll("img")].filter((img) => img.classList.contains("opacity-100")).map((img) => img.dataset.pose);
+
+  it("renders the tutor in ready state as a button that reports taps", () => {
     const handleTap = vi.fn();
-    render(<PlaceholderMascot state="ready" onTap={handleTap} />);
+    render(<Tutor state="ready" onTap={handleTap} />);
 
     const mascot = screen.getByRole("button");
     expect(mascot).toBeInTheDocument();
@@ -31,21 +35,22 @@ describe("Study Companion Mascot and UI", () => {
     expect(handleTap).toHaveBeenCalledTimes(1);
   });
 
-  it("renders PlaceholderMascot in celebrating state", () => {
-    const { container } = render(<PlaceholderMascot state="celebrate" />);
-    expect(container.querySelector("svg")).toBeInTheDocument();
+  it("shows only the celebrating pose when celebrating, and says so", () => {
+    const { container } = render(<Tutor state="celebrate" announce />);
+    expect(shown(container)).toEqual(["celebrating"]);
+    expect(screen.getByRole("status")).toHaveTextContent(`${MASCOT_NAME} is celebrating`);
   });
 
-  it("gives each mascot its own gradients, so hiding one does not blank the others", () => {
+  it("lets two tutors each show their own pose", () => {
     const { container } = render(
       <>
-        <PlaceholderMascot state="idle" />
-        <PlaceholderMascot state="idle" />
+        <div data-testid="a"><Tutor state="idle" /></div>
+        <div data-testid="b"><Tutor state="break_time" /></div>
       </>
     );
-    const ids = [...container.querySelectorAll("[id]")].map((el) => el.id);
-    expect(ids).toHaveLength(6);
-    expect(new Set(ids).size).toBe(6);
+    expect(shown(screen.getByTestId("a"))).toEqual(["idle"]);
+    expect(shown(screen.getByTestId("b"))).toEqual(["break"]);
+    expect(container.querySelectorAll("img")).toHaveLength(12);
   });
 
   it("renders Buddy component with Pomodoro status and opens quick-action menu", () => {

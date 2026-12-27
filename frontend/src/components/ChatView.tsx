@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { MASCOT_NAME } from "../brand";
 import { renderMarkdownContent } from "./buddy/CompanionChat";
-import { PlaceholderMascot } from "./buddy/PlaceholderMascot";
+import { Tutor } from "./tutor/Tutor";
 import { speechService, useSpeechRecognition } from "../services/voice";
 import { api, ApiError } from "../services/api";
 import { actionResultLinkLabel, ChatNavigate, tabForAgent } from "../services/chatNavigation";
@@ -359,7 +359,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
       <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-line bg-subtle/80 flex-wrap">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-primary-light border border-primary/25 flex items-center justify-center p-0.5 shadow-sm">
-            <PlaceholderMascot state={sending ? "studying" : "idle"} isTalking={sending} className="w-9 h-9" />
+            <Tutor size="head" busy={sending} />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
