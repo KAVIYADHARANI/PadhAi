@@ -165,9 +165,9 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
             </div>
           )}
           {activeTab === "quiz" && (
-            <QuizView courseId={course.id} initialTopicId={targetQuizTopicId} onViewProgress={() => setActiveTab("progress")} onQuizEvent={setLastQuizEvent} />
+            <QuizView courseId={course.id} initialTopicId={targetQuizTopicId} onFlashcards={(id) => { setTargetQuizTopicId(id); setActiveTab("flashcards"); }} onViewProgress={() => setActiveTab("progress")} onQuizEvent={setLastQuizEvent} />
           )}
-          {activeTab === "flashcards" && <FlashcardsView courseId={course.id} onNavigateToQuiz={() => setActiveTab("quiz")} />}
+          {activeTab === "flashcards" && <FlashcardsView courseId={course.id} initialTopicId={targetQuizTopicId} onNavigateToQuiz={() => setActiveTab("quiz")} />}
           {activeTab === "progress" && <ProgressView courseId={course.id} onPracticeTopic={handleStartPracticeForTopic} />}
         </div>
 

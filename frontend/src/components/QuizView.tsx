@@ -20,6 +20,8 @@ interface QuizViewProps {
   courseId: number;
   initialTopicId?: number | null;
   onViewProgress?: () => void;
+  /** Opens the flashcards for one topic. */
+  onFlashcards?: (topicId: number) => void;
   /** Reports quiz activity to the study companion (question start, answers, misses, streaks). */
   onQuizEvent?: (event: QuizEvent) => void;
 }
@@ -29,6 +31,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
   initialTopicId = null,
   onViewProgress,
   onQuizEvent,
+  onFlashcards,
 }) => {
   // Consecutive correct / missed answers in the current quiz.
   const streakRef = useRef({ correct: 0, missed: 0 });
@@ -337,7 +340,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
         <div className="space-y-4">
           <label className="text-xs font-semibold text-heading block">Syllabus Curriculum Modules</label>
-          <div className="space-y-4 max-h-[380px] overflow-y-auto pr-1">
+          <div className="space-y-4">
             {Object.entries(groupedTopics).map(([moduleName, moduleTopics]) => (
               <div key={moduleName} className="space-y-2">
                 <div className="flex items-center gap-2 px-1">
@@ -354,14 +357,19 @@ export const QuizView: React.FC<QuizViewProps> = ({
                     const chunkText = t.chunks_count ? `${t.chunks_count} source sections` : "1 section";
 
                     return (
-                      <button
+                      <div
                         key={t.id}
-                        onClick={() => setSelectedTopicId(t.id)}
-                        className={`p-4 rounded-xl text-left text-xs transition border flex flex-col gap-2 min-h-[44px] ${
+                        className={`rounded-xl text-xs transition border ${
                           isSelected
                             ? "bg-primary-light border-primary text-heading shadow-card ring-1 ring-primary"
-                            : "bg-surface hover:bg-subtle hover:-translate-y-0.5 hover:shadow-card-hover border-line text-body"
+                            : "bg-surface hover:bg-subtle border-line text-body"
                         }`}
+                      >
+                      <button
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => setSelectedTopicId(t.id)}
+                        className="w-full rounded-xl p-4 text-left flex flex-col gap-2"
                       >
                         <div className="flex items-start justify-between w-full gap-2">
                           <span
@@ -387,6 +395,21 @@ export const QuizView: React.FC<QuizViewProps> = ({
                           </span>
                         </div>
                       </button>
+                      {isSelected && (
+                        <div className="flex flex-wrap gap-2 px-4 pb-4">
+                          <button type="button" className="btn-primary flex-1" onClick={() => handleStartQuiz()} disabled={loadingQuiz}>
+                            {loadingQuiz ? (
+                              <><Loader2 className="w-4 h-4 animate-spin" /> <span>Generating Grounded Questions...</span></>
+                            ) : (
+                              <><Sparkles className="w-4 h-4" /> <span>Start 5-Question Quiz</span></>
+                            )}
+                          </button>
+                          {onFlashcards && (
+                            <button type="button" className="btn-quiet" onClick={() => onFlashcards(t.id)}>Flashcards for this topic</button>
+                          )}
+                        </div>
+                      )}
+                      </div>
                     );
                   })}
                 </div>
@@ -395,23 +418,6 @@ export const QuizView: React.FC<QuizViewProps> = ({
           </div>
         </div>
 
-        <button
-          onClick={() => handleStartQuiz()}
-          disabled={!selectedTopicId || loadingQuiz}
-          className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-btn bg-primary hover:bg-primary-hover disabled:opacity-50 text-on-primary text-xs font-bold transition shadow-sm min-h-[44px]"
-        >
-          {loadingQuiz ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Generating Grounded Questions...</span>
-            </>
-          ) : (
-            <>
-              <Sparkles className="w-4 h-4" />
-              <span>Start 5-Question Quiz</span>
-            </>
-          )}
-        </button>
       </div>
     );
   }

@@ -8,6 +8,7 @@ import { CourseCard } from "../components/CourseCard";
 import { CreateCourseModal } from "../components/CreateCourseModal";
 import { FocusChart } from "../components/FocusChart";
 import { Tutor } from "../components/tutor/Tutor";
+import { CompanionChat } from "../components/buddy/CompanionChat";
 import { ErrorNote } from "../components/ui";
 
 interface DashboardPageProps {
@@ -27,6 +28,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [bubble, setBubble] = useState(true);
+  // Questions from home. Answers come from one course's notes, so the student picks which.
+  const [askCourseId, setAskCourseId] = useState<number | null>(null);
+  const [asking, setAsking] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -111,7 +115,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
       ) : (
         // The teacher waits in the corner and says what to do next.
         <div className="fixed bottom-2 right-2 z-40 flex max-w-[calc(100vw-1rem)] flex-col items-end gap-1">
-          {bubble && (
+          {asking && (
+            <CompanionChat
+              key={askCourseId ?? next.id}
+              courseId={askCourseId ?? next.id}
+              onClose={() => setAsking(false)}
+              onMinimize={() => setAsking(false)}
+              onRequestBreak={() => {}} // no study timer runs on the home screen
+              onNavigateToQuiz={() => onSelectCourse(courses.find((c) => c.id === (askCourseId ?? next.id))!, "quiz")}
+              onNavigateToFlashcards={() => onSelectCourse(courses.find((c) => c.id === (askCourseId ?? next.id))!, "flashcards")}
+              onNavigate={(tab) => onSelectCourse(courses.find((c) => c.id === (askCourseId ?? next.id))!, tab)}
+            />
+          )}
+          {!asking && bubble && (
             <section className="relative w-72 max-w-full space-y-2 rounded-lg border border-control-border bg-surface p-4 shadow-3">
               <button type="button" className="btn absolute right-0 top-0 text-muted" onClick={() => setBubble(false)} aria-label="Hide suggestion">
                 <X size={16} aria-hidden />
@@ -134,9 +150,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
                   Open {next.name} <ArrowRight size={20} aria-hidden />
                 </button>
               )}
+              <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2">
+                {courses.length > 1 && (
+                  <select aria-label="Ask about which course" className="field min-w-0 flex-1 text-sm" value={askCourseId ?? next.id} onChange={(e) => setAskCourseId(Number(e.target.value))}>
+                    {courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                )}
+                <button type="button" className="btn-quiet" onClick={() => setAsking(true)}>Ask me a question</button>
+              </div>
             </section>
           )}
-          <Tutor onTap={() => setBubble(!bubble)} ariaLabel="What should I study next?" className="h-28 w-28 sm:h-44 sm:w-44" />
+          {!asking && <Tutor onTap={() => setBubble(!bubble)} ariaLabel="What should I study next?" className="h-28 w-28 sm:h-44 sm:w-44" />}
         </div>
       )}
 

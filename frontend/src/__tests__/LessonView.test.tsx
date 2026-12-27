@@ -418,4 +418,13 @@ describe("LessonView Component", () => {
     for (let i = 0; i < 20; i++) fireEvent.keyDown(divider, { key: "ArrowLeft" });
     expect(divider).toHaveAttribute("aria-valuenow", "22");
   });
+
+  it("opens the course's quiz and flashcards from inside a lesson", async () => {
+    render(<LessonView course={mockCourse} roadmapItem={mockRoadmapItem} taskId="d1_t1" onBackToRoadmap={vi.fn()} />);
+    for (const [name, tab] of [["Quiz", "quiz"], ["Flashcards", "flashcards"]]) {
+      fireEvent.click(await screen.findByRole("button", { name }));
+      expect(window.location.hash).toBe(`#/course/${mockCourse.id}/${tab}`);
+    }
+    window.location.hash = "";
+  });
 });

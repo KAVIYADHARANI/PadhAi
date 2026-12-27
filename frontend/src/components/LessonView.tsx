@@ -9,6 +9,7 @@ import { api, ApiError } from "../services/api";
 import { speechService } from "../services/voice";
 import type { BuddyState } from "../buddy/types";
 import { Tutor } from "./tutor/Tutor";
+import { navigate } from "../router";
 import { CameraMonitor } from "./buddy/CameraMonitor";
 import { Dialog, ErrorNote } from "./ui";
 import {
@@ -413,6 +414,11 @@ export const LessonView: React.FC<LessonViewProps> = ({
             {label}{count ? ` (${count})` : ""}
           </button>
         ))}
+        {(["quiz", "flashcards"] as const).map((tab) => (
+          <button key={tab} type="button" className="btn px-3 text-sm text-muted hover:bg-subtle" onClick={() => navigate({ name: "course", courseId: course.id, tab })}>
+            {tab === "quiz" ? "Quiz" : "Flashcards"}
+          </button>
+        ))}
         <button type="button" className="btn ml-auto px-3 text-sm text-muted hover:bg-subtle" onClick={handleRegenerateLesson} disabled={generating} title="Write these notes again">
           <RefreshCw size={16} aria-hidden className={generating ? "animate-spin" : ""} /> {generating ? "Regenerating..." : "Regenerate Notes"}
         </button>
@@ -462,15 +468,12 @@ export const LessonView: React.FC<LessonViewProps> = ({
             <span aria-hidden="true" className="h-10 w-1 rounded-full bg-control-border group-hover:bg-on-primary" />
           </div>
         )}
-        {!tutorOpen && (
-          // Full screen: she floats over the board's corner; tap her to bring the panel back.
-          <div className="absolute bottom-2 right-3 z-20">
-            <Tutor {...tutor} size="medium" announce beat={step} className="h-28 w-28 sm:h-40 sm:w-40" onTap={() => setTutorOpen(true)} ariaLabel="Show tutor" />
-          </div>
-        )}
 
+        {/* Reading column: the board, with its ask box and buttons lined up under the text. */}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="relative flex min-h-0 flex-1 flex-col">
         <main className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${panel === "lesson" ? "board" : ""}`}>
-          <div className={`mx-auto max-w-3xl space-y-4 p-4 md:p-8 ${tutorOpen ? "" : "pb-40 md:pb-48"}`}>
+          <div className={`mx-auto max-w-3xl space-y-4 p-4 md:p-8 ${tutorOpen ? "" : "pb-40 md:pb-48 md:max-xl:pr-48"}`}>
             {(loading || generating) && (
               <div role="status" className="space-y-3">
                 <p className="font-bold text-heading">{generating ? "Generating Grounded Study Lesson..." : "Loading Lesson..."}</p>
@@ -623,12 +626,12 @@ export const LessonView: React.FC<LessonViewProps> = ({
                   ))}
                   {chatLoading && <p role="status" className="text-muted">{MASCOT_NAME} is thinking...</p>}
                   {chatError && <ErrorNote message={chatError} />}
-                  <details>
-                    <summary className="flex min-h-[44px] cursor-pointer items-center font-bold text-secondary">Suggested questions</summary>
+                  <div role="group" aria-label="Suggested questions" className="space-y-2">
+                    <p className="font-bold text-secondary">Suggested questions</p>
                     <div className="flex flex-wrap gap-2">
-                      {QUICK_PROMPTS.map((q) => <button key={q} type="button" className="btn-quiet text-sm" onClick={() => handleSendTutorChat(q)}>{q}</button>)}
+                      {QUICK_PROMPTS.map((q) => <button key={q} type="button" className="btn-quiet text-sm" disabled={chatLoading} onClick={() => handleSendTutorChat(q)}>{q}</button>)}
                     </div>
-                  </details>
+                  </div>
                 </div>
               </div>
             )}
@@ -900,14 +903,21 @@ export const LessonView: React.FC<LessonViewProps> = ({
       )}
           </div>
         </main>
-      </div>
+        {!tutorOpen && (
+          // Full screen: she floats over the board's corner; tap her to bring the panel back.
+          <div className="absolute bottom-2 right-4 z-20">
+            <Tutor {...tutor} size="medium" announce beat={step} className="h-28 w-28 sm:h-40 sm:w-40" onTap={() => setTutorOpen(true)} ariaLabel="Show tutor" />
+          </div>
+        )}
+        </div>
 
       {ready && panel === "lesson" && (
-        <footer className="flex flex-wrap items-center gap-2 border-t border-line p-2">
-          <form onSubmit={(e) => { e.preventDefault(); handleSendTutorChat(); }} className="order-2 flex w-full gap-2 md:order-1 md:max-w-md md:flex-1">
+        <footer className="border-t border-line">
+          <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2 px-4 py-2 md:px-8">
+          <form onSubmit={(e) => { e.preventDefault(); handleSendTutorChat(); }} className="order-2 flex w-full gap-2 md:order-1 md:w-auto md:flex-1">
             <label htmlFor="lesson-ask" className="sr-only">Ask about this lesson</label>
             <input id="lesson-ask" value={chatInput} onChange={(e) => setChatInput(e.target.value)} disabled={chatLoading}
-              placeholder={`Ask a question about ${lesson.title}...`} className="field min-w-0 flex-1 rounded-full px-4" />
+              placeholder="Ask a question about this lesson" className="field min-w-0 flex-1 rounded-full px-4" />
             <button type="submit" className="btn-quiet" disabled={!chatInput.trim() || chatLoading} aria-label={`Ask ${MASCOT_NAME}`}><Send size={20} aria-hidden /></button>
           </form>
           <div className="order-1 flex w-full gap-2 md:order-2 md:ml-auto md:w-auto">
@@ -918,8 +928,11 @@ export const LessonView: React.FC<LessonViewProps> = ({
               !completed && <button type="button" className="btn-primary flex-1" onClick={finish} disabled={!progress}>Finish lesson <CheckCircle2 size={20} aria-hidden /></button>
             )}
           </div>
+          </div>
         </footer>
       )}
+        </div>
+      </div>
     </div>
   );
 };
