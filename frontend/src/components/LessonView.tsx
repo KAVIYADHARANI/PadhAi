@@ -2,8 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft, ArrowRight, CheckCircle2, ChevronLeft, Code2, Copy, ExternalLink, Eye, Lightbulb, Pause,
   Play, RefreshCw, Send, Video, Volume2, XCircle,
-  Mic,
-  MicOff,
+  Maximize2, Mic, MicOff,
 } from "lucide-react";
 import { renderMarkdownContent } from "./buddy/CompanionChat";
 import { MASCOT_NAME } from "../brand";
@@ -380,7 +379,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
   const camera = <CameraMonitor />;
   const controls = ready && (
     <>
-      <button type="button" className="btn-quiet" onClick={readAloud}><Volume2 size={20} aria-hidden /> <span>Read aloud</span></button>
+      <button type="button" className="btn-quiet" onClick={readAloud}><Volume2 size={20} aria-hidden /> <span className={talking ? "max-sm:sr-only" : ""}>Read aloud</span></button>
       {talking && (
         <button type="button" className="btn-quiet" onClick={togglePause}>
           {paused ? <Play size={20} aria-hidden /> : <Pause size={20} aria-hidden />} <span>{paused ? "Resume" : "Pause"}</span>
@@ -391,7 +390,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
 
   return (
     <div className="flex h-[calc(100dvh-4.1rem)] flex-col bg-surface text-body">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-3 py-2">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-3 py-1 sm:py-2">
         <button type="button" className="btn text-secondary" onClick={onBackToRoadmap} aria-label="Back to study plan">
           <ArrowLeft size={20} aria-hidden />
         </button>
@@ -410,7 +409,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
         )}
       </header>
 
-      <nav aria-label="Lesson parts" className="flex flex-wrap items-center gap-1 border-b border-line px-3 py-1">
+      <nav aria-label="Lesson parts" className="flex shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-line px-3 sm:py-1 [&>button]:shrink-0 [&>button]:-outline-offset-2">
         {([
           ["lesson", "Lesson", 0],
           ["exercises", "Practice Exercises", content?.exercises.length],
@@ -434,11 +433,14 @@ export const LessonView: React.FC<LessonViewProps> = ({
       </nav>
 
       <div className="relative flex min-h-0 flex-1 flex-col landscape:md:flex-row">
-        <div className={`${tutorOpen ? "flex" : "hidden"} items-center gap-3 border-b border-line bg-tutor-stage px-3 pt-1 landscape:md:hidden`}>
-          <span className="h-20 w-20 shrink-0"><Tutor {...tutor} size="stage" announce /></span>
-          <div className="flex flex-1 flex-wrap gap-2 pb-1">
-            <button type="button" className="btn-quiet" onClick={() => setTutorOpen(false)}>Full screen study</button>
-            {controls}{camera}
+        <div className={`${tutorOpen ? "flex" : "hidden"} items-center gap-2 border-b border-line bg-tutor-stage px-3 py-0.5 landscape:md:hidden`}>
+          <Tutor {...tutor} size="head" announce className="h-11 w-11 sm:h-14 sm:w-14" />
+          <div className="ml-auto flex gap-2">
+            {controls}
+            <button type="button" className="btn-quiet px-3" onClick={() => setTutorOpen(false)}>
+              <Maximize2 size={20} aria-hidden /> <span className="max-sm:sr-only">Full screen study</span>
+            </button>
+            {camera}
           </div>
         </div>
         {tutorOpen ? (
@@ -482,7 +484,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="relative flex min-h-0 flex-1 flex-col">
         <main className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${panel === "lesson" ? "board" : ""}`}>
-          <div className={`mx-auto max-w-3xl space-y-4 p-4 md:p-8 ${tutorOpen ? "" : "pb-40 md:pb-48 md:max-xl:pr-48"}`}>
+          <div className={`mx-auto max-w-3xl space-y-4 px-4 py-3 md:p-8 ${tutorOpen ? "" : "pb-40 md:pb-48 md:max-xl:pr-48"}`}>
             {(loading || generating) && (
               <div role="status" className="space-y-3">
                 <p className="font-bold text-heading">{generating ? "Generating Grounded Study Lesson..." : "Loading Lesson..."}</p>
