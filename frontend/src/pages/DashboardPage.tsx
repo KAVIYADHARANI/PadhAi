@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Flame, Layers, Mic, MicOff, Plus, Target, X } from "lucide-react";
 import { MASCOT_NAME } from "../brand";
 import { Course, CreateCourseInput, CourseTab } from "../types";
@@ -11,6 +11,7 @@ import { Tutor } from "../components/tutor/Tutor";
 import { CompanionChat } from "../components/buddy/CompanionChat";
 import { pickCourse } from "../services/pickCourse";
 import { useSpeechRecognition } from "../services/voice";
+import { useTutorOpen } from "../hooks/useTutorOpen";
 import { ErrorNote } from "../components/ui";
 
 interface DashboardPageProps {
@@ -29,7 +30,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [bubble, setBubble] = useState(true);
+  const [open, setOpen] = useTutorOpen();
+  const askBox = useRef<HTMLInputElement>(null);
   // Questions from home. Answers come from one course's notes; code works out which.
   const [question, setQuestion] = useState("");
   const [finding, setFinding] = useState(false);
@@ -120,7 +122,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
   const emptyBox = "rounded border border-dashed border-line bg-subtle p-4 text-muted";
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-3 pb-64 pt-6 sm:px-6">
+    // Wide screens keep a free column for her; elsewhere the last content can scroll clear of her.
+    <div className={error || (!loading && !courses.length) ? "pb-24" : asked ? "pb-24 xl:pr-[26rem]" : open ? "pb-80 xl:pb-24 xl:pr-[21rem]" : "pb-24"}>
+    <div className="mx-auto max-w-5xl space-y-6 px-3 pt-6 sm:px-6">
       {loading ? (
         <div role="status" className="space-y-4">
           <p className="text-muted">Loading your courses…</p>
@@ -183,30 +187,27 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
               />
             </>
           )}
-          {/* One square card around her and the question box; closed, she stands alone. */}
-          {!asked && (
-            <div className={bubble ? "relative flex w-80 max-w-full flex-col items-center gap-2 rounded-lg border border-control-border bg-surface p-3 shadow-3" : ""}>
-              {bubble && (
-                <button type="button" className="btn absolute right-0 top-0 text-muted" onClick={() => setBubble(false)} aria-label="Hide question box">
-                  <X size={16} aria-hidden />
+          {/* One square card around her and the question box; closed, a small button. */}
+          {!asked && !open && (
+            <Tutor size="head" onTap={() => setOpen(true)} ariaLabel="Ask a question" className="h-16 w-16 border border-control-border shadow-3" />
+          )}
+          {!asked && open && (
+            <div className="relative flex w-80 max-w-full flex-col items-center gap-2 rounded-lg border border-control-border bg-surface p-3 shadow-3">
+              <button type="button" className="btn absolute right-0 top-0 text-muted" onClick={() => setOpen(false)} aria-label="Hide question box">
+                <X size={16} aria-hidden />
+              </button>
+              <Tutor onTap={() => askBox.current?.focus()} ariaLabel="Ask a question" className="h-28 w-28 sm:h-44 sm:w-44" />
+              <form className="flex w-full gap-2" onSubmit={(e) => { e.preventDefault(); ask(next); }}>
+                <input ref={askBox} aria-label="Ask me anything" placeholder="Ask me anything…" value={question} disabled={finding}
+                  onChange={(e) => setQuestion(e.target.value)} className="field min-w-0 flex-1 rounded-full text-sm" />
+                <button type="button" className={isListening ? "btn text-error" : "btn text-muted"} onClick={isListening ? stopListening : startListening}
+                  aria-label={isListening ? "Stop microphone" : "Start microphone"}>
+                  {isListening ? <MicOff size={20} aria-hidden /> : <Mic size={20} aria-hidden />}
                 </button>
-              )}
-              <Tutor onTap={() => setBubble(!bubble)} ariaLabel="Ask a question" className="h-28 w-28 sm:h-44 sm:w-44" />
-              {bubble && (
-                <>
-                  <form className="flex w-full gap-2" onSubmit={(e) => { e.preventDefault(); ask(next); }}>
-                    <input aria-label="Ask me anything" placeholder="Ask me anything…" value={question} disabled={finding}
-                      onChange={(e) => setQuestion(e.target.value)} className="field min-w-0 flex-1 rounded-full text-sm" />
-                    <button type="button" className={isListening ? "btn text-error" : "btn text-muted"} onClick={isListening ? stopListening : startListening}
-                      aria-label={isListening ? "Stop microphone" : "Start microphone"}>
-                      {isListening ? <MicOff size={20} aria-hidden /> : <Mic size={20} aria-hidden />}
-                    </button>
-                    <button type="submit" className="btn-quiet" disabled={finding || !question.trim()}>{finding ? "Finding…" : "Ask"}</button>
-                  </form>
-                  {isListening && <p role="status" className="text-sm text-muted">Listening…</p>}
-                  {(askError || micError) && <p role="alert" className="text-sm text-error">{askError || micError}</p>}
-                </>
-              )}
+                <button type="submit" className="btn-quiet" disabled={finding || !question.trim()}>{finding ? "Finding…" : "Ask"}</button>
+              </form>
+              {isListening && <p role="status" className="text-sm text-muted">Listening…</p>}
+              {(askError || micError) && <p role="alert" className="text-sm text-error">{askError || micError}</p>}
             </div>
           )}
         </div>
@@ -291,6 +292,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
       )}
 
       <CreateCourseModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onSubmit={handleCreateCourse} />
+    </div>
     </div>
   );
 };

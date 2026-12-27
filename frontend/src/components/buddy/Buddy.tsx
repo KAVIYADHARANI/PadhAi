@@ -24,7 +24,6 @@ import {
   Coffee,
   HelpCircle,
   Layers,
-  Maximize2,
   MessageSquare,
   Minimize2,
   Play,
@@ -46,8 +45,11 @@ export interface BuddyProps {
   /** Lets screens without the buddy card (a lesson) show its state and timer. */
   onStatus?: (state: BuddyState, timer: string) => void;
   className?: string;
-  isFloating?: boolean;
-  defaultCollapsed?: boolean;
+  /** Given by a screen that keeps the buddy in its corner: shows her as a small button. */
+  collapsed?: boolean;
+  onCollapsedChange?: (collapsed: boolean) => void;
+  /** The chat is wider than she is, so the screen can make room for it. */
+  onChatOpenChange?: (open: boolean) => void;
 }
 
 export const Buddy: React.FC<BuddyProps> = ({
@@ -58,8 +60,9 @@ export const Buddy: React.FC<BuddyProps> = ({
   onNavigate,
   lastQuizEvent,
   className = "",
-  isFloating = false,
-  defaultCollapsed = false,
+  collapsed = false,
+  onCollapsedChange,
+  onChatOpenChange,
   onStatus,
 }) => {
   const {
@@ -81,11 +84,12 @@ export const Buddy: React.FC<BuddyProps> = ({
   const [isTalking, setIsTalking] = useState(false);
   // One persisted study session per mounted course; aggregates synced, ended on unmount.
   const currentSessionId = useStudySessionSync(courseId, snapshot);
-  const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
   const [activeReminder, setActiveReminder] = useState<ActiveReminder | null>(null);
   const [restState, setRestState] = useState<RestTimerState>(restTimer.getState());
   const [isMuted, setIsMuted] = useState(speechService.getMuted());
   const [isCompanionChatOpen, setIsCompanionChatOpen] = useState(() => window.location.search.includes("open_chat=true"));
+
+  useEffect(() => onChatOpenChange?.(isCompanionChatOpen), [isCompanionChatOpen]);
 
   // Subscribe to proactive reminders and rest timer
   useEffect(() => {
@@ -189,50 +193,23 @@ export const Buddy: React.FC<BuddyProps> = ({
 
   return (
     <div className={`relative flex flex-col items-center select-none ${className}`}>
-      {/* Collapsed Pill View when floating */}
-      {isFloating && isCollapsed ? (
-        <div
-          onClick={() => setIsCollapsed(false)}
-          className="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-surface border border-line shadow-dropdown cursor-pointer hover:border-primary transition group"
-          title={`Expand ${MASCOT_NAME} companion`}
+      {collapsed ? (
+        <button
+          type="button"
+          onClick={() => onCollapsedChange?.(false)}
+          className="flex w-16 flex-col items-center rounded-lg border border-control-border bg-surface p-1 text-sm font-bold text-heading shadow-3"
+          aria-label={`Open ${MASCOT_NAME}`}
         >
-          <div className="w-7 h-7 rounded-lg bg-primary-light text-primary flex items-center justify-center relative shrink-0">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span
-              className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ${
-                snapshot.pomodoro_phase === "break"
-                  ? "bg-warning animate-pulse"
-                  : snapshot.state === "celebrate"
-                  ? "bg-success"
-                  : "bg-primary"
-              }`}
-            />
-          </div>
-          <div className="text-left leading-tight pr-1">
-            <p className="font-bold text-heading text-xs truncate">{MASCOT_NAME}</p>
-            <p className="text-xs text-muted truncate">
-              {restState.isActive
-                ? `Rest: ${formatTime(restState.remainingS)}`
-                : snapshot.pomodoro_phase === "break"
-                ? `Break: ${formatTime(snapshot.pomodoro_time_remaining_s)}`
-                : `Study: ${formatTime(snapshot.pomodoro_time_remaining_s)}`}
-            </p>
-          </div>
-          <button
-            type="button"
-            className="p-1 text-muted group-hover:text-heading transition shrink-0"
-            aria-label="Expand companion"
-          >
-            <Maximize2 className="w-3.5 h-3.5" />
-          </button>
-        </div>
+          <Tutor size="head" state={snapshot.state} className="h-12 w-12" />
+          <span title={statusTimer}>{statusTimer.split(" ")[1]}</span>
+        </button>
       ) : (
         <>
           {/* Floating Minimize Button */}
-          {isFloating && (
+          {onCollapsedChange && (
             <button
               type="button"
-              onClick={() => setIsCollapsed(true)}
+              onClick={() => onCollapsedChange(true)}
               className="absolute right-0 top-0 p-1 rounded-full bg-surface border border-line text-muted hover:text-heading shadow-sm z-10 transition"
               title="Minimize companion"
               aria-label="Minimize companion"

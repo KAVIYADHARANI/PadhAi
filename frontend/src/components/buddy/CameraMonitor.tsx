@@ -12,6 +12,8 @@ import { CameraState } from "../../buddy/types";
 
 interface CameraMonitorProps {
   className?: string;
+  /** Show the badge only while the camera is on. */
+  onlyWhenOn?: boolean;
 }
 
 const MODES = [
@@ -19,7 +21,7 @@ const MODES = [
   { id: "book_notes", label: "Book / Notes" },
 ] as const;
 
-export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) => {
+export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "", onlyWhenOn = false }) => {
   const [cameraState, setCameraState] = useState<CameraState>(signalManager.getState());
   const [focusState, setFocusState] = useState<FocusState>(focusEvaluator.getState());
   const [showDrawer, setShowDrawer] = useState(false);
@@ -46,6 +48,8 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) 
     if (cameraState.isEnabled) signalManager.stop();
     else await signalManager.start();
   };
+
+  if (onlyWhenOn && !cameraState.isEnabled) return null;
 
   return (
     <div className={`relative ${className}`}>

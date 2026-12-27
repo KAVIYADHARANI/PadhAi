@@ -86,3 +86,6 @@ if (typeof window !== "undefined") {
   (window as any).SpeechRecognition = MockSpeechRecognition;
   (window as any).webkitSpeechRecognition = MockSpeechRecognition;
 }
+
+// Tests run as a wide screen, where the corner tutor starts open. Phone tests set their own width.
+window.innerWidth = 1440;

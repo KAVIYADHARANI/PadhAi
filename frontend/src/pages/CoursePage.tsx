@@ -14,6 +14,7 @@ import { Course, CourseTab, RoadmapItem } from "../types";
 import { api, ApiError } from "../services/api";
 import { navigate, Route } from "../router";
 import { ErrorNote } from "../components/ui";
+import { useTutorOpen } from "../hooks/useTutorOpen";
 
 interface CoursePageProps {
   course: Course;
@@ -91,8 +92,14 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
     `btn shrink-0 px-4 ${active ? "bg-primary-light text-primary-hover dark:text-primary" : "text-muted hover:bg-subtle"}`;
   const [buddy, setBuddy] = useState<{ state: BuddyState; timer: string }>({ state: "studying", timer: "" });
 
+  const [tutorOpen, setTutorOpen] = useTutorOpen();
+  const [chatOpen, setChatOpen] = useState(false);
+  // Wide screens keep a free column for her; elsewhere the last content can scroll clear of her.
+  const room = chatOpen ? "pb-24 xl:pr-[26rem]" : tutorOpen ? "pb-96 xl:pb-24 xl:pr-64" : "pb-24";
+
   return (
-    <div className={onLesson ? "" : "mx-auto max-w-6xl space-y-4 px-3 pb-72 pt-4 sm:px-6"}>
+    <div className={onLesson ? "" : room}>
+    <div className={onLesson ? "" : "mx-auto max-w-6xl space-y-4 px-3 pt-4 sm:px-6"}>
       {!onLesson && (
         <>
           <div className="flex items-center gap-2">
@@ -168,10 +175,11 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
         </div>
 
         {/* Always mounted in the same place, so the study session and timer survive every screen. */}
-        <aside className="fixed bottom-2 right-2 z-40 flex w-56 flex-col items-center gap-1 whitespace-nowrap" hidden={onLesson} data-testid="buddy-panel" aria-label="Study buddy">
+        <aside className={`fixed bottom-2 right-2 z-40 flex flex-col items-center gap-1 whitespace-nowrap ${tutorOpen ? "w-60 rounded-lg border border-control-border bg-surface p-2 shadow-3" : ""}`} hidden={onLesson} data-testid="buddy-panel" aria-label="Study buddy">
           <Buddy
-            isFloating
-            defaultCollapsed={window.innerWidth < 640}
+            collapsed={!tutorOpen}
+            onCollapsedChange={(collapsed) => setTutorOpen(!collapsed)}
+            onChatOpenChange={setChatOpen}
             courseId={course.id}
             currentLesson={currentLessonData}
             onNavigate={handleChatNavigate}
@@ -180,10 +188,10 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
             lastQuizEvent={lastQuizEvent}
             onStatus={(state, timer) => setBuddy({ state, timer })}
           />
-          <CameraMonitor />
+          <CameraMonitor onlyWhenOn={!tutorOpen} />
         </aside>
       </div>
-
+    </div>
     </div>
   );
 };

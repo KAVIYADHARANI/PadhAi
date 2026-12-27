@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QuizView } from "../components/QuizView";
 import { ProgressView } from "../components/ProgressView";
+import { MASCOT_NAME } from "../brand";
 import { CoursePage } from "../pages/CoursePage";
 import { useRoute } from "../router";
 import { api } from "../services/api";
@@ -310,7 +311,7 @@ describe("Quiz and Progress Views", () => {
       render(<Routed />);
 
       const panel = screen.getByTestId("buddy-panel");
-      const timer = screen.getByText(/Study:/);
+      let timer = screen.getByText(/Study:/);
 
       fireEvent.click(screen.getByRole("button", { name: "Practise" }));
       await waitFor(() => expect(screen.getByText("Select Topic for Practice Quiz")).toBeInTheDocument());
@@ -319,6 +320,12 @@ describe("Quiz and Progress Views", () => {
       expect(screen.getByText(/Study:/)).toBe(timer);
       expect(panel).not.toHaveAttribute("hidden");
       expect(panel).toContainElement(screen.getByText("Camera Off"));
+
+      // Made small, she keeps the same timer running; the camera badge shows only while it is on.
+      fireEvent.click(screen.getByRole("button", { name: "Minimize companion" }));
+      expect(screen.queryByText("Camera Off")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: `Open ${MASCOT_NAME}` }));
+      timer = screen.getByText(/Study:/);
 
       act(() => {
         window.location.hash = `#/course/${mockCourse.id}/lesson/1/t1`;

@@ -139,6 +139,29 @@ describe("DashboardPage (I2: real data only)", () => {
     expect(screen.getByText("From your FPGA notes")).toBeInTheDocument();
   });
 
+  it("starts the tutor as a small button on a phone and remembers that she was opened", async () => {
+    window.innerWidth = 390;
+    localStorage.clear();
+    try {
+      const course = { id: 1, user_id: 1, name: "Arch", goal_days: 10, hours_per_day: 1, level: "beginner", created_at: "2026-12-01T00:00:00Z" } as const;
+      vi.mocked(api.getCourses).mockResolvedValue([course]);
+      vi.mocked(api.getDashboardSummary).mockRejectedValue(new Error("offline"));
+      const first = renderPage();
+      const small = await screen.findByRole("button", { name: "Ask a question" });
+      expect(screen.queryByRole("textbox", { name: "Ask me anything" })).not.toBeInTheDocument();
+      fireEvent.click(small);
+      expect(screen.getByRole("textbox", { name: "Ask me anything" })).toBeInTheDocument();
+      first.unmount();
+      renderPage();
+      expect(await screen.findByRole("textbox", { name: "Ask me anything" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Hide question box" }));
+      expect(screen.queryByRole("textbox", { name: "Ask me anything" })).not.toBeInTheDocument();
+    } finally {
+      window.innerWidth = 1440;
+      localStorage.clear();
+    }
+  });
+
   it("has a microphone for asking by voice", async () => {
     const course = { id: 1, user_id: 1, name: "Arch", goal_days: 10, hours_per_day: 1, level: "beginner", created_at: "2026-12-01T00:00:00Z" } as const;
     vi.mocked(api.getCourses).mockResolvedValue([course]);
