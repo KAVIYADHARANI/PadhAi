@@ -218,4 +218,48 @@ describe("Study Buddy Rule Engine", () => {
     expect(missSnap2.active_suggestion?.type).toBe("frustration_pause");
     expect(missSnap2.active_suggestion?.message).toContain("Tricky questions");
   });
+
+  /** Ticks once a second, as the app does, and returns the last snapshot. */
+  const run = (engine: BuddyEngine, fromS: number, toS: number, input_active = true) => {
+    let snap = engine.getSnapshot(BASE_TIME + fromS * 1000);
+    for (let s = fromS + 1; s <= toS; s++) {
+      snap = engine.tick(BASE_TIME + s * 1000, input_active ? { input_active } : { input_active, last_interaction_time: BASE_TIME });
+    }
+    return snap;
+  };
+
+  describe("After a break (H15)", () => {
+    it("a break that finishes by itself shows welcome_back for 5 seconds, then studying", () => {
+      const engine = new BuddyEngine(BASE_TIME);
+      run(engine, 0, 60);
+      engine.requestBreak(BASE_TIME + 60_000, 300);
+
+      expect(run(engine, 60, 360).state).toBe("welcome_back");
+      const samples = run(engine, 360, 364);
+      expect(samples.state).toBe("welcome_back");
+      expect(run(engine, 364, 365).state).toBe("studying");
+      expect(run(engine, 365, 965).focus_samples).toBeGreaterThanOrEqual(samples.focus_samples + 599);
+    });
+
+    it("a break ended early shows welcome_back for 5 seconds, then studying", () => {
+      const engine = new BuddyEngine(BASE_TIME);
+      run(engine, 0, 60);
+      engine.requestBreak(BASE_TIME + 60_000, 300);
+      run(engine, 60, 90);
+      engine.endBreak();
+
+      const samples = run(engine, 90, 94);
+      expect(samples.state).toBe("welcome_back");
+      expect(run(engine, 94, 95).state).toBe("studying");
+      expect(run(engine, 95, 695).focus_samples).toBeGreaterThanOrEqual(samples.focus_samples + 599);
+    });
+
+    it("a check-in for an idle student waits until welcome_back has been shown", () => {
+      const engine = new BuddyEngine(BASE_TIME);
+      engine.requestBreak(BASE_TIME, 400);
+
+      expect(run(engine, 0, 404, false).state).toBe("welcome_back");
+      expect(run(engine, 404, 406, false).state).toBe("tired_check");
+    });
+  });
 });

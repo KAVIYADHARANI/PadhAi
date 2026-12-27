@@ -56,6 +56,7 @@ export class BuddyEngine {
   private currentCooldownS: number;
   private quietPeriodUntil: number = 0;
   private celebrateUntil: number = 0;
+  private welcomeBackUntil: number = 0;
   private step3TriggeredTime: number = 0;
 
   private recentMissCount: number = 0;
@@ -238,9 +239,12 @@ export class BuddyEngine {
       this.sustainedLowAttentionS = Math.max(0, this.sustainedLowAttentionS - deltaS * 0.5);
     }
 
-    // 3. Temporary celebrate state expiration
+    // 3. Temporary celebrate and welcome_back state expiration
     if (this.state === "celebrate" && nowMs >= this.celebrateUntil) {
       this.transitionTo(this.pomodoroPhase === "break" ? "break_time" : "studying");
+    }
+    if (this.state === "welcome_back" && nowMs >= this.welcomeBackUntil) {
+      this.transitionTo("studying");
     }
 
     // 4. Pomodoro Countdown
@@ -254,6 +258,11 @@ export class BuddyEngine {
       if (this.pomodoroTimeRemainingS <= 0) {
         this.handlePomodoroBreakComplete();
       }
+    }
+
+    // Prompts wait until the short welcome_back has been shown.
+    if (this.state === "welcome_back") {
+      return this.getSnapshot(nowMs);
     }
 
     // 5. In-session Nudge Ladder (only in 'work' phase and when not in quiet period)
@@ -475,7 +484,7 @@ export class BuddyEngine {
     this.pomodoroCompletedCount += 1;
     this.pomodoroPhase = "work";
     this.pomodoroTimeRemainingS = this.config.work_duration_s;
-    this.transitionTo("welcome_back");
+    this.welcomeBack();
   }
 
   /**
@@ -497,6 +506,11 @@ export class BuddyEngine {
     this.pomodoroTimeRemainingS = this.config.work_duration_s;
     this.activeSuggestion = null;
     this.nudgeStep = 0;
+    this.welcomeBack();
+  }
+
+  private welcomeBack(): void {
+    this.welcomeBackUntil = this.lastTickMs + 5000; // 5s greeting
     this.transitionTo("welcome_back");
   }
 
