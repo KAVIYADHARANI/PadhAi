@@ -11,9 +11,12 @@ import {
   RefreshCw,
   Sparkles,
   Target,
+  ArrowRight,
 } from "lucide-react";
 import { MASCOT_NAME } from "../brand";
 import { api, ApiError } from "../services/api";
+import { Tutor } from "./tutor/Tutor";
+import { ErrorNote } from "./ui";
 import { Course, Document, RoadmapItem, RoadmapProgress } from "../types";
 
 interface RoadmapViewProps {
@@ -102,6 +105,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
     currentCompleted: boolean
   ) => {
     setUpdatingTaskId(taskId);
+    setError(null);
     try {
       const updated = await api.updateRoadmapItem(course.id, item.id, {
         task_id: taskId,
@@ -138,13 +142,14 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
         };
       });
     } catch (err) {
-      console.error("Failed to toggle task completion:", err);
+      setError(`Not saved: ${err instanceof ApiError ? err.message : "check your connection."}`);
     } finally {
       setUpdatingTaskId(null);
     }
   };
 
   const handleToggleDay = async (item: RoadmapItem) => {
+    setError(null);
     try {
       const updated = await api.updateRoadmapItem(course.id, item.id, {
         completed: !item.completed,
@@ -180,7 +185,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
         };
       });
     } catch (err) {
-      console.error("Failed to update day status:", err);
+      setError(`Not saved: ${err instanceof ApiError ? err.message : "check your connection."}`);
     }
   };
 
@@ -203,17 +208,27 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
 
   const hasRoadmap = roadmap && roadmap.items && roadmap.items.length > 0;
 
+  // "Today": the first lesson not yet done.
+  const upNext = hasRoadmap
+    ? roadmap.items.flatMap((item) => item.tasks.map((task) => ({ item, task }))).find((x) => !x.task.completed)
+    : undefined;
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      {/* Error notification */}
-      {error && (
-        <div className="p-4 rounded-xl bg-error-light border border-error/25 text-error text-xs flex items-start gap-3">
-          <AlertCircle className="w-4 h-4 text-error shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <p className="font-semibold">{error}</p>
+    <div className="space-y-6">
+      {upNext && onOpenLesson && (
+        <section className="flex flex-col items-center gap-3 rounded-lg bg-tutor-stage px-4 pt-4 sm:flex-row sm:items-end">
+          <div className="min-w-0 flex-1 space-y-2 self-center pb-4 text-center sm:text-left">
+            <p className="text-sm text-muted">Day {upNext.item.day} · {upNext.item.topic_name}</p>
+            <h2 className="text-xl">{upNext.task.task}</h2>
+            <button type="button" className="btn-primary" onClick={() => onOpenLesson(upNext.item, upNext.task.id)}>
+              Start today's lesson <ArrowRight size={20} aria-hidden />
+            </button>
           </div>
-        </div>
+          <span className="h-32 w-32 shrink-0"><Tutor size="stage" /></span>
+        </section>
       )}
+      {/* Error notification */}
+      {error && <ErrorNote message={error} onRetry={loadData} />}
 
       {/* Case 1: Ingestion in progress */}
       {inProgressDocs.length > 0 && !hasRoadmap && (
@@ -221,8 +236,8 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
           <RefreshCw className="w-10 h-10 text-warning animate-spin mx-auto" />
           <h3 className="text-lg font-bold text-heading">Ingestion in Progress</h3>
           <p className="text-xs text-muted max-w-md mx-auto">
-            {inProgressDocs.length} document(s) are currently being processed into
-            semantic chunks and embeddings. Your study roadmap will be ready to
+            {inProgressDocs.length} document(s) are still being read.
+            Your study roadmap will be ready to
             generate as soon as processing finishes.
           </p>
           <button
