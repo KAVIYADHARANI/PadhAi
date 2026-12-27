@@ -74,10 +74,10 @@ describe("Study Companion Mascot and UI", () => {
     expect(handleQuizNav).toHaveBeenCalledTimes(1);
   });
 
-  it("does not render its own camera monitor; the Navbar owns the single instance (I4)", () => {
+  it("does not render its own camera monitor; the screen around it places the camera control", () => {
     render(<Buddy courseId={1} />);
     expect(
-      screen.queryByTitle("Focus & Drowsiness Sensor Settings & Privacy Status")
+      screen.queryByTitle("Camera settings")
     ).not.toBeInTheDocument();
   });
 

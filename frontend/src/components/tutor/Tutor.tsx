@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { MASCOT_NAME } from "../../brand";
 import { Pose, poseFor, PoseMoment } from "./pose";
 import idle from "../../assets/tutor/idle.webp";
@@ -24,6 +24,8 @@ export interface TutorProps extends Omit<PoseMoment, "talking" | "state"> {
   /** Say pose changes to screen readers. Turn on for one tutor per screen. */
   announce?: boolean;
   onTap?: () => void;
+  /** Change it to make the tutor hop, e.g. on each new lesson step. */
+  beat?: number;
   title?: string;
   ariaLabel?: string;
   className?: string;
@@ -37,12 +39,15 @@ const BOX = {
 
 export const Tutor: React.FC<TutorProps> = ({
   state = "idle", isTalking = false, busy, answer, size = "medium", announce = false,
-  onTap, title, ariaLabel, className = "",
+  onTap, title, ariaLabel, className = "", beat = 0,
 }) => {
+  const [taps, setTaps] = useState(0);
   const pose = poseFor({ state, talking: isTalking, busy, answer });
   const breathing = pose === "idle" && state !== "deep_focus" && size !== "head";
+  const move = size === "head" ? "origin-top scale-[1.6]" : breathing ? "breathe" : `move-${pose}`;
   const art = (
-    <span className={`relative block h-full w-full ${breathing ? "breathe" : ""} ${size === "head" ? "origin-top scale-[1.6]" : ""}`}>
+    <span key={`${taps}-${beat}`} className={`block h-full w-full ${(taps || beat) && size !== "head" ? "hop" : ""}`}>
+    <span className={`relative block h-full w-full ${move}`}>
       {/* All poses stay mounted and crossfade, so nothing shifts or flashes. */}
       {(Object.keys(POSES) as Pose[]).map((p) => (
         <img
@@ -54,13 +59,14 @@ export const Tutor: React.FC<TutorProps> = ({
         />
       ))}
     </span>
+    </span>
   );
   // A className replaces the default size.
   const box = `relative block shrink-0 ${size === "head" ? "overflow-hidden rounded-full bg-tutor-stage" : ""} ${className || BOX[size]}`;
   return (
     <>
       {onTap ? (
-        <button type="button" className={box} onClick={onTap} title={title} aria-label={ariaLabel || title || `Chat with ${MASCOT_NAME}`}>
+        <button type="button" className={box} onClick={() => { setTaps(taps + 1); onTap(); }} title={title} aria-label={ariaLabel || title || `Chat with ${MASCOT_NAME}`}>
           {art}
         </button>
       ) : (

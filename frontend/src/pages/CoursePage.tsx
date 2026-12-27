@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, X } from "lucide-react";
-import { MASCOT_NAME } from "../brand";
+import { ArrowLeft } from "lucide-react";
 import { BuddyState, QuizEvent } from "../buddy/types";
 import { Buddy } from "../components/buddy/Buddy";
-import { Tutor } from "../components/tutor/Tutor";
-import { CompanionChat } from "../components/buddy/CompanionChat";
+import { CameraMonitor } from "../components/buddy/CameraMonitor";
+import { signalManager } from "../buddy/signalManager";
 import { ChatView } from "../components/ChatView";
 import { DocumentUpload } from "../components/DocumentUpload";
 import { FlashcardsView } from "../components/FlashcardsView";
@@ -51,12 +50,8 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
     ? flat.slice(flat.findIndex((f) => f.itemId === activeLesson.item.id && f.task.id === activeLesson.taskId) + 1).find((f) => !f.task.completed)
     : undefined;
 
-  const [isFloatingChatOpen, setIsFloatingChatOpen] = useState(() => {
-    if (typeof window !== "undefined") {
-      return window.location.search.includes("open_chat=true");
-    }
-    return false;
-  });
+  // The camera control lives with the tutor on course screens, so the camera must not outlive them.
+  useEffect(() => () => signalManager.stop(), []);
 
   const currentLessonData = activeLesson
     ? {
@@ -99,7 +94,7 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
   const [buddy, setBuddy] = useState<{ state: BuddyState; timer: string }>({ state: "studying", timer: "" });
 
   return (
-    <div className={onLesson ? "" : "mx-auto max-w-6xl space-y-4 px-3 pb-24 pt-4 sm:px-6"}>
+    <div className={onLesson ? "" : "mx-auto max-w-6xl space-y-4 px-3 pb-72 pt-4 sm:px-6"}>
       {!onLesson && (
         <>
           <div className="flex items-center gap-2">
@@ -121,7 +116,7 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
         </>
       )}
 
-      <div className={onLesson ? "" : "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]"}>
+      <div>
         <div className="min-w-0 space-y-4">
           {activeTab === "materials" && (
             <>
@@ -177,48 +172,23 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
         </div>
 
         {/* Always mounted in the same place, so the study session and timer survive every screen. */}
-        <aside className="card min-w-0" hidden={onLesson} data-testid="buddy-panel" aria-label="Study buddy">
+        <aside className="fixed bottom-2 right-2 z-40 flex w-56 flex-col items-center gap-1 whitespace-nowrap" hidden={onLesson} data-testid="buddy-panel" aria-label="Study buddy">
           <Buddy
+            isFloating
+            defaultCollapsed={window.innerWidth < 640}
             courseId={course.id}
             currentLesson={currentLessonData}
+            onNavigate={handleChatNavigate}
             onNavigateToQuiz={() => setActiveTab("quiz")}
             onNavigateToChat={() => setActiveTab("chat")}
             onNavigateToFlashcards={() => setActiveTab("flashcards")}
             lastQuizEvent={lastQuizEvent}
             onStatus={(state, timer) => setBuddy({ state, timer })}
           />
+          <CameraMonitor />
         </aside>
       </div>
 
-      {/* One floating tutor chat. A lesson and the Ask tab have their own ask box. */}
-      {!onLesson && activeTab !== "chat" && (
-        <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end sm:bottom-6 sm:right-6">
-          {isFloatingChatOpen && (
-            <div className="fixed inset-x-0 bottom-0 z-50 sm:static sm:mb-3">
-              <CompanionChat
-                courseId={course.id}
-                currentLesson={currentLessonData}
-                onClose={() => setIsFloatingChatOpen(false)}
-                onMinimize={() => setIsFloatingChatOpen(false)}
-                onRequestBreak={() => {}}
-                onNavigateToQuiz={() => { setIsFloatingChatOpen(false); setActiveTab("quiz"); }}
-                onNavigateToFlashcards={() => { setIsFloatingChatOpen(false); setActiveTab("flashcards"); }}
-                onNavigate={(tab, opts) => { setIsFloatingChatOpen(false); handleChatNavigate(tab, opts); }}
-              />
-            </div>
-          )}
-          <button
-            type="button"
-            onClick={() => setIsFloatingChatOpen(!isFloatingChatOpen)}
-            className="flex h-14 w-14 items-center justify-center rounded-full border border-control-border bg-tutor-stage text-heading shadow-2"
-            title={`Chat with ${MASCOT_NAME}`}
-            aria-label={`Chat with ${MASCOT_NAME}`}
-            aria-expanded={isFloatingChatOpen}
-          >
-            {isFloatingChatOpen ? <X size={24} aria-hidden /> : <Tutor size="head" className="pointer-events-none h-12 w-12" />}
-          </button>
-        </div>
-      )}
     </div>
   );
 };

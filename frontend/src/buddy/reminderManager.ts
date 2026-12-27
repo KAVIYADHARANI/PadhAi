@@ -52,10 +52,6 @@ export class ReminderManager {
     // Load persisted preferences if in browser
     if (typeof window !== "undefined") {
       try {
-        const savedVoice = localStorage.getItem("padhai_proactive_voice");
-        if (savedVoice !== null) {
-          this.proactiveVoiceEnabled = savedVoice === "true";
-        }
         const savedQuiet = localStorage.getItem("padhai_quiet_mode");
         if (savedQuiet !== null) {
           this.quietMode = savedQuiet === "true";

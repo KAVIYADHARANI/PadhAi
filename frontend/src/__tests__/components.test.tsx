@@ -14,13 +14,15 @@ vi.mock("../contexts/AuthContext", () => ({
 
 describe("UI Components", () => {
   describe("Navbar", () => {
-    it("renders brand name, global camera monitor badge, and logged-in user profile", () => {
+    it("renders brand name and the account menu with sign out, without a camera control", () => {
       render(<Navbar />);
 
       expect(screen.getByText(PRODUCT_NAME)).toBeInTheDocument();
       expect(screen.getByText("student@example.com")).toBeInTheDocument();
+      expect(screen.queryByText("Sign Out")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
       expect(screen.getByText("Sign Out")).toBeInTheDocument();
-      expect(screen.getByText("Camera Off")).toBeInTheDocument();
+      expect(screen.queryByText("Camera Off")).not.toBeInTheDocument();
     });
   });
 

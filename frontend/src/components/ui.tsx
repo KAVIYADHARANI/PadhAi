@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AlertCircle, WifiOff } from "lucide-react";
 
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
@@ -28,14 +29,16 @@ export const Dialog: React.FC<{ label: string; onClose: () => void; children: Re
     }
   };
 
-  return (
+  // In a portal, so a dialog opened from a corner or a sized panel still covers the whole screen.
+  return createPortal(
     <div className={`fixed inset-0 z-50 flex bg-black/60 ${drawer ? "justify-end sm:pl-10" : "items-center justify-center p-4"}`}
       onMouseDown={(e) => backdrop && e.target === e.currentTarget && onClose()}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} onKeyDown={onKeyDown}
         className={`w-full bg-surface text-body shadow-3 ${drawer ? "flex h-full flex-col border-l border-line" : "max-h-full overflow-y-auto rounded-lg border border-line p-5"} ${className}`}>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 

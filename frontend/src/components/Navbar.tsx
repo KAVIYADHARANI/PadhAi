@@ -1,9 +1,8 @@
-import React from "react";
-import { BookOpen, LogOut, Shield, UserCircle } from "lucide-react";
+import React, { useState } from "react";
+import { BookOpen, ChevronDown, LogOut, Shield, UserCircle } from "lucide-react";
 import { PRODUCT_NAME, TAGLINE } from "../brand";
 import { useAuth } from "../contexts/AuthContext";
 import { ThemeToggle } from "./ThemeToggle";
-import { CameraMonitor } from "./buddy/CameraMonitor";
 
 interface NavbarProps {
   onNavigateHome?: () => void;
@@ -12,11 +11,12 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({ onNavigateHome, onNavigatePrivacy }) => {
   const { user, logout } = useAuth();
+  const [open, setOpen] = useState(false);
   const displayUser = user?.email || user?.displayName || "Learner";
 
   return (
     <header className="sticky top-0 z-50 w-full bg-surface border-b border-line shadow-sm transition-colors duration-150">
-      <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div className="px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
         {/* Brand identity */}
         <button
           onClick={onNavigateHome}
@@ -38,43 +38,33 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigateHome, onNavigatePrivac
 
         {/* Utility & User actions */}
         <div className="flex items-center gap-2 sm:gap-3">
-          <CameraMonitor />
           <ThemeToggle showLabel />
 
           {user ? (
-            <>
-              {onNavigatePrivacy && (
-                <button
-                  onClick={onNavigatePrivacy}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-btn text-xs font-semibold text-muted hover:text-secondary hover:bg-subtle transition border border-transparent hover:border-line focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
-                  title="Privacy & Data Sovereignty"
-                  aria-label="Privacy settings"
-                >
-                  <Shield className="w-4 h-4" />
-                  <span className="hidden sm:inline">Privacy</span>
-                </button>
-              )}
-
-              <div
-                className="hidden lg:flex items-center gap-2 px-3 py-2 min-h-[44px] rounded-btn bg-subtle border border-line text-xs text-body"
-                title={displayUser}
-              >
-                <UserCircle className="w-4 h-4 text-primary shrink-0" />
-                <span className="font-medium max-w-[180px] truncate">
-                  {displayUser}
-                </span>
-              </div>
-
-              <button
-                onClick={() => logout()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-btn text-xs font-semibold text-muted hover:text-error hover:bg-error-light border border-line hover:border-error/30 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-error"
-                title="Sign Out"
-                aria-label="Sign Out"
-              >
-                <LogOut className="w-4 h-4" />
-                <span className="hidden sm:inline">Sign Out</span>
+            <div
+              className="relative"
+              onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOpen(false)}
+              onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+            >
+              <button type="button" className="btn border border-line bg-subtle px-3 text-sm text-body" onClick={() => setOpen(!open)}
+                aria-label="Account menu" aria-expanded={open} title={displayUser}>
+                <UserCircle size={20} aria-hidden className="text-primary" />
+                <span className="max-w-[220px] truncate max-md:sr-only">{displayUser}</span>
+                <ChevronDown size={16} aria-hidden />
               </button>
-            </>
+              {open && (
+                <div className="absolute right-0 top-full mt-1 w-60 rounded-lg border border-line bg-surface p-1 shadow-3">
+                  {onNavigatePrivacy && (
+                    <button type="button" className="btn w-full justify-start text-sm hover:bg-subtle" onClick={() => { setOpen(false); onNavigatePrivacy(); }}>
+                      <Shield size={16} aria-hidden /> Privacy & delete account
+                    </button>
+                  )}
+                  <button type="button" className="btn w-full justify-start text-sm text-error hover:bg-error-tint" onClick={() => logout()}>
+                    <LogOut size={16} aria-hidden /> Sign Out
+                  </button>
+                </div>
+              )}
+            </div>
           ) : null}
         </div>
       </div>

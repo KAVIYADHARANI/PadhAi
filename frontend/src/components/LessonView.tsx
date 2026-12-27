@@ -9,6 +9,7 @@ import { api, ApiError } from "../services/api";
 import { speechService } from "../services/voice";
 import type { BuddyState } from "../buddy/types";
 import { Tutor } from "./tutor/Tutor";
+import { CameraMonitor } from "./buddy/CameraMonitor";
 import { Dialog, ErrorNote } from "./ui";
 import {
   Course,
@@ -60,7 +61,8 @@ export const LessonView: React.FC<LessonViewProps> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>("lesson");
   const [step, setStep] = useState(0);
-  const [tutorOpen, setTutorOpen] = useState(true);
+  const [tutorOpen, setTutorOpen] = useState(true); // false = full-screen study, tutor floating
+  const [tutorWidth, setTutorWidth] = useState(40); // % of the lesson area
   const [talking, setTalking] = useState(false);
   const [paused, setPaused] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
@@ -361,6 +363,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
     done.current?.focus();
   };
 
+  const camera = <CameraMonitor />;
   const controls = ready && (
     <>
       <button type="button" className="btn-quiet" onClick={readAloud}><Volume2 size={20} aria-hidden /> <span>Read aloud</span></button>
@@ -384,6 +387,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
             Day {roadmapItem.day} · {roadmapItem.topic_name} · about {task?.estimated_minutes || 30} min · {overallPercent}% done
           </p>
         </div>
+        {!tutorOpen && camera}
         {timer && <span className="rounded-full bg-subtle px-3 py-1 text-sm font-bold text-heading">{timer}</span>}
         {ready && panel === "lesson" && (
           <div className="flex w-full items-center gap-1 md:w-56" role="progressbar" aria-label="Lesson progress" aria-valuemin={1} aria-valuemax={last + 1} aria-valuenow={step + 1} aria-valuetext={`Step ${step + 1} of ${last + 1}`}>
@@ -410,30 +414,39 @@ export const LessonView: React.FC<LessonViewProps> = ({
         </button>
       </nav>
 
-      <div className="flex min-h-0 flex-1 flex-col landscape:md:flex-row">
-        <div className="flex items-center gap-3 border-b border-line bg-tutor-stage px-3 pt-1 landscape:md:hidden">
+      <div className="relative flex min-h-0 flex-1 flex-col landscape:md:flex-row">
+        <div className={`${tutorOpen ? "flex" : "hidden"} items-center gap-3 border-b border-line bg-tutor-stage px-3 pt-1 landscape:md:hidden`}>
           <span className="h-20 w-20 shrink-0"><Tutor {...tutor} size="stage" announce /></span>
-          <div className="flex flex-1 flex-wrap gap-2 pb-1">{controls}</div>
+          <div className="flex flex-1 flex-wrap gap-2 pb-1">
+            <button type="button" className="btn-quiet" onClick={() => setTutorOpen(false)}>Full screen study</button>
+            {controls}{camera}
+          </div>
         </div>
         {tutorOpen ? (
-          <aside className="stage relative hidden w-2/5 shrink-0 overflow-hidden bg-tutor-stage landscape:md:block" aria-label={MASCOT_NAME}>
+          <aside className="stage relative hidden shrink-0 overflow-hidden bg-tutor-stage landscape:md:block" style={{ width: `${tutorWidth}%` }} aria-label={MASCOT_NAME}>
             <div className="relative z-10 flex flex-wrap items-center justify-center gap-2 p-3">
               <button type="button" className="btn-quiet" onClick={() => setTutorOpen(false)}>
-                <ChevronLeft size={20} aria-hidden /> <span>Hide tutor</span>
+                <ChevronLeft size={20} aria-hidden /> <span>Full screen study</span>
               </button>
+              <label className="flex min-h-[44px] items-center gap-2 rounded-full bg-surface px-3 text-sm font-bold text-heading">
+                Teacher size
+                <input type="range" min={22} max={60} value={tutorWidth} onChange={(e) => setTutorWidth(Number(e.target.value))} className="w-28 accent-primary" />
+              </label>
               {controls}
+              {camera}
             </div>
-            <div className="stage-figure"><Tutor {...tutor} size="stage" announce /></div>
+            <div className="stage-figure"><Tutor {...tutor} size="stage" announce beat={step} onTap={() => {}} ariaLabel={`Say hi to ${MASCOT_NAME}`} /></div>
             {talking && <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-surface px-3 py-1 text-sm font-bold text-heading shadow-2" aria-hidden="true">Speaking…</span>}
           </aside>
         ) : (
-          <button type="button" className="hidden w-16 shrink-0 flex-col items-center border-r border-line bg-tutor-stage pt-4 landscape:md:flex" onClick={() => setTutorOpen(true)} aria-label="Show tutor">
-            <Tutor {...tutor} size="head" />
-          </button>
+          // Full screen: she floats over the board's corner; tap her to bring the panel back.
+          <div className="absolute bottom-2 right-3 z-20">
+            <Tutor {...tutor} size="medium" announce beat={step} className="h-28 w-28 sm:h-40 sm:w-40" onTap={() => setTutorOpen(true)} ariaLabel="Show tutor" />
+          </div>
         )}
 
         <main className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${panel === "lesson" ? "board" : ""}`}>
-          <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-8">
+          <div className={`mx-auto max-w-3xl space-y-4 p-4 md:p-8 ${tutorOpen ? "" : "pb-40 md:pb-48"}`}>
             {(loading || generating) && (
               <div role="status" className="space-y-3">
                 <p className="font-bold text-heading">{generating ? "Generating Grounded Study Lesson..." : "Loading Lesson..."}</p>
@@ -544,7 +557,11 @@ export const LessonView: React.FC<LessonViewProps> = ({
                             )}
                           </fieldset>
                         ))}
-                        <div ref={feedback} tabIndex={-1} className="scroll-mb-4">
+                        <div ref={feedback} tabIndex={-1} className="relative scroll-mb-4">
+                          {answer === "correct" && Array.from({ length: 14 }, (_, i) => (
+                            <span key={i} aria-hidden="true" className={`confetti ${["bg-primary", "bg-success", "bg-ink-blue", "bg-ink-purple"][i % 4]}`}
+                              style={{ "--x": `${(i - 6.5) * 22}px`, "--y": `${-60 - (i % 3) * 30}px` } as React.CSSProperties} />
+                          ))}
                           {!quizSubmitted ? (
                             <button type="button" className="btn-quiet w-full" onClick={handleSubmitQuiz} disabled={!Object.keys(quizAnswers).length}>Submit Knowledge Check</button>
                           ) : (

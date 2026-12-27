@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowRight, Flame, Layers, Plus, Target } from "lucide-react";
+import { ArrowRight, Flame, Layers, Plus, Target, X } from "lucide-react";
 import { MASCOT_NAME } from "../brand";
 import { Course, CreateCourseInput, CourseTab } from "../types";
 import { api, DashboardSummary } from "../services/api";
+import { navigate } from "../router";
 import { CourseCard } from "../components/CourseCard";
 import { CreateCourseModal } from "../components/CreateCourseModal";
 import { FocusChart } from "../components/FocusChart";
@@ -25,6 +26,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [bubble, setBubble] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -62,6 +64,22 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
   const weakest = [...mastery].sort((a, b) => a.mastery_pct - b.mastery_pct)[0];
   // The main button opens one course, so the heading names that course.
   const next = courses.find((c) => c.id === weakest?.course_id) ?? courses[0];
+  // Today's job: the first unfinished task in that course's study plan. Code picks it, no AI call.
+  const nextId = next?.id;
+  const [today, setToday] = useState<{ courseId: number; itemId?: number; taskId?: string; task?: string; error?: string } | null>(null);
+  useEffect(() => {
+    if (!nextId) return;
+    let live = true;
+    api.getCourseRoadmap(nextId).then(
+      (plan) => {
+        const open = plan.items.flatMap((i) => i.tasks.map((t) => ({ itemId: i.id, t }))).find((x) => !x.t.completed);
+        if (live) setToday({ courseId: nextId, itemId: open?.itemId, taskId: open?.t.id, task: open?.t.task });
+      },
+      (err) => live && setToday({ courseId: nextId, error: message(err, "the request failed") }),
+    );
+    return () => { live = false; };
+  }, [nextId]);
+  const plan = today && today.courseId === nextId ? today : null;
   const trend = summary?.trend ?? [];
   const hasTrend = trend.some((d) => d.focus_pct !== null || d.drowsy_minutes !== null);
   const streak = summary?.streak_days ?? 0;
@@ -69,7 +87,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
   const emptyBox = "rounded border border-dashed border-line bg-subtle p-4 text-muted";
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-3 py-6 sm:px-6">
+    <div className="mx-auto max-w-5xl space-y-6 px-3 pb-64 pt-6 sm:px-6">
       {loading ? (
         <div role="status" className="space-y-4">
           <p className="text-muted">Loading your courses…</p>
@@ -91,20 +109,35 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
           </button>
         </div>
       ) : (
-        <section className="flex flex-col items-center gap-4 rounded-lg bg-tutor-stage px-4 pt-4 sm:flex-row sm:items-end sm:px-6">
-          <div className="flex-1 space-y-3 self-center pb-4 text-center sm:text-left">
-            <h1 className="text-2xl md:text-3xl">Carry on with {next.name}</h1>
-            <p>
-              {weakest && weakest.course_id === next.id
-                ? `Your weakest topic there is ${weakest.topic}, at ${Math.round(weakest.mastery_pct)}%.`
-                : "Open it to see today's lesson."}
-            </p>
-            <button type="button" className="btn-primary" onClick={() => onSelectCourse(next)}>
-              Open {next.name} <ArrowRight size={20} aria-hidden />
-            </button>
-          </div>
-          <span className="h-44 w-44 shrink-0"><Tutor size="stage" /></span>
-        </section>
+        // The teacher waits in the corner and says what to do next.
+        <div className="fixed bottom-2 right-2 z-40 flex max-w-[calc(100vw-1rem)] flex-col items-end gap-1">
+          {bubble && (
+            <section className="relative w-72 max-w-full space-y-2 rounded-lg border border-control-border bg-surface p-4 shadow-3">
+              <button type="button" className="btn absolute right-0 top-0 text-muted" onClick={() => setBubble(false)} aria-label="Hide suggestion">
+                <X size={16} aria-hidden />
+              </button>
+              <h1 className="pr-10 text-lg">Carry on with {next.name}</h1>
+              <p className="text-sm">
+                {weakest && weakest.course_id === next.id
+                  ? `Your weakest topic there is ${weakest.topic}, at ${Math.round(weakest.mastery_pct)}%.`
+                  : "Open it to see today's lesson."}
+                {summary && summary.due_cards > 0 ? ` Cards due for review: ${summary.due_cards}.` : ""}
+              </p>
+              {plan?.task && <p className="text-sm font-bold text-heading">Today: {plan.task}</p>}
+              {plan?.error && <p role="alert" className="text-sm text-error">Your study plan could not be loaded: {plan.error}</p>}
+              {plan?.taskId ? (
+                <button type="button" className="btn-primary" onClick={() => navigate({ name: "lesson", courseId: next.id, itemId: plan.itemId!, taskId: plan.taskId! })}>
+                  Start today's lesson <ArrowRight size={20} aria-hidden />
+                </button>
+              ) : (
+                <button type="button" className="btn-primary" onClick={() => onSelectCourse(next)}>
+                  Open {next.name} <ArrowRight size={20} aria-hidden />
+                </button>
+              )}
+            </section>
+          )}
+          <Tutor onTap={() => setBubble(!bubble)} ariaLabel="What should I study next?" className="h-28 w-28 sm:h-44 sm:w-44" />
+        </div>
       )}
 
       {!loading && (

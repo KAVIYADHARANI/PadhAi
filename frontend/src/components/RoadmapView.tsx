@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { MASCOT_NAME } from "../brand";
 import { api, ApiError } from "../services/api";
-import { Tutor } from "./tutor/Tutor";
 import { ErrorNote } from "./ui";
 import { Course, Document, RoadmapItem, RoadmapProgress } from "../types";
 
@@ -224,7 +223,6 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
               Start today's lesson <ArrowRight size={20} aria-hidden />
             </button>
           </div>
-          <span className="h-32 w-32 shrink-0"><Tutor size="stage" /></span>
         </section>
       )}
       {/* Error notification */}

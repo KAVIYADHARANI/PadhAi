@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "../contexts/ThemeContext";
 
@@ -8,6 +8,7 @@ vi.mock("../services/api", () => ({
     getDashboardSummary: vi.fn(),
     createCourse: vi.fn(),
     deleteCourse: vi.fn(),
+    getCourseRoadmap: vi.fn(),
   },
 }));
 
@@ -38,6 +39,7 @@ describe("DashboardPage (I2: real data only)", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(api.getCourses).mockResolvedValue([]);
+    vi.mocked(api.getCourseRoadmap).mockResolvedValue({ items: [] } as never);
   });
 
   it("shows empty states and no invented numbers for a new user", async () => {
@@ -105,6 +107,19 @@ describe("DashboardPage (I2: real data only)", () => {
     expect(screen.getByRole("button", { name: /^Open Arch/ })).toHaveClass("btn-primary");
     expect(container.querySelector("img.opacity-100")).toHaveAttribute("data-pose", "idle");
     expect(screen.getByRole("alert")).toHaveTextContent("Summary is down");
+  });
+
+  it("sends the student straight to today's first unfinished task", async () => {
+    const course = { id: 1, user_id: 1, name: "Arch", goal_days: 10, hours_per_day: 1, level: "beginner", created_at: "2026-12-01T00:00:00Z" } as const;
+    vi.mocked(api.getCourses).mockResolvedValue([course]);
+    vi.mocked(api.getDashboardSummary).mockRejectedValue(new Error("offline"));
+    vi.mocked(api.getCourseRoadmap).mockResolvedValue({
+      items: [{ id: 7, tasks: [{ id: "a", task: "Done one", completed: true }, { id: "b", task: "Pipelines basics", completed: false }] }],
+    } as never);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Start today's lesson/ }));
+    expect(window.location.hash).toBe("#/course/1/lesson/7/b");
+    window.location.hash = "";
   });
 
   it("does not call a failed load an empty account", async () => {

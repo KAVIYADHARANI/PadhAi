@@ -1,3 +1,4 @@
+import { signalManager } from "../buddy/signalManager";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QuizView } from "../components/QuizView";
@@ -297,6 +298,13 @@ describe("Quiz and Progress Views", () => {
       });
     });
 
+    it("turns the camera off when the student leaves the course", () => {
+      const stop = vi.spyOn(signalManager, "stop");
+      render(<Routed />).unmount();
+      expect(stop).toHaveBeenCalled();
+      stop.mockRestore();
+    });
+
     it("keeps the companion mounted across tabs and lessons so the study session is not restarted (I4)", async () => {
       vi.mocked(api.getCourseTopics).mockResolvedValue(mockTopics);
       render(<Routed />);
@@ -310,6 +318,7 @@ describe("Quiz and Progress Views", () => {
       expect(screen.getByTestId("buddy-panel")).toBe(panel);
       expect(screen.getByText(/Study:/)).toBe(timer);
       expect(panel).not.toHaveAttribute("hidden");
+      expect(panel).toContainElement(screen.getByText("Camera Off"));
 
       act(() => {
         window.location.hash = `#/course/${mockCourse.id}/lesson/1/t1`;

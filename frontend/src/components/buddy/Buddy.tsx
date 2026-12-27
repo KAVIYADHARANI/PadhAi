@@ -5,6 +5,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Dialog } from "../ui";
+import type { ChatNavigate } from "../../services/chatNavigation";
 import { createPortal } from "react-dom";
 import { MASCOT_NAME } from "../../brand";
 import { getBuddyLine, PersonaPackName } from "../../buddy/lines";
@@ -41,6 +42,7 @@ export interface BuddyProps {
   onNavigateToQuiz?: () => void;
   onNavigateToChat?: () => void;
   onNavigateToFlashcards?: () => void;
+  onNavigate?: ChatNavigate;
   lastQuizEvent?: QuizEvent | null;
   /** Lets screens without the buddy card (a lesson) show its state and timer. */
   onStatus?: (state: BuddyState, timer: string) => void;
@@ -55,6 +57,7 @@ export const Buddy: React.FC<BuddyProps> = ({
   onNavigateToQuiz,
   onNavigateToChat,
   onNavigateToFlashcards,
+  onNavigate,
   lastQuizEvent,
   className = "",
   isFloating = false,
@@ -84,7 +87,7 @@ export const Buddy: React.FC<BuddyProps> = ({
   const [activeReminder, setActiveReminder] = useState<ActiveReminder | null>(null);
   const [restState, setRestState] = useState<RestTimerState>(restTimer.getState());
   const [isMuted, setIsMuted] = useState(speechService.getMuted());
-  const [isCompanionChatOpen, setIsCompanionChatOpen] = useState(false);
+  const [isCompanionChatOpen, setIsCompanionChatOpen] = useState(() => window.location.search.includes("open_chat=true"));
 
   // Subscribe to proactive reminders and rest timer
   useEffect(() => {
@@ -232,7 +235,7 @@ export const Buddy: React.FC<BuddyProps> = ({
             <button
               type="button"
               onClick={() => setIsCollapsed(true)}
-              className="absolute -top-2.5 -right-2.5 p-1 rounded-full bg-surface border border-line text-muted hover:text-heading shadow-sm z-10 transition"
+              className="absolute right-0 top-0 p-1 rounded-full bg-surface border border-line text-muted hover:text-heading shadow-sm z-10 transition"
               title="Minimize companion"
               aria-label="Minimize companion"
             >
@@ -572,6 +575,7 @@ export const Buddy: React.FC<BuddyProps> = ({
             }}
             onNavigateToQuiz={onNavigateToQuiz}
             onNavigateToFlashcards={onNavigateToFlashcards}
+            onNavigate={onNavigate && ((tab, opts) => { setIsCompanionChatOpen(false); onNavigate(tab, opts); })}
           />
         </div>
       )}
