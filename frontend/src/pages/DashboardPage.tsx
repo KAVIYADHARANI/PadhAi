@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Flame, Layers, Plus, Target, X } from "lucide-react";
+import { ArrowRight, Flame, Layers, Plus, Send, Target, X } from "lucide-react";
 import { MASCOT_NAME } from "../brand";
 import { Course, CreateCourseInput, CourseTab } from "../types";
 import { api, DashboardSummary } from "../services/api";
@@ -199,11 +199,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
                 <X size={16} aria-hidden />
               </button>
               <Tutor onTap={() => askBox.current?.focus()} ariaLabel="Ask a question" className="h-28 w-28 sm:h-44 sm:w-44" />
-              <form className="flex w-full gap-2" onSubmit={(e) => { e.preventDefault(); ask(next); }}>
+              <form className="ask-bar" onSubmit={(e) => { e.preventDefault(); ask(next); }}>
+                <MicButton voice={voice} />
                 <input ref={askBox} aria-label="Ask me anything" placeholder="Ask me anything…" value={question} disabled={finding}
-                  onChange={(e) => setQuestion(e.target.value)} className="field min-w-0 flex-1 rounded-full text-sm" />
-                <MicButton voice={voice} className="btn" />
-                <button type="submit" className="btn-quiet" disabled={finding || !question.trim()}>{finding ? "Finding…" : "Ask"}</button>
+                  onChange={(e) => setQuestion(e.target.value)} className="text-sm" />
+                <button type="submit" className={`btn ${finding ? "pr-4 text-sm" : ""}`} disabled={finding || !question.trim()} aria-label={finding ? undefined : "Ask"}>
+                  {finding ? "Finding…" : <Send size={20} aria-hidden />}
+                </button>
               </form>
               <VoiceStatus voice={voice} />
               {askError && <p role="alert" className="text-sm text-error">{askError}</p>}

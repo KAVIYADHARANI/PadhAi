@@ -856,9 +856,10 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
           e.preventDefault();
           handleSendMessage();
         }}
-        className="shrink-0 p-3 border-t border-line bg-surface flex items-center gap-2"
+        className="shrink-0 border-t border-line bg-surface p-3"
       >
-        <MicButton voice={voice} onStart={handleStopSpeech} className="btn-quiet shrink-0 px-2" />
+        <div className="ask-bar rounded-3xl">
+        <MicButton voice={voice} onStart={handleStopSpeech} />
 
         <textarea
           ref={inputRef}
@@ -873,7 +874,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
           disabled={sending}
           rows={1}
           placeholder={`Reply to ${MASCOT_NAME}...`}
-          className="flex-1 bg-subtle border border-control-border rounded-btn px-3 py-2.5 min-h-[44px] text-xs text-heading placeholder:text-muted focus:outline-none focus:border-primary focus:bg-surface resize-none max-h-20 leading-snug"
+          className="max-h-20 resize-none py-3 text-sm leading-snug"
         />
 
         <button
@@ -883,12 +884,13 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
             handleSendMessage();
           }}
           disabled={sending || !inputMessage.trim()}
-          className="p-2.5 rounded-btn bg-primary hover:bg-primary-hover text-on-primary font-bold transition disabled:opacity-40 disabled:cursor-not-allowed shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center shadow-sm"
+          className="btn"
           title="Send message"
           aria-label="Send message"
         >
-          <Send className="w-4 h-4" />
+          <Send size={20} aria-hidden />
         </button>
+        </div>
       </form>
 
       {cited && (

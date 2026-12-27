@@ -16,8 +16,8 @@ const noteSeen = () => {
 };
 
 /** The microphone button of every question box. The first use explains where the sound goes. */
-export const MicButton: React.FC<{ voice: Voice; disabled?: boolean; onStart?: () => void; className?: string }> = ({
-  voice, disabled, onStart, className = "btn-quiet",
+export const MicButton: React.FC<{ voice: Voice; disabled?: boolean; onStart?: () => void }> = ({
+  voice, disabled, onStart,
 }) => {
   const [showNote, setShowNote] = useState(false);
   const start = () => {
@@ -38,7 +38,7 @@ export const MicButton: React.FC<{ voice: Voice; disabled?: boolean; onStart?: (
       <button
         type="button"
         disabled={disabled}
-        className={`${className} ${voice.isListening ? "text-error" : ""}`}
+        className={`btn ${voice.isListening ? "!text-error" : ""}`}
         onClick={voice.isListening ? voice.stopListening : () => (noteSeen() || !voice.isSupported ? start() : setShowNote(true))}
         aria-label={voice.isListening ? "Stop microphone" : "Start microphone"}
       >

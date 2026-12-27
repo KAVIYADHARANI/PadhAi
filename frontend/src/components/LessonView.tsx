@@ -928,13 +928,13 @@ export const LessonView: React.FC<LessonViewProps> = ({
         <footer className="border-t border-line">
           <VoiceStatus voice={voice} className="mx-auto max-w-3xl px-4 pt-1 md:px-8" />
           <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2 px-4 py-2 md:px-8">
-          <form onSubmit={(e) => { e.preventDefault(); handleSendTutorChat(); }} className="order-2 flex w-full gap-2 md:order-1 md:w-auto md:flex-1">
+          <form onSubmit={(e) => { e.preventDefault(); handleSendTutorChat(); }} className="ask-bar order-2 md:order-1 md:w-auto md:flex-1">
             <label htmlFor="lesson-ask" className="sr-only">Ask about this lesson</label>
-            <input id="lesson-ask" value={chatInput} onChange={(e) => setChatInput(e.target.value)} disabled={chatLoading}
-              placeholder="Ask a question about this lesson" className="field min-w-0 flex-1 rounded-full px-4" />
             {/* Reading aloud stops first, so the microphone does not hear the tutor. */}
             <MicButton voice={voice} disabled={chatLoading} onStart={stopReading} />
-            <button type="submit" className="btn-quiet" disabled={!chatInput.trim() || chatLoading} aria-label={`Ask ${MASCOT_NAME}`}><Send size={20} aria-hidden /></button>
+            <input id="lesson-ask" value={chatInput} onChange={(e) => setChatInput(e.target.value)} disabled={chatLoading}
+              placeholder="Ask a question about this lesson" />
+            <button type="submit" className="btn" disabled={!chatInput.trim() || chatLoading} aria-label={`Ask ${MASCOT_NAME}`}><Send size={20} aria-hidden /></button>
           </form>
           <div className="order-1 flex w-full gap-2 md:order-2 md:ml-auto md:w-auto">
             <button type="button" className="btn-quiet" disabled={step === 0} onClick={() => goTo(step - 1)}>Back</button>

@@ -47,6 +47,12 @@
   .card-panel { @apply rounded-lg border border-line bg-surface shadow-1; }
   .card-interactive { @apply rounded-lg border border-line bg-surface shadow-1 transition-colors duration-200 hover:border-control-border; }
   .field { @apply min-h-[44px] w-full rounded-sm border border-control-border bg-surface px-3 text-base text-heading placeholder:text-muted; }
+  /* Question box: microphone, text and send in one outline. The ring goes round the whole box while typing. */
+  .ask-bar { @apply flex w-full items-center rounded-full border border-control-border bg-surface; }
+  .ask-bar :is(input, textarea) { @apply min-h-[44px] min-w-0 flex-1 bg-transparent text-heading outline-none placeholder:text-muted; }
+  .ask-bar .btn { @apply shrink-0 px-0 text-heading hover:bg-subtle; }
+  .ask-bar .btn[type="submit"]:enabled { @apply text-primary; }
+  .ask-bar:has(:is(input, textarea):focus-visible) { outline: 3px solid rgb(var(--color-primary)); outline-offset: 2px; }
 }
 
 /* Whiteboard: quiet dot grid, drawn box, marker underline. */
