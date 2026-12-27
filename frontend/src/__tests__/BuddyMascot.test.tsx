@@ -25,8 +25,8 @@ describe("Study Companion Mascot and UI", () => {
   const shown = (root: ParentNode) =>
     [...root.querySelectorAll("img")].filter((img) => img.classList.contains("opacity-100")).map((img) => img.dataset.pose);
 
-  it.each([false, true])("turns strict when the student leaves and calms down after (closed: %s)", async (collapsed) => {
-    const { container } = render(<Buddy courseId={1} collapsed={collapsed} />);
+  it("turns strict when the student leaves and calms down after", async () => {
+    const { container } = render(<Buddy courseId={1} />);
     await act(async () => reminderManager.triggerReminder("left_frame", "Come back!"));
     expect(shown(container)).toEqual(["strict"]);
     act(() => reminderManager.dismiss());

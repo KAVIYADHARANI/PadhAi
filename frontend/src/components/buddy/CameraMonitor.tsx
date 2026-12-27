@@ -12,8 +12,6 @@ import { CameraState } from "../../buddy/types";
 
 interface CameraMonitorProps {
   className?: string;
-  /** Only a small dot, and only while the camera is on. */
-  dotOnly?: boolean;
 }
 
 const MODES = [
@@ -21,7 +19,7 @@ const MODES = [
   { id: "book_notes", label: "Book / Notes" },
 ] as const;
 
-export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "", dotOnly = false }) => {
+export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "" }) => {
   const [cameraState, setCameraState] = useState<CameraState>(signalManager.getState());
   const [focusState, setFocusState] = useState<FocusState>(focusEvaluator.getState());
   const [showDrawer, setShowDrawer] = useState(false);
@@ -54,13 +52,6 @@ export const CameraMonitor: React.FC<CameraMonitorProps> = ({ className = "", do
     : focusState === "drowsy" ? ["Drowsiness Alert", "bg-error"]
     : cameraState.isLowQuality || focusState === "uncertain" ? ["Low Light (Presence)", "bg-warning"]
     : ["Sensor Active", "bg-success"];
-
-  if (dotOnly) {
-    // The camera is never on without a sign of it.
-    return cameraState.isEnabled ? (
-      <span role="img" aria-label={`Camera on: ${status}`} title={`Camera on: ${status}`} className={`h-3 w-3 rounded-full ring-2 ring-surface ${dot} ${className}`} />
-    ) : null;
-  }
 
   return (
     <div className={`relative ${className}`}>

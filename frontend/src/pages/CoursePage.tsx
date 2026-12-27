@@ -14,7 +14,6 @@ import { Course, CourseTab, RoadmapItem } from "../types";
 import { api, ApiError } from "../services/api";
 import { navigate, Route } from "../router";
 import { ErrorNote } from "../components/ui";
-import { useTutorOpen } from "../hooks/useTutorOpen";
 
 interface CoursePageProps {
   course: Course;
@@ -92,10 +91,9 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
     `btn shrink-0 px-4 ${active ? "bg-primary-light text-primary-hover dark:text-primary" : "text-muted hover:bg-subtle"}`;
   const [buddy, setBuddy] = useState<{ state: BuddyState; timer: string }>({ state: "studying", timer: "" });
 
-  const [tutorOpen, setTutorOpen] = useTutorOpen();
   const [chatOpen, setChatOpen] = useState(false);
   // Wide screens keep equal room on both sides, so the page stays centred; elsewhere the last content can scroll clear of her.
-  const room = chatOpen ? "pb-[90vh] sm:pb-[42rem] xl:pb-24 xl:pr-[26rem]" : tutorOpen ? "pb-96 xl:px-64 xl:pb-24" : "pb-32 xl:px-32";
+  const room = chatOpen ? "pb-[90vh] sm:pb-[42rem] xl:pb-24 xl:pr-[26rem]" : "pb-64 xl:px-60 xl:pb-24";
 
   return (
     <div className={onLesson ? "" : room}>
@@ -175,10 +173,8 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
         </div>
 
         {/* Always mounted in the same place, so the study session and timer survive every screen. */}
-        <aside className={`fixed bottom-2 right-2 z-40 flex flex-col items-center gap-1 ${tutorOpen ? "w-60 rounded-lg border border-control-border bg-surface p-2 shadow-3" : ""}`} hidden={onLesson} data-testid="buddy-panel" aria-label="Study buddy">
+        <aside className="tutor-card fixed bottom-2 right-2 z-40" hidden={onLesson} data-testid="buddy-panel" aria-label="Study buddy">
           <Buddy
-            collapsed={!tutorOpen}
-            onCollapsedChange={(collapsed) => setTutorOpen(!collapsed)}
             onChatOpenChange={setChatOpen}
             courseId={course.id}
             currentLesson={currentLessonData}
@@ -189,7 +185,6 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
             onStatus={(state, timer) => setBuddy({ state, timer })}
             camera={<CameraMonitor />}
           />
-          {!tutorOpen && <CameraMonitor dotOnly className="pointer-events-none absolute right-4 top-2 sm:right-6" />}
         </aside>
       </div>
     </div>

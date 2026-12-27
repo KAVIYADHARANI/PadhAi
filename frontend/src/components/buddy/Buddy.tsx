@@ -25,7 +25,6 @@ import {
   HelpCircle,
   Layers,
   MessageSquare,
-  Minimize2,
   MoreHorizontal,
   Play,
   RotateCcw,
@@ -48,9 +47,6 @@ export interface BuddyProps {
   className?: string;
   /** The camera button, shown in the row under her. */
   camera?: React.ReactNode;
-  /** Given by a screen that keeps the buddy in its corner: shows only her figure. */
-  collapsed?: boolean;
-  onCollapsedChange?: (collapsed: boolean) => void;
   /** The chat is wider than she is, so the screen can make room for it. */
   onChatOpenChange?: (open: boolean) => void;
 }
@@ -63,8 +59,6 @@ export const Buddy: React.FC<BuddyProps> = ({
   onNavigate,
   lastQuizEvent,
   className = "",
-  collapsed = false,
-  onCollapsedChange,
   onChatOpenChange,
   onStatus,
   camera,
@@ -205,99 +199,80 @@ export const Buddy: React.FC<BuddyProps> = ({
 
   return (
     <div className={`relative flex flex-col items-center select-none ${className}`}>
-      {collapsed ? (
-        <Tutor state={snapshot.state} reminder={activeReminder?.type} onTap={() => onCollapsedChange?.(false)} title={statusTimer} ariaLabel={`Open ${MASCOT_NAME}`} className="h-20 w-20 sm:h-28 sm:w-28" />
-      ) : (
-        <>
-          {/* Floating Minimize Button */}
-          {onCollapsedChange && (
-            <button
-              type="button"
-              onClick={() => onCollapsedChange(true)}
-              className="btn absolute right-0 top-0 z-10 px-0 text-muted hover:text-heading"
-              title="Minimize companion"
-              aria-label="Minimize companion"
-            >
-              <Minimize2 size={16} aria-hidden />
-            </button>
-          )}
-
-          {/* Speech / Dialogue Bubble (Dismissible & Clickable to chat) */}
-          {(dialogueLine || isTalking || activeReminder) && (
-            <div
-              onClick={() => setIsCompanionChatOpen(true)}
-              className="absolute bottom-full right-0 z-20 w-56 animate-in fade-in slide-in-from-bottom-2 duration-300 cursor-pointer group"
-              title={`Chat with ${MASCOT_NAME}`}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") setIsCompanionChatOpen(true);
-              }}
-            >
-              <div className="relative bg-surface border border-primary/40 hover:border-primary text-heading text-xs px-3.5 py-2.5 rounded-2xl shadow-dropdown flex items-start gap-2 transition">
-                <div className="flex-1">
-                  <p className="leading-relaxed font-medium">{dialogueLine || "Ready to study!"}</p>
-                  <p className="text-xs text-primary font-semibold mt-1">Click to reply</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setDialogueLine("");
-                    setIsTalking(false);
-                    if (activeReminder) {
-                      reminderManager.dismiss();
-                    }
-                  }}
-                  className="btn -my-2 -mr-3 shrink-0 px-0 text-muted hover:text-heading"
-                  title="Dismiss message"
-                  aria-label="Dismiss message"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-                {/* Bubble arrow pointer */}
-                <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-surface border-b border-r border-primary/40 rotate-45" />
-              </div>
+      {/* Speech / Dialogue Bubble (Dismissible & Clickable to chat) */}
+      {(dialogueLine || isTalking || activeReminder) && (
+        <div
+          onClick={() => setIsCompanionChatOpen(true)}
+          className="absolute bottom-full right-0 z-20 w-56 animate-in fade-in slide-in-from-bottom-2 duration-300 cursor-pointer group"
+          title={`Chat with ${MASCOT_NAME}`}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") setIsCompanionChatOpen(true);
+          }}
+        >
+          <div className="relative bg-surface border border-primary/40 hover:border-primary text-heading text-xs px-3.5 py-2.5 rounded-2xl shadow-dropdown flex items-start gap-2 transition">
+            <div className="flex-1">
+              <p className="leading-relaxed font-medium">{dialogueLine || "Ready to study!"}</p>
+              <p className="text-xs text-primary font-semibold mt-1">Click to reply</p>
             </div>
-          )}
-
-          {/* Main Interactive Mascot Visual */}
-          <Tutor
-            announce
-            state={snapshot.state}
-            isTalking={isTalking}
-            reminder={activeReminder?.type}
-            onTap={handleMascotTap}
-            title={`Chat with ${MASCOT_NAME}`}
-            ariaLabel={`Chat with ${MASCOT_NAME}`}
-            className="h-28 w-28 sm:h-36 sm:w-36"
-          />
-
-          {/* One row: the time, then equal icons */}
-          <div className="mt-1 flex w-full items-center border-t border-line pt-1">
-            <span className="flex-1 whitespace-nowrap pl-2 text-sm font-bold tabular-nums text-heading">{statusTimer.replace(" ", ": ")}</span>
             <button
               type="button"
-              onClick={() => {
-                const nextMuted = !isMuted;
-                setIsMuted(nextMuted);
-                speechService.setMuted(nextMuted);
+              onClick={(e) => {
+                e.stopPropagation();
+                setDialogueLine("");
+                setIsTalking(false);
+                if (activeReminder) {
+                  reminderManager.dismiss();
+                }
               }}
-              className="btn px-0 text-muted hover:text-heading"
-              title={isMuted ? "Unmute spoken reminders" : "Mute spoken reminders"}
+              className="btn -my-2 -mr-3 shrink-0 px-0 text-muted hover:text-heading"
+              title="Dismiss message"
+              aria-label="Dismiss message"
             >
-              {isMuted ? <VolumeX size={20} aria-hidden /> : <Volume2 size={20} aria-hidden />}
+              <X className="w-3.5 h-3.5" />
             </button>
-            {camera}
-            <button type="button" onClick={() => setShowQuickMenu(!showQuickMenu)} aria-expanded={showQuickMenu} className="btn px-0 text-muted hover:text-heading" title="Companion menu">
-              <MoreHorizontal size={20} aria-hidden />
-            </button>
+            {/* Bubble arrow pointer */}
+            <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-surface border-b border-r border-primary/40 rotate-45" />
           </div>
-        </>
+        </div>
       )}
 
+      {/* Main Interactive Mascot Visual */}
+      <Tutor
+        announce
+        state={snapshot.state}
+        isTalking={isTalking}
+        reminder={activeReminder?.type}
+        onTap={handleMascotTap}
+        title={`Chat with ${MASCOT_NAME}`}
+        ariaLabel={`Chat with ${MASCOT_NAME}`}
+        className="tutor-figure"
+      />
+
+      {/* One row: the time, then equal icons */}
+      <div className="mt-1 flex w-full items-center border-t border-line pt-1">
+        <span className="flex-1 whitespace-nowrap pl-2 text-sm font-bold tabular-nums text-heading">{statusTimer.replace(" ", ": ")}</span>
+        <button
+          type="button"
+          onClick={() => {
+            const nextMuted = !isMuted;
+            setIsMuted(nextMuted);
+            speechService.setMuted(nextMuted);
+          }}
+          className="btn px-0 text-muted hover:text-heading"
+          title={isMuted ? "Unmute spoken reminders" : "Mute spoken reminders"}
+        >
+          {isMuted ? <VolumeX size={20} aria-hidden /> : <Volume2 size={20} aria-hidden />}
+        </button>
+        {camera}
+        <button type="button" onClick={() => setShowQuickMenu(!showQuickMenu)} aria-expanded={showQuickMenu} className="btn px-0 text-muted hover:text-heading" title="Companion menu">
+          <MoreHorizontal size={20} aria-hidden />
+        </button>
+      </div>
+
       {/* Quick-Action Popup Menu */}
-      {showQuickMenu && !collapsed && (
+      {showQuickMenu && (
         <div className="absolute bottom-14 right-0 z-30 w-52 rounded-lg border border-line bg-surface p-1 shadow-3">
           {([
             [MessageSquare, `Chat with ${MASCOT_NAME}`, () => setIsCompanionChatOpen(true)],
@@ -454,7 +429,7 @@ export const Buddy: React.FC<BuddyProps> = ({
 
       {/* Interactive Companion Conversation Panel */}
       {isCompanionChatOpen && (
-        <div className="fixed inset-0 sm:inset-auto sm:bottom-6 sm:right-6 z-50 flex items-end sm:items-center justify-end p-0 bg-black/60 sm:bg-transparent sm: animate-in fade-in">
+        <div className="fixed inset-0 sm:inset-auto sm:bottom-2 sm:right-2 z-50 flex items-end sm:items-center justify-end p-0 bg-black/60 sm:bg-transparent sm: animate-in fade-in">
           <CompanionChat
             courseId={courseId}
             currentLesson={currentLesson}

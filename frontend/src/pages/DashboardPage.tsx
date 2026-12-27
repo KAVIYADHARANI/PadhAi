@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Flame, Layers, Plus, Send, Target, X } from "lucide-react";
+import { ArrowRight, Flame, Layers, Plus, Send, Target } from "lucide-react";
 import { MASCOT_NAME } from "../brand";
 import { Course, CreateCourseInput, CourseTab } from "../types";
 import { api, DashboardSummary } from "../services/api";
@@ -11,7 +11,6 @@ import { Tutor } from "../components/tutor/Tutor";
 import { CompanionChat } from "../components/buddy/CompanionChat";
 import { pickCourse } from "../services/pickCourse";
 import { useSpeechRecognition } from "../services/voice";
-import { useTutorOpen } from "../hooks/useTutorOpen";
 import { ErrorNote } from "../components/ui";
 import { MicButton, VoiceStatus } from "../components/VoiceInput";
 
@@ -31,7 +30,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [open, setOpen] = useTutorOpen();
   const askBox = useRef<HTMLInputElement>(null);
   // Questions from home. Answers come from one course's notes; code works out which.
   const [question, setQuestion] = useState("");
@@ -125,7 +123,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
 
   return (
     // Wide screens keep equal room on both sides, so the page stays centred; elsewhere the last content can scroll clear of her.
-    <div className={error || (!loading && !courses.length) ? "pb-24" : asked ? "pb-[90vh] sm:pb-[42rem] xl:pb-24 xl:pr-[26rem]" : open ? "pb-80 xl:px-64 xl:pb-24" : "pb-32"}>
+    <div className={error || (!loading && !courses.length) ? "pb-24" : asked ? "pb-[90vh] sm:pb-[42rem] xl:pb-24 xl:pr-[26rem]" : "pb-64 xl:px-60 xl:pb-24"}>
     <div className="mx-auto max-w-5xl space-y-6 px-3 pt-6 sm:px-6">
       {loading ? (
         <div role="status" className="space-y-4">
@@ -189,16 +187,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
               />
             </>
           )}
-          {/* One square card around her and the question box; closed, only her. */}
-          {!asked && !open && (
-            <Tutor onTap={() => setOpen(true)} ariaLabel="Ask a question" className="h-20 w-20 sm:h-28 sm:w-28" />
-          )}
-          {!asked && open && (
-            <div className="relative flex w-60 max-w-full flex-col items-center gap-2 rounded-lg border border-control-border bg-surface p-3 shadow-3">
-              <button type="button" className="btn absolute right-0 top-0 text-muted" onClick={() => setOpen(false)} aria-label="Hide question box">
-                <X size={16} aria-hidden />
-              </button>
-              <Tutor onTap={() => askBox.current?.focus()} ariaLabel="Ask a question" className="h-28 w-28 sm:h-44 sm:w-44" />
+          {/* One square card around her and the question box. */}
+          {!asked && (
+            <div className="tutor-card">
+              <Tutor onTap={() => askBox.current?.focus()} ariaLabel="Ask a question" className="tutor-figure" />
               <form className="ask-bar" onSubmit={(e) => { e.preventDefault(); ask(next); }}>
                 <MicButton voice={voice} />
                 <input ref={askBox} aria-label="Ask me anything" placeholder="Ask me anything…" value={question} disabled={finding}

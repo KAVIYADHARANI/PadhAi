@@ -47,6 +47,9 @@
   .card-panel { @apply rounded-lg border border-line bg-surface shadow-1; }
   .card-interactive { @apply rounded-lg border border-line bg-surface shadow-1 transition-colors duration-200 hover:border-control-border; }
   .field { @apply min-h-[44px] w-full rounded-sm border border-control-border bg-surface px-3 text-base text-heading placeholder:text-muted; }
+  /* The corner tutor: the same square on home and course screens. */
+  .tutor-card { @apply flex w-56 max-w-full flex-col items-center gap-2 rounded-lg border border-control-border bg-surface p-2 shadow-3; }
+  .tutor-figure { @apply h-28 w-28 sm:h-36 sm:w-36; }
   /* Question box: microphone, text and send in one outline. The ring goes round the whole box while typing. */
   .ask-bar { @apply flex w-full items-center rounded-full border border-control-border bg-surface; }
   .ask-bar :is(input, textarea) { @apply min-h-[44px] min-w-0 flex-1 bg-transparent text-heading outline-none placeholder:text-muted; }
