@@ -470,7 +470,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
           if (isSubmitted) {
             if (isCorrectAnswer) {
-              btnStyles = "bg-subtle border-secondary text-heading font-bold";
+              btnStyles = "bg-success-tint border-success text-heading font-bold";
             } else if (isUserChoiceWrong) {
               btnStyles = "bg-error-light border-error text-heading font-bold";
             } else {
@@ -495,10 +495,10 @@ export const QuizView: React.FC<QuizViewProps> = ({
               </div>
 
               {isSubmitted && isCorrectAnswer && (
-                <CheckCircle2 className="w-4 h-4 text-secondary shrink-0 ml-2" />
+                <span className="ml-2 flex shrink-0 items-center gap-1 font-bold text-success"><CheckCircle2 className="w-4 h-4" aria-hidden /> Correct answer</span>
               )}
               {isSubmitted && isUserChoiceWrong && (
-                <XCircle className="w-4 h-4 text-error shrink-0 ml-2" />
+                <span className="ml-2 flex shrink-0 items-center gap-1 font-bold text-error"><XCircle className="w-4 h-4" aria-hidden /> Your answer</span>
               )}
             </button>
           );
@@ -510,7 +510,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
         <div
           className={`p-5 rounded-xl border text-xs space-y-3 animate-in fade-in duration-200 ${
             currentResult.correct
-              ? "bg-subtle border-line text-heading"
+              ? "bg-success-tint border-success/30 text-heading"
               : "bg-error-light border-error/30 text-heading"
           }`}
         >
@@ -518,7 +518,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
             <div className="flex items-center gap-2">
               {currentResult.correct ? (
                 <>
-                  <CheckCircle2 className="w-4 h-4 text-secondary" />
+                  <CheckCircle2 className="w-4 h-4 text-success" />
                   <span className="text-success">Correct!</span>
                 </>
               ) : (
@@ -538,19 +538,6 @@ export const QuizView: React.FC<QuizViewProps> = ({
             {currentResult.explanation}
           </p>
 
-          {currentResult.source_chunk_ids.length > 0 && (
-            <div className="flex items-center gap-1.5 pt-1 flex-wrap">
-              <span className="text-xs uppercase font-bold text-muted">Grounded in:</span>
-              {currentResult.source_chunk_ids.map((cid) => (
-                <span
-                  key={cid}
-                  className="px-2 py-0.5 rounded-pill bg-surface text-body text-xs font-mono border border-line"
-                >
-                  chunk #{cid}
-                </span>
-              ))}
-            </div>
-          )}
         </div>
       )}
 

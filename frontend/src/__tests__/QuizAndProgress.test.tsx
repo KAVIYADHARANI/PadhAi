@@ -182,7 +182,10 @@ describe("Quiz and Progress Views", () => {
         screen.getByText(/Data hazards occur when dependent instructions/i)
       ).toBeInTheDocument();
       expect(screen.getByText(/New Topic Mastery: 85%/i)).toBeInTheDocument();
-      expect(screen.getByText("chunk #12")).toBeInTheDocument();
+      // The result has no page number, only an internal chunk number, which must not be shown.
+      expect(screen.queryByText(/chunk|grounded in/i)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /When instructions depend.*Correct answer/ })).toHaveClass("border-success");
+      expect(screen.queryByText("Your answer")).not.toBeInTheDocument();
       expect(screen.getByText("Next Question")).toBeInTheDocument();
     });
 
@@ -234,6 +237,8 @@ describe("Quiz and Progress Views", () => {
         )
       );
       expect(onQuizEvent).toHaveBeenCalledWith(expect.objectContaining({ type: "answer_submitted" }));
+      expect(screen.getByRole("button", { name: /When cache lines are warm.*Your answer/ })).toHaveClass("border-error");
+      expect(screen.getByRole("button", { name: /When instructions depend.*Correct answer/ })).toHaveClass("border-success");
     });
   });
 
