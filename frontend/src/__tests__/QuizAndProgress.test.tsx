@@ -1,6 +1,6 @@
 import { signalManager } from "../buddy/signalManager";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QuizView } from "../components/QuizView";
 import { ProgressView } from "../components/ProgressView";
 import { MASCOT_NAME } from "../brand";
@@ -290,6 +290,7 @@ describe("Quiz and Progress Views", () => {
 
       render(<Routed />);
 
+      expect(within(screen.getByRole("navigation", { name: "Course" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["Today", "Progress", "Practise", "Notes"]);
       expect(screen.getByRole("button", { name: "Notes" })).toHaveAttribute("aria-current", "page");
       expect(screen.getByText("Your notes")).toBeInTheDocument();
 

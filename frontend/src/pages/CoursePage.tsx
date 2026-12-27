@@ -84,9 +84,9 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
   const practising = activeTab === "quiz" || activeTab === "flashcards";
   const navTabs: Array<{ id: CourseTab; label: string; active: boolean }> = [
     { id: "roadmap", label: "Today", active: activeTab === "roadmap" },
-    { id: "materials", label: "Notes", active: activeTab === "materials" },
-    { id: "quiz", label: "Practise", active: practising },
     { id: "progress", label: "Progress", active: activeTab === "progress" },
+    { id: "quiz", label: "Practise", active: practising },
+    { id: "materials", label: "Notes", active: activeTab === "materials" },
   ];
   const tabClass = (active: boolean) =>
     `btn shrink-0 px-4 ${active ? "bg-primary-light text-primary-hover dark:text-primary" : "text-muted hover:bg-subtle"}`;
