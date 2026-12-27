@@ -12,7 +12,7 @@ Branch `redesign/tutor-ui`, started from `fix/gateway-and-audit` at 21d7eb5. Not
 - Shared dialog, error note and offline banner (`frontend/src/components/ui.tsx`).
 - Camera test buttons and the signal recorder show only in development builds.
 
-Audit items C1, C2, H1 to H14 and the Medium items are addressed, with the exceptions under "Still open". H15 was left alone, as decided.
+Audit items C1, C2, H1 to H14 and the Medium items are addressed, with the exceptions under "Still open". H15 was fixed after round 2.
 
 ## Changes after your first look
 
@@ -52,13 +52,21 @@ Limits in the data, which need a backend change to lift:
 - Saved chat history keeps only the page, not the excerpt. After a reload, opening a source says so and suggests asking again.
 - Quiz results carry chunk ids but no page. A page shows only when the explanation text itself cites one.
 
+## Study buddy fixes after round 2
+
+Both are in `frontend/src/buddy/engine.ts`, each with tests that failed first.
+
+- **After a break (H15):** the buddy shows `welcome_back` for 5 seconds, then goes back to `studying`, whether the break finished or was ended early. Focus samples start again. Prompts wait until those 5 seconds are over.
+- **Long-study prompt:** it now counts unbroken study, not the whole session. Break time is not counted, and a break of 3 minutes or more starts the 50 minutes again. Shorter breaks do not add up. A break on another tab counts; choosing "Keep studying" does not. `session_elapsed_s` means what it did before.
+
 ## Checks run
 
 | Check | Result |
 |---|---|
-| `npm test` | 218 of 218 pass (179 before the work) |
+| `npm test` | 227 of 227 pass (179 before the work) |
 | `npm run lint`, `npm run build` | pass; the large-chunk warning from before is still there (main JS 946 kB) |
 | Brand lint | pass |
+| Backend tests and ruff (backend code unchanged) | 447 pass, plus the brand lint; ruff passes |
 | Round 2: dashboard, study plan, lesson, quiz and tutor chat at 390, 820 and 1440, light and dark (66 screens) | no horizontal scroll |
 | Round 2: tutor open and closed on dashboard, study plan and quiz, and the chat open on the study plan | nothing covered at 1440; at 390 and 820 the end of the page scrolls clear of her |
 | Text contrast and size, automated | no text under 4.5:1 (3:1 large) and none under 14 px on those 66 screens |
@@ -103,7 +111,9 @@ No new buddy lines were written.
 
 ## Still open
 
-- **H15 (separate bug, from reading the code, not run):** after a break the buddy state stays `welcome_back`, so focus samples stop until another event.
+- **"Keep studying" does not end the break timer** (from reading the code): after that answer the timer stays in its break phase for the rest of the 5 minutes, so no focus samples are taken in that time.
+- **An unanswered "Pomodoro Complete!" box stays open after the break ends** (from reading the code), still offering a break. While it is open, no other break prompt can appear.
+- **The inactivity nudges never start in the app** (from reading the code): `useBuddyEngine.ts` only ever sends `input_active: true`, and the nudges need `false`.
 - The "Let's take a break" quick reply starts a break on course pages. On the dashboard it starts none, because no study timer runs there.
 - There are two chat interfaces, the tutor chat and the lesson chat. Merging them was not done.
 - The tutor art is placeholder quality and looks soft when large. Replace the files in `frontend/src/assets/tutor/`.
