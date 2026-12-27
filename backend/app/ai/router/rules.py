@@ -52,10 +52,24 @@ FLASHCARD_PATTERNS = [
 ROADMAP_PATTERNS = [
     re.compile(r"\b(?:show|view|see|check|open)\s+(?:my\s+)?(?:study\s+)?roadmap\b", re.IGNORECASE),
     re.compile(r"\b(?:what\s+should\s+i\s+study\s+(?:next|today)|what\s+to\s+study\s+(?:today|next))\b", re.IGNORECASE),
+    # Tanglish: "inniku naan enna padikanum" (what should I study today)
+    re.compile(r"\binn?(?:ai|i)kk?[iu]\b.*\bpadik", re.IGNORECASE),
     re.compile(r"\b(?:my\s+)?(?:study|learning)\s+plan\b", re.IGNORECASE),
     re.compile(r"\b(?:replan|regenerate|update)\s+(?:my\s+)?roadmap\b", re.IGNORECASE),
     re.compile(r"\b(?:what(?:\s+is|'s)?\s+on\s+my\s+schedule|show\s+(?:my\s+)?(?:daily\s+)?schedule)\b", re.IGNORECASE),
 ]
+
+# Words that ask to make or change a plan. Any other plan question only reads it.
+_PLAN_CHANGE_RE = re.compile(
+    r"\b(?:re-?plan\w*|re-?generate|re-?do|re-?schedule|re-?build|make|create|generate|build|prepare|set\s+up|new"
+    r"|updat\w+|chang\w+|adjust|edit|modify|move|shift|extend|shorten|behind|podu|maath?u)\b",
+    re.IGNORECASE,
+)
+
+
+def asks_to_change_plan(message: str) -> bool:
+    return bool(_PLAN_CHANGE_RE.search(message))
+
 
 INSIGHTS_PATTERNS = [
     re.compile(r"\bhow\s+am\s+i\s+doing\b", re.IGNORECASE),

@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.ai.actions.chat_actions import _match_topic, resolve_topic
-from app.db.models import Course, Mastery, Question, Topic, User
+from app.db.models import Course, Mastery, Question, RoadmapItem, Topic, User
 
 H = {"Authorization": "Bearer token_user_1"}
 
@@ -221,3 +221,79 @@ def test_no_new_flashcards_is_not_reported_as_done(client: TestClient, course_wi
         )
     assert "Done" not in res.json()["reply"]
     assert "no new flashcards" in res.json()["reply"]
+
+
+@pytest.fixture
+def course_with_plan(db_session, course_with_topics):
+    user, course, cells, genetics = course_with_topics
+    db_session.add_all(
+        [
+            RoadmapItem(
+                course_id=course.id,
+                user_id=user.id,
+                day=day,
+                topic_id=topic.id,
+                topic_name=topic.name,
+                title=f"{topic.name}: core ideas",
+                tasks=[
+                    {"id": f"d{day}t1", "task": f"Read about {topic.name}", "estimated_minutes": 40, "completed": day == 1},
+                    {"id": f"d{day}t2", "task": f"Draw {topic.name}", "estimated_minutes": 20, "completed": day == 1},
+                ],
+                completed=day == 1,
+            )
+            for day, topic in ((1, cells), (2, genetics))
+        ]
+    )
+    db_session.commit()
+    return course
+
+
+def ask(client, course, message):
+    res = client.post(f"/api/courses/{course.id}/chat", json={"message": message}, headers=H)
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["what should i study today", "Show my study roadmap", "/plan", "mam inniku naa ena padikanum"],
+)
+def test_plan_question_reads_the_saved_plan(client: TestClient, course_with_plan, message):
+    body = ask(client, course_with_plan, message)
+    assert body["confirmation_chip"] is None
+    assert body["pending_action"] is None
+    assert "day 2" in body["reply"]
+    assert "Read about Genetics" in body["reply"]
+    assert "Draw Genetics" in body["reply"]
+    assert "Cell Biology" not in body["reply"]  # that day is done
+    assert "2 of 4" in body["reply"]
+    assert body["action_result"]["tab"] == "roadmap"
+
+
+@pytest.mark.parametrize("message", ["replan my roadmap", "make me a new study plan"])
+def test_plan_change_still_asks_first(client: TestClient, course_with_plan, message):
+    body = ask(client, course_with_plan, message)
+    assert body["confirmation_chip"]
+    assert body["pending_action"]["agent"] == "roadmap"
+
+
+def test_plan_question_without_a_plan_offers_to_make_one(client: TestClient, course_with_topics):
+    body = ask(client, course_with_topics[1], "what should i study today")
+    assert body["pending_action"]["agent"] == "roadmap"
+
+
+def test_finished_plan_says_so(client: TestClient, db_session, course_with_plan):
+    item = db_session.query(RoadmapItem).filter_by(course_id=course_with_plan.id, day=2).one()
+    item.tasks = [{**t, "completed": True} for t in item.tasks]
+    db_session.commit()
+    body = ask(client, course_with_plan, "what should i study today")
+    assert "finished every task" in body["reply"]
+
+
+def test_plan_of_another_user_is_not_shown(client: TestClient, db_session, course_with_plan):
+    other = User(email="other@example.com", firebase_uid="firebase_uid_other")
+    db_session.add(other)
+    db_session.commit()
+    db_session.query(RoadmapItem).update({RoadmapItem.user_id: other.id})
+    db_session.commit()
+    assert "Genetics" not in ask(client, course_with_plan, "what should i study today")["reply"]
