@@ -218,6 +218,8 @@ export function useSpeechRecognition() {
   }, []);
 
   const resetTranscript = useCallback(() => {
+    // The browser can deliver the last words after stop(); they must not refill a sent box.
+    if (recognitionRef.current) recognitionRef.current.onresult = null;
     setTranscript("");
     setError(null);
   }, []);

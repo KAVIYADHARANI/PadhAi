@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MASCOT_NAME } from "../brand";
 import { LessonView } from "../components/LessonView";
 import { api, ApiError } from "../services/api";
@@ -366,6 +366,33 @@ describe("LessonView Component", () => {
     await waitFor(() => {
       expect(screen.getByText("Mastering Vector Spaces and Subspaces")).toBeInTheDocument();
     });
+  });
+
+  it("takes a spoken question, and late words do not refill the box after sending", async () => {
+    let mic: any;
+    const Original = (window as any).SpeechRecognition;
+    (window as any).SpeechRecognition = class {
+      constructor() { mic = this; }
+      start() { (this as any).onstart(); }
+      stop() {}
+      abort() {}
+    };
+    vi.mocked(api.sendLessonChatMessage).mockResolvedValue({ reply: "A set.", clean_answer: "A set.", sources: [], citations: [], tone: "patient" });
+    try {
+      render(<LessonView course={mockCourse} roadmapItem={mockRoadmapItem} taskId="d1_t1" onBackToRoadmap={vi.fn()} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Start microphone" }));
+      const heard = (text: string) => act(() => mic.onresult?.({ resultIndex: 0, results: [[{ transcript: text }]] }));
+      heard("what is a basis");
+      const box = screen.getByLabelText("Ask about this lesson");
+      expect(box).toHaveValue("what is a basis");
+      fireEvent.click(screen.getByRole("button", { name: new RegExp(`^Ask ${MASCOT_NAME}`) }));
+      heard("what is a basis please");
+      expect(await screen.findByText("A set.")).toBeInTheDocument();
+      expect(box).toHaveValue("");
+      expect(api.sendLessonChatMessage).toHaveBeenCalledTimes(1);
+    } finally {
+      (window as any).SpeechRecognition = Original;
+    }
   });
 
   it("shows a failed question as an error, not as a tutor reply", async () => {
