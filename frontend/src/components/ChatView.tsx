@@ -17,10 +17,10 @@ import {
   User as UserIcon,
   Volume2,
   VolumeX,
-  X,
 } from "lucide-react";
 import { MASCOT_NAME } from "../brand";
 import { renderMarkdownContent } from "./buddy/CompanionChat";
+import { Dialog } from "./ui";
 import { Tutor } from "./tutor/Tutor";
 import { speechService, useSpeechRecognition } from "../services/voice";
 import { api, ApiError } from "../services/api";
@@ -323,7 +323,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
       await api.clearChatHistory(course.id);
       setMessages([]);
     } catch (err) {
-      console.error("Failed to clear chat history:", err);
+      setError(`The history was not cleared: ${err instanceof ApiError ? err.message : "check your connection."}`);
     }
   };
 
@@ -354,7 +354,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
   ];
 
   return (
-    <div className="flex flex-col h-[700px] bg-surface rounded-2xl border border-line shadow-card overflow-hidden relative">
+    <div className="flex flex-col h-[calc(100dvh-15rem)] min-h-[30rem] bg-surface rounded-2xl border border-line shadow-card overflow-hidden relative">
       {/* Header Bar */}
       <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-line bg-subtle/80 flex-wrap">
         <div className="flex items-center gap-3">
@@ -364,9 +364,6 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-base font-bold text-heading">Ask {MASCOT_NAME}</h2>
-              <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded-full bg-subtle text-secondary border border-line">
-                Grounded RAG
-              </span>
             </div>
             <p className="text-xs text-muted">
               Answers are strictly grounded in your uploaded course materials with citations.
@@ -398,7 +395,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
           <button
             type="button"
             onClick={handleToggleAutoRead}
-            className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition ${
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition ${
               autoReadReplies
                 ? "bg-primary-light border-primary/25 text-primary"
                 : "bg-surface text-muted border-line hover:bg-codeblock"
@@ -414,8 +411,8 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
           </button>
 
           {/* Tone Setting selector */}
-          <div className="hidden sm:flex items-center gap-1.5 text-xs">
-            <span className="text-muted text-xs font-semibold">Persona Tone:</span>
+          <label className="flex items-center gap-2 text-sm text-muted">
+            <span>Tone</span>
             <select
               value={toneSetting}
               onChange={(e) => setToneSetting(e.target.value as ToneSetting)}
@@ -426,12 +423,13 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
               <option value="serious">Serious (Exam Focus)</option>
               <option value="english_only">English Only</option>
             </select>
-          </div>
+          </label>
 
           {messages.length > 0 && (
             <button
               onClick={handleClearHistory}
               title="Clear conversation"
+              aria-label="Clear conversation"
               className="p-2 rounded-xl text-muted hover:text-error hover:bg-error-light transition"
             >
               <Trash2 className="w-4 h-4" />
@@ -513,11 +511,6 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
                     <span className="font-bold uppercase tracking-wider text-primary">
                       {msg.agent}
                     </span>
-                    {msg.route_source && (
-                      <span className="px-1.5 py-0.5 rounded bg-codeblock text-muted text-xs border border-line">
-                        via {msg.route_source}
-                      </span>
-                    )}
                   </div>
                 )}
 
@@ -698,11 +691,6 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
                   <span className="font-bold uppercase tracking-wider text-primary">
                     {streamingMeta.agent}
                   </span>
-                  {streamingMeta.route_source && (
-                    <span className="px-1.5 py-0.5 rounded bg-codeblock text-muted text-xs border border-line">
-                      via {streamingMeta.route_source}
-                    </span>
-                  )}
                 </div>
               )}
 
@@ -746,43 +734,23 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Citation Excerpt Modal Popover */}
       {selectedCitation && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-fadeIn">
-          <div className="max-w-lg w-full rounded-2xl border border-line bg-surface p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-line pb-3">
-              <div className="flex items-center gap-2 text-primary font-semibold text-sm">
-                <BookOpen className="w-4 h-4 text-primary" />
-                <span>
-                  {selectedCitation.document_name} &bull; Page {selectedCitation.page}
-                </span>
-              </div>
-              <button
-                onClick={() => setSelectedCitation(null)}
-                className="p-1.5 rounded-lg text-muted hover:text-heading hover:bg-subtle transition"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="p-4 rounded-xl bg-codeblock border border-line text-xs text-body leading-relaxed font-mono">
-              {selectedCitation.excerpt ? (
-                <p className="italic">"{selectedCitation.excerpt}"</p>
-              ) : (
-                <p className="text-muted italic">
-                  Citation grounded in page {selectedCitation.page} of uploaded document.
-                </p>
-              )}
-            </div>
-            <div className="flex justify-end">
-              <button
-                onClick={() => setSelectedCitation(null)}
-                className="px-4 py-1.5 rounded-xl bg-subtle hover:bg-codeblock text-heading border border-line text-xs font-semibold transition"
-              >
-                Close
-              </button>
-            </div>
+        <Dialog label={`${selectedCitation.document_name}, page ${selectedCitation.page}`} onClose={() => setSelectedCitation(null)} className="max-w-lg">
+          <h3 className="mb-3 flex items-center gap-2 text-base">
+            <BookOpen size={18} aria-hidden className="text-ink-blue" />
+            {selectedCitation.document_name} &bull; Page {selectedCitation.page}
+          </h3>
+          <div className="rounded bg-codeblock p-4">
+            {selectedCitation.excerpt ? (
+              <p className="italic">"{selectedCitation.excerpt}"</p>
+            ) : (
+              <p className="italic text-muted">Citation grounded in page {selectedCitation.page} of uploaded document.</p>
+            )}
           </div>
-        </div>
+          <div className="mt-4 flex justify-end">
+            <button type="button" onClick={() => setSelectedCitation(null)} className="btn-quiet">Close</button>
+          </div>
+        </Dialog>
       )}
 
       {/* Error Banner */}
@@ -791,11 +759,6 @@ export const ChatView: React.FC<ChatViewProps> = ({ course, onNavigate }) => {
           <AlertCircle className="w-4 h-4 text-error shrink-0 mt-0.5" />
           <div className="space-y-1">
             <p className="font-semibold">{error}</p>
-            {error.toLowerCase().includes("api key") && (
-              <p className="text-muted text-xs leading-relaxed">
-                Tip: Configure <code className="text-primary font-mono">GROQ_API_KEY</code>, <code className="text-primary font-mono">OPENROUTER_API_KEY</code>, or <code className="text-primary font-mono">GOOGLE_API_KEY</code> in your root <code className="text-primary font-mono">.env</code> file, then restart the development server.
-              </p>
-            )}
           </div>
         </div>
       )}
