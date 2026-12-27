@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QuizView } from "../components/QuizView";
 import { ProgressView } from "../components/ProgressView";
 import { CoursePage } from "../pages/CoursePage";
+import { useRoute } from "../router";
 import { api } from "../services/api";
 import { Course, CourseProgress, QuizResponse, Topic } from "../types";
 
@@ -266,11 +267,20 @@ describe("Quiz and Progress Views", () => {
   });
 
   describe("CoursePage Navigation Tabs", () => {
+    // Tabs are addresses now, so render the page from the address, as the app does.
+    const Routed = () => {
+      const route = useRoute();
+      return route.name === "course" ? <CoursePage course={mockCourse} route={route} /> : null;
+    };
+    beforeEach(() => {
+      window.location.hash = `#/course/${mockCourse.id}/materials`;
+    });
+
     it("switches tabs between Knowledge Base, Practice Quiz, and Mastery & Progress", async () => {
       vi.mocked(api.getCourseTopics).mockResolvedValueOnce(mockTopics);
       vi.mocked(api.getCourseProgress).mockResolvedValueOnce(mockProgress);
 
-      render(<CoursePage course={mockCourse} onBack={vi.fn()} />);
+      render(<Routed />);
 
       // Default active tab is Knowledge Base
       expect(screen.getByText("Knowledge Base")).toBeInTheDocument();
@@ -291,7 +301,7 @@ describe("Quiz and Progress Views", () => {
 
     it("keeps the companion mounted across tabs so the study session is not restarted (I4)", async () => {
       vi.mocked(api.getCourseTopics).mockResolvedValue(mockTopics);
-      render(<CoursePage course={mockCourse} onBack={vi.fn()} />);
+      render(<Routed />);
 
       const panel = screen.getByTestId("materials-panel");
       expect(panel).not.toHaveAttribute("hidden");
@@ -305,8 +315,8 @@ describe("Quiz and Progress Views", () => {
       expect(panel.className.split(" ")).not.toContain("grid");
 
       fireEvent.click(screen.getByText("Knowledge Base"));
+      await waitFor(() => expect(panel).not.toHaveAttribute("hidden"));
       expect(screen.getByTestId("materials-panel")).toBe(panel);
-      expect(panel).not.toHaveAttribute("hidden");
     });
   });
 });

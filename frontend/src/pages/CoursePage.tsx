@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   ArrowLeft,
   BarChart3,
@@ -24,20 +24,44 @@ import { ProgressView } from "../components/ProgressView";
 import { QuizView } from "../components/QuizView";
 import { RoadmapView } from "../components/RoadmapView";
 import { Course, CourseTab, RoadmapItem } from "../types";
+import { api, ApiError } from "../services/api";
+import { navigate, Route } from "../router";
+import { ErrorNote } from "../components/ui";
 
 interface CoursePageProps {
   course: Course;
-  onBack: () => void;
+  route: Extract<Route, { name: "course" | "lesson" }>;
 }
 
-export const CoursePage: React.FC<CoursePageProps> = ({ course, onBack }) => {
-  const [activeTab, setActiveTab] = useState<CourseTab>("materials");
+export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
+  const activeTab: CourseTab = route.name === "course" ? route.tab : "roadmap";
+  const setActiveTab = (tab: CourseTab) => navigate({ name: "course", courseId: course.id, tab });
+  const onBack = () => navigate({ name: "dashboard" });
   const [targetQuizTopicId, setTargetQuizTopicId] = useState<number | null>(null);
   const [lastQuizEvent, setLastQuizEvent] = useState<QuizEvent | null>(null);
-  const [activeLesson, setActiveLesson] = useState<{
-    item: RoadmapItem;
-    taskId: string;
-  } | null>(null);
+  // The lesson comes from the address; the plan supplies its title and what follows.
+  const [plan, setPlan] = useState<RoadmapItem[] | null>(null);
+  const [planError, setPlanError] = useState<string | null>(null);
+  const onLesson = route.name === "lesson";
+  const loadPlan = useCallback(() => {
+    setPlanError(null);
+    api.getCourseRoadmap(course.id).then(
+      (r) => setPlan(r.items),
+      (err) => setPlanError(err instanceof ApiError ? err.message : "The lesson could not be opened."),
+    );
+  }, [course.id]);
+  useEffect(() => {
+    if (onLesson) loadPlan();
+  }, [onLesson, loadPlan]);
+
+  const item = route.name === "lesson" ? plan?.find((i) => i.id === route.itemId) : undefined;
+  const activeLesson = route.name === "lesson" && item ? { item, taskId: route.taskId } : null;
+  const openLesson = (itemId: number, taskId: string) => navigate({ name: "lesson", courseId: course.id, itemId, taskId });
+  const flat = (plan ?? []).flatMap((i) => i.tasks.map((t) => ({ itemId: i.id, task: t })));
+  const after = activeLesson
+    ? flat.slice(flat.findIndex((f) => f.itemId === activeLesson.item.id && f.task.id === activeLesson.taskId) + 1).find((f) => !f.task.completed)
+    : undefined;
+
   const [isFloatingChatOpen, setIsFloatingChatOpen] = useState(() => {
     if (typeof window !== "undefined") {
       return window.location.search.includes("open_chat=true");
@@ -56,13 +80,11 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, onBack }) => {
     : null;
 
   const handleStartPracticeForTopic = (topicId: number) => {
-    setActiveLesson(null);
     setTargetQuizTopicId(topicId);
     setActiveTab("quiz");
   };
 
   const handleTabChange = (tab: CourseTab) => {
-    setActiveLesson(null);
     setActiveTab(tab);
   };
 
@@ -208,18 +230,26 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, onBack }) => {
       </div>
 
       {activeTab === "roadmap" &&
-        (activeLesson ? (
-          <LessonView
-            course={course}
-            roadmapItem={activeLesson.item}
-            taskId={activeLesson.taskId}
-            onBackToRoadmap={() => setActiveLesson(null)}
-          />
+        (onLesson ? (
+          activeLesson ? (
+            <LessonView
+              course={course}
+              roadmapItem={activeLesson.item}
+              taskId={activeLesson.taskId}
+              onBackToRoadmap={() => setActiveTab("roadmap")}
+              nextLesson={after && { title: after.task.task, open: () => openLesson(after.itemId, after.task.id) }}
+              onLessonCompleted={loadPlan}
+            />
+          ) : planError || plan ? (
+            <ErrorNote message={planError ?? "That lesson is not in your study plan."} onRetry={loadPlan} />
+          ) : (
+            <p role="status" className="text-muted">Opening the lesson…</p>
+          )
         ) : (
           <RoadmapView
             course={course}
             onGoToMaterials={() => handleTabChange("materials")}
-            onOpenLesson={(item, taskId) => setActiveLesson({ item, taskId })}
+            onOpenLesson={(i, taskId) => openLesson(i.id, taskId)}
           />
         ))}
 

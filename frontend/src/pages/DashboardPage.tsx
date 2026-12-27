@@ -22,7 +22,7 @@ import {
   Area,
   CartesianGrid,
 } from "recharts";
-import { Course, CreateCourseInput } from "../types";
+import { Course, CreateCourseInput, CourseTab } from "../types";
 import { api, DashboardSummary } from "../services/api";
 import { useTheme } from "../contexts/ThemeContext";
 import { CourseCard } from "../components/CourseCard";
@@ -30,7 +30,7 @@ import { CreateCourseModal } from "../components/CreateCourseModal";
 import { MascotPlaceholder } from "../components/buddy/MascotPlaceholder";
 
 interface DashboardPageProps {
-  onSelectCourse: (course: Course) => void;
+  onSelectCourse: (course: Course, tab?: CourseTab) => void;
   onNavigatePrivacy?: () => void;
 }
 
@@ -101,6 +101,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const handleCreateCourse = async (input: CreateCourseInput) => {
     const created = await api.createCourse(input);
     setCourses((prev) => [created, ...prev]);
+    onSelectCourse(created, "materials"); // the next thing to do is upload notes
   };
 
   const handleDeleteCourse = async (courseId: number) => {
