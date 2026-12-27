@@ -9,11 +9,12 @@ vi.mock("../services/api", () => ({
     createCourse: vi.fn(),
     deleteCourse: vi.fn(),
     getCourseRoadmap: vi.fn(),
+    getCourseTopics: vi.fn(),
   },
 }));
 
 vi.mock("../components/buddy/CompanionChat", () => ({
-  CompanionChat: ({ courseId }: { courseId: number }) => <div data-testid="home-chat">{courseId}</div>,
+  CompanionChat: ({ courseId, initialMessage }: { courseId: number; initialMessage?: string }) => <div data-testid="home-chat">{courseId}: {initialMessage}</div>,
 }));
 
 import { api } from "../services/api";
@@ -126,14 +127,16 @@ describe("DashboardPage (I2: real data only)", () => {
     window.location.hash = "";
   });
 
-  it("opens a chat from home for the course the student picks", async () => {
+  it("finds the course for a question typed on home and sends it", async () => {
     const course = { id: 1, user_id: 1, name: "Arch", goal_days: 10, hours_per_day: 1, level: "beginner", created_at: "2026-12-01T00:00:00Z" } as const;
     vi.mocked(api.getCourses).mockResolvedValue([course, { ...course, id: 2, name: "FPGA" }]);
     vi.mocked(api.getDashboardSummary).mockRejectedValue(new Error("offline"));
+    vi.mocked(api.getCourseTopics).mockImplementation(async (id) => (id === 2 ? ([{ name: "Lookup tables" }] as never) : []));
     renderPage();
-    fireEvent.change(await screen.findByRole("combobox", { name: "Ask about which course" }), { target: { value: "2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Ask me a question" }));
-    expect(screen.getByTestId("home-chat")).toHaveTextContent("2");
+    fireEvent.change(await screen.findByRole("textbox", { name: "Ask me anything" }), { target: { value: "what are lookup tables" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    expect(await screen.findByTestId("home-chat")).toHaveTextContent("2: what are lookup tables");
+    expect(screen.getByText("From your FPGA notes")).toBeInTheDocument();
   });
 
   it("does not call a failed load an empty account", async () => {

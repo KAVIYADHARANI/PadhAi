@@ -36,6 +36,8 @@ export interface CompanionChatProps {
   onNavigateToFlashcards?: () => void;
   /** Navigate to any course tab (follow-up chips and action result links). */
   onNavigate?: ChatNavigate;
+  /** A question typed before the chat opened; sent once the history has loaded. */
+  initialMessage?: string;
   className?: string;
 }
 
@@ -172,6 +174,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
   onNavigateToFlashcards,
   onNavigate,
   className = "",
+  initialMessage,
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState("");
@@ -455,6 +458,13 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
       setSending(false);
     }
   };
+
+  const askedRef = useRef(false);
+  useEffect(() => {
+    if (!initialMessage || loadingHistory || askedRef.current) return;
+    askedRef.current = true;
+    handleSendMessage(initialMessage);
+  }, [initialMessage, loadingHistory]);
 
   return (
     <div

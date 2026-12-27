@@ -9,6 +9,7 @@ import { CreateCourseModal } from "../components/CreateCourseModal";
 import { FocusChart } from "../components/FocusChart";
 import { Tutor } from "../components/tutor/Tutor";
 import { CompanionChat } from "../components/buddy/CompanionChat";
+import { pickCourse } from "../services/pickCourse";
 import { ErrorNote } from "../components/ui";
 
 interface DashboardPageProps {
@@ -28,9 +29,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [bubble, setBubble] = useState(true);
-  // Questions from home. Answers come from one course's notes, so the student picks which.
-  const [askCourseId, setAskCourseId] = useState<number | null>(null);
-  const [asking, setAsking] = useState(false);
+  // Questions from home. Answers come from one course's notes; code works out which.
+  const [question, setQuestion] = useState("");
+  const [finding, setFinding] = useState(false);
+  const [askError, setAskError] = useState<string | null>(null);
+  const [asked, setAsked] = useState<{ course: Course; text: string; matched: boolean; n: number } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -61,6 +64,23 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
       setCourses((prev) => prev.filter((c) => c.id !== courseId));
     } catch (err) {
       setDeleteError(`The course was not deleted: ${message(err, "the request failed")}`);
+    }
+  };
+
+  const ask = async (fallback: Course) => {
+    const text = question.trim();
+    if (!text || finding) return;
+    setFinding(true);
+    setAskError(null);
+    try {
+      const lists = await Promise.all(courses.map(async (c) => [c.id, await api.getCourseTopics(c.id)] as const));
+      const found = pickCourse(text, courses, Object.fromEntries(lists));
+      setAsked((prev) => ({ course: found ?? fallback, text, matched: !!found, n: (prev?.n ?? 0) + 1 }));
+      setQuestion("");
+    } catch (err) {
+      setAskError(`Your question was not sent: ${message(err, "the request failed")}`);
+    } finally {
+      setFinding(false);
     }
   };
 
@@ -115,19 +135,25 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
       ) : (
         // The teacher waits in the corner and says what to do next.
         <div className="fixed bottom-2 right-2 z-40 flex max-w-[calc(100vw-1rem)] flex-col items-end gap-1">
-          {asking && (
-            <CompanionChat
-              key={askCourseId ?? next.id}
-              courseId={askCourseId ?? next.id}
-              onClose={() => setAsking(false)}
-              onMinimize={() => setAsking(false)}
-              onRequestBreak={() => {}} // no study timer runs on the home screen
-              onNavigateToQuiz={() => onSelectCourse(courses.find((c) => c.id === (askCourseId ?? next.id))!, "quiz")}
-              onNavigateToFlashcards={() => onSelectCourse(courses.find((c) => c.id === (askCourseId ?? next.id))!, "flashcards")}
-              onNavigate={(tab) => onSelectCourse(courses.find((c) => c.id === (askCourseId ?? next.id))!, tab)}
-            />
+          {asked && (
+            <>
+              <p role="status" className="rounded-full border border-line bg-surface px-3 py-1 text-sm font-bold text-heading shadow-2">
+                {asked.matched ? `From your ${asked.course.name} notes` : `No subject matched, so asking ${asked.course.name}`}
+              </p>
+              <CompanionChat
+                key={asked.n}
+                courseId={asked.course.id}
+                initialMessage={asked.text}
+                onClose={() => setAsked(null)}
+                onMinimize={() => setAsked(null)}
+                onRequestBreak={() => {}} // no study timer runs on the home screen
+                onNavigateToQuiz={() => onSelectCourse(asked.course, "quiz")}
+                onNavigateToFlashcards={() => onSelectCourse(asked.course, "flashcards")}
+                onNavigate={(tab) => onSelectCourse(asked.course, tab)}
+              />
+            </>
           )}
-          {!asking && bubble && (
+          {!asked && bubble && (
             <section className="relative w-72 max-w-full space-y-2 rounded-lg border border-control-border bg-surface p-4 shadow-3">
               <button type="button" className="btn absolute right-0 top-0 text-muted" onClick={() => setBubble(false)} aria-label="Hide suggestion">
                 <X size={16} aria-hidden />
@@ -150,17 +176,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectCourse }) 
                   Open {next.name} <ArrowRight size={20} aria-hidden />
                 </button>
               )}
-              <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2">
-                {courses.length > 1 && (
-                  <select aria-label="Ask about which course" className="field min-w-0 flex-1 text-sm" value={askCourseId ?? next.id} onChange={(e) => setAskCourseId(Number(e.target.value))}>
-                    {courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                )}
-                <button type="button" className="btn-quiet" onClick={() => setAsking(true)}>Ask me a question</button>
-              </div>
+              <form className="flex gap-2 border-t border-line pt-2" onSubmit={(e) => { e.preventDefault(); ask(next); }}>
+                <input aria-label="Ask me anything" placeholder="Ask me anything…" value={question} disabled={finding}
+                  onChange={(e) => setQuestion(e.target.value)} className="field min-w-0 flex-1 rounded-full text-sm" />
+                <button type="submit" className="btn-quiet" disabled={finding || !question.trim()}>{finding ? "Finding…" : "Ask"}</button>
+              </form>
+              {askError && <p role="alert" className="text-sm text-error">{askError}</p>}
             </section>
           )}
-          {!asking && <Tutor onTap={() => setBubble(!bubble)} ariaLabel="What should I study next?" className="h-28 w-28 sm:h-44 sm:w-44" />}
+          {!asked && <Tutor onTap={() => setBubble(!bubble)} ariaLabel="What should I study next?" className="h-28 w-28 sm:h-44 sm:w-44" />}
         </div>
       )}
 
