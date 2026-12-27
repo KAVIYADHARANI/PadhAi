@@ -43,6 +43,9 @@ const QUICK_PROMPTS = [
   "Summarize the key takeaway",
 ];
 
+const MIN_TUTOR = 22;
+const MAX_TUTOR = 60;
+
 export const LessonView: React.FC<LessonViewProps> = ({
   course,
   roadmapItem,
@@ -63,6 +66,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
   const [step, setStep] = useState(0);
   const [tutorOpen, setTutorOpen] = useState(true); // false = full-screen study, tutor floating
   const [tutorWidth, setTutorWidth] = useState(40); // % of the lesson area
+  const resizeTutor = (percent: number) => setTutorWidth(Math.round(Math.min(MAX_TUTOR, Math.max(MIN_TUTOR, percent))));
   const [talking, setTalking] = useState(false);
   const [paused, setPaused] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
@@ -428,17 +432,37 @@ export const LessonView: React.FC<LessonViewProps> = ({
               <button type="button" className="btn-quiet" onClick={() => setTutorOpen(false)}>
                 <ChevronLeft size={20} aria-hidden /> <span>Full screen study</span>
               </button>
-              <label className="flex min-h-[44px] items-center gap-2 rounded-full bg-surface px-3 text-sm font-bold text-heading">
-                Teacher size
-                <input type="range" min={22} max={60} value={tutorWidth} onChange={(e) => setTutorWidth(Number(e.target.value))} className="w-28 accent-primary" />
-              </label>
               {controls}
               {camera}
             </div>
             <div className="stage-figure"><Tutor {...tutor} size="stage" announce beat={step} onTap={() => {}} ariaLabel={`Say hi to ${MASCOT_NAME}`} /></div>
             {talking && <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-surface px-3 py-1 text-sm font-bold text-heading shadow-2" aria-hidden="true">Speaking…</span>}
           </aside>
-        ) : (
+        ) : null}
+        {tutorOpen && (
+          // Drag the line between the teacher and the board (or use the arrow keys).
+          <div
+            role="separator" aria-orientation="vertical" aria-label="Resize teacher panel" tabIndex={0}
+            aria-valuemin={MIN_TUTOR} aria-valuemax={MAX_TUTOR} aria-valuenow={tutorWidth}
+            className="group relative z-20 hidden w-2 shrink-0 cursor-col-resize touch-none select-none items-center justify-center bg-line hover:bg-primary landscape:md:flex"
+            onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); }}
+            onPointerMove={(e) => {
+              if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+              const box = e.currentTarget.parentElement!.getBoundingClientRect();
+              resizeTutor(((e.clientX - box.left) / box.width) * 100);
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+              e.preventDefault();
+              resizeTutor(tutorWidth + (e.key === "ArrowLeft" ? -3 : 3));
+            }}
+          >
+            {/* Wider than it looks, so it is easy to grab. */}
+            <span aria-hidden="true" className="absolute inset-y-0 -inset-x-3" />
+            <span aria-hidden="true" className="h-10 w-1 rounded-full bg-control-border group-hover:bg-on-primary" />
+          </div>
+        )}
+        {!tutorOpen && (
           // Full screen: she floats over the board's corner; tap her to bring the panel back.
           <div className="absolute bottom-2 right-3 z-20">
             <Tutor {...tutor} size="medium" announce beat={step} className="h-28 w-28 sm:h-40 sm:w-40" onTap={() => setTutorOpen(true)} ariaLabel="Show tutor" />
@@ -880,13 +904,13 @@ export const LessonView: React.FC<LessonViewProps> = ({
 
       {ready && panel === "lesson" && (
         <footer className="flex flex-wrap items-center gap-2 border-t border-line p-2">
-          <form onSubmit={(e) => { e.preventDefault(); handleSendTutorChat(); }} className="order-2 flex w-full gap-2 md:order-1 md:w-auto md:flex-1">
+          <form onSubmit={(e) => { e.preventDefault(); handleSendTutorChat(); }} className="order-2 flex w-full gap-2 md:order-1 md:max-w-md md:flex-1">
             <label htmlFor="lesson-ask" className="sr-only">Ask about this lesson</label>
             <input id="lesson-ask" value={chatInput} onChange={(e) => setChatInput(e.target.value)} disabled={chatLoading}
               placeholder={`Ask a question about ${lesson.title}...`} className="field min-w-0 flex-1 rounded-full px-4" />
             <button type="submit" className="btn-quiet" disabled={!chatInput.trim() || chatLoading} aria-label={`Ask ${MASCOT_NAME}`}><Send size={20} aria-hidden /></button>
           </form>
-          <div className="order-1 flex w-full gap-2 md:order-2 md:w-auto">
+          <div className="order-1 flex w-full gap-2 md:order-2 md:ml-auto md:w-auto">
             <button type="button" className="btn-quiet" disabled={step === 0} onClick={() => goTo(step - 1)}>Back</button>
             {step < last ? (
               <button type="button" className="btn-primary flex-1" onClick={() => goTo(step + 1)}>Next step <ArrowRight size={20} aria-hidden /></button>

@@ -409,4 +409,13 @@ describe("LessonView Component", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Not saved: Server down");
     expect(box).toHaveValue("My own notes");
   });
+
+  it("resizes the teacher panel from the divider, within limits", async () => {
+    render(<LessonView course={mockCourse} roadmapItem={mockRoadmapItem} taskId="d1_t1" onBackToRoadmap={vi.fn()} />);
+    const divider = await screen.findByRole("separator", { name: "Resize teacher panel" });
+    fireEvent.keyDown(divider, { key: "ArrowRight" });
+    expect(divider).toHaveAttribute("aria-valuenow", "43");
+    for (let i = 0; i < 20; i++) fireEvent.keyDown(divider, { key: "ArrowLeft" });
+    expect(divider).toHaveAttribute("aria-valuenow", "22");
+  });
 });

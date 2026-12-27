@@ -20,7 +20,7 @@ These replace anything above that says otherwise.
 
 - Full-width top bar. Sign out and "Privacy & delete account" are in the account menu.
 - The tutor waits in the bottom corner. On the dashboard she shows what to study next and can open today's unfinished lesson. This is chosen by code, with no AI call.
-- Lessons have a "Teacher size" slider and a "Full screen study" mode.
+- In lessons you drag the line between the tutor and the board to resize them, and there is a "Full screen study" mode.
 - The tutor hops, sways and jumps with what is happening, and correct answers get confetti. All of it stops with reduced motion.
 - The camera panel has only on/off and Screen or Book / Notes. **Removed:** the privacy text (one line remains, "Video stays on this device."), Presence Only and Camera Off modes, spoken focus reminder switches, test alerts, live signals and the recorder. A saved "spoken reminders on" setting is now ignored.
 - The camera now stops when you leave a course.
