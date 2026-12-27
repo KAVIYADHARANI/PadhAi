@@ -24,6 +24,7 @@ from app.ai.harness.models import LLMResponse
 from app.ai.quiz.quiz_gen import (
     GeneratedQuestion,
     GeneratedQuiz,
+    generate_course_quiz,
     generate_quiz,
     get_topic_chunks,
     validate_generated_quiz,
@@ -638,3 +639,135 @@ async def test_next_quiz_uses_the_next_chunks(db_session, test_user, course_with
     ):
         await generate_quiz(db_session, AsyncMock(), course.id, topic.id, test_user.id, 2)
     assert picked.call_args.kwargs["after"] == first.id
+
+
+def _add_topic(db, course, doc_id, user, name, text):
+    topic = Topic(course_id=course.id, name=name)
+    chunk = Chunk(document_id=doc_id, course_id=course.id, user_id=user.id, page=30, text=text)
+    db.add_all([topic, chunk])
+    db.flush()
+    db.add(ChunkTopic(chunk_id=chunk.id, topic_id=topic.id))
+    db.commit()
+    return topic, chunk
+
+
+def _stored_question(course, topic, chunk, stem):
+    return Question(
+        course_id=course.id,
+        topic_id=topic.id,
+        stem=stem,
+        question_type="mcq",
+        options=["a", "b"],
+        answer="a",
+        explanation="x",
+        source_chunk_ids=[chunk.id],
+        difficulty=1.0,
+    )
+
+
+def _llm_quiz(*stems_and_chunks):
+    questions = [
+        {"stem": s, "options": ["a", "b"], "answer": "a", "explanation": "x", "source_chunk_ids": [c]}
+        for s, c in stems_and_chunks
+    ]
+    return LLMResponse(
+        content=json.dumps({"questions": questions}),
+        provider="fake",
+        model="fake-smart",
+        role="smart",
+        tokens_in=1,
+        tokens_out=1,
+        latency_ms=1.0,
+    )
+
+
+@pytest.mark.asyncio
+async def test_course_quiz_asks_one_question_from_every_topic(
+    db_session, test_user, course_with_materials
+):
+    course, first, first_chunk = course_with_materials
+    cache, cache_chunk = _add_topic(
+        db_session, course, first_chunk.document_id, test_user, "Caches", "Caches are small."
+    )
+    buses, buses_chunk = _add_topic(
+        db_session, course, first_chunk.document_id, test_user, "Buses", "Buses carry data."
+    )
+    db_session.add(Topic(course_id=course.id, name="No notes yet"))
+    db_session.add_all(
+        [
+            _stored_question(course, first, first_chunk, "Stored 1?"),
+            _stored_question(course, first, first_chunk, "Stored 2?"),
+        ]
+    )
+    db_session.commit()
+
+    with patch.object(LLMGateway, "complete", new_callable=AsyncMock) as complete:
+        complete.return_value = _llm_quiz(("Cache?", cache_chunk.id), ("Bus?", buses_chunk.id))
+        questions, missing = await generate_course_quiz(
+            db_session, LLMGateway(), course.id, test_user.id
+        )
+    # The first topic had an unanswered question; the other two share one AI call.
+    assert complete.call_count == 1
+    assert [(q.topic_id, q.stem) for q in questions] == [
+        (first.id, "Stored 1?"),
+        (cache.id, "Cache?"),
+        (buses.id, "Bus?"),
+    ]
+    assert missing == ["No notes yet"]
+
+
+@pytest.mark.asyncio
+async def test_course_quiz_without_ai_repeats_old_questions_and_names_the_rest(
+    db_session, test_user, course_with_materials
+):
+    course, first, first_chunk = course_with_materials
+    _add_topic(db_session, course, first_chunk.document_id, test_user, "Caches", "Caches.")
+    old = _stored_question(course, first, first_chunk, "Answered?")
+    db_session.add(old)
+    db_session.flush()
+    db_session.add(
+        Attempt(
+            user_id=test_user.id,
+            question_id=old.id,
+            course_id=course.id,
+            topic_id=first.id,
+            selected_answer="a",
+            correct=True,
+        )
+    )
+    db_session.commit()
+    with patch.object(LLMGateway, "complete", side_effect=ProviderUnavailableError("down")):
+        questions, missing = await generate_course_quiz(
+            db_session, LLMGateway(), course.id, test_user.id
+        )
+        assert [q.stem for q in questions] == ["Answered?"]
+        assert missing == ["Caches"]
+        # With nothing to repeat, the real error comes through.
+        db_session.query(Attempt).delete()
+        db_session.query(Question).delete()
+        db_session.commit()
+        with pytest.raises(ProviderUnavailableError):
+            await generate_course_quiz(db_session, LLMGateway(), course.id, test_user.id)
+
+
+def test_course_quiz_endpoint(
+    client, db_session, course_with_materials, auth_headers_user1, auth_headers_user2
+):
+    course, first, first_chunk = course_with_materials
+    db_session.add(_stored_question(course, first, first_chunk, "Stored?"))
+    db_session.commit()
+    ok = client.post(
+        "/api/quizzes",
+        json={"course_id": course.id},
+        headers=auth_headers_user1,
+    )
+    assert ok.status_code == 200
+    assert ok.json()["topic_id"] is None
+    assert [q["topic_id"] for q in ok.json()["questions"]] == [first.id]
+    assert ok.json()["topics_without_question"] == []
+    denied = client.post(
+        "/api/quizzes",
+        json={"course_id": course.id},
+        headers=auth_headers_user2,
+    )
+    assert denied.status_code == 404

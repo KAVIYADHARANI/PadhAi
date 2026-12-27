@@ -68,7 +68,7 @@ class TopicResponse(BaseModel):
 
 class QuizGenerateRequest(BaseModel):
     course_id: int
-    topic_id: int
+    topic_id: int | None = None  # None: one question from every topic; count is not used
     count: int = Field(default=5, ge=1, le=20)
 
 
@@ -86,8 +86,9 @@ class QuizQuestionItem(BaseModel):
 
 class QuizResponse(BaseModel):
     course_id: int
-    topic_id: int
+    topic_id: int | None
     questions: list[QuizQuestionItem]
+    topics_without_question: list[str] = []
 
 
 class AttemptSubmitRequest(BaseModel):

@@ -181,7 +181,8 @@ export const api = {
   },
 
   // Quizzes & Attempts
-  async generateQuiz(courseId: number, topicId: number, count = 5): Promise<QuizResponse> {
+  /** topicId null: one question from every topic. */
+  async generateQuiz(courseId: number, topicId: number | null, count = 5): Promise<QuizResponse> {
     return request<QuizResponse>("/api/quizzes", {
       method: "POST",
       body: JSON.stringify({

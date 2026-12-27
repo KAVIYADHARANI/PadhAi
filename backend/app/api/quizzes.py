@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.ai.harness.gateway import LLMGateway
-from app.ai.quiz.quiz_gen import generate_quiz
+from app.ai.quiz.quiz_gen import generate_course_quiz, generate_quiz
 from app.api.schemas import (
     AttemptResponse,
     AttemptSubmitRequest,
@@ -46,7 +46,7 @@ async def get_or_generate_quiz(
     db: Annotated[Session, Depends(get_db)],
     gateway: Annotated[LLMGateway, Depends(get_llm_gateway)],
 ) -> QuizResponse:
-    """Generate or retrieve grounded quiz questions for a course topic.
+    """Generate or retrieve grounded quiz questions for one topic, or for the whole course.
 
     Security: Course ownership verified at SQL level.
     Questions are strictly grounded in retrieved course study materials.
@@ -64,12 +64,11 @@ async def get_or_generate_quiz(
         )
 
     # 2. Verify topic belongs to course
-    topic = (
+    if payload.topic_id is not None and not (
         db.query(Topic)
         .filter(Topic.id == payload.topic_id, Topic.course_id == payload.course_id)
         .first()
-    )
-    if not topic:
+    ):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Topic not found in course.",
@@ -80,20 +79,26 @@ async def get_or_generate_quiz(
     check_daily_llm_quota(db, current_user.id)
 
     # 4. Generate or retrieve questions
+    missing: list[str] = []
     try:
-        questions = await generate_quiz(
-            db=db,
-            gateway=gateway,
-            course_id=payload.course_id,
-            topic_id=payload.topic_id,
-            user_id=current_user.id,
-            count=payload.count,
-        )
+        if payload.topic_id is None:
+            questions, missing = await generate_course_quiz(
+                db, gateway, payload.course_id, current_user.id
+            )
+        else:
+            questions = await generate_quiz(
+                db=db,
+                gateway=gateway,
+                course_id=payload.course_id,
+                topic_id=payload.topic_id,
+                user_id=current_user.id,
+                count=payload.count,
+            )
     except Exception as e:
         logger.error("Failed to generate quiz: %s", e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unable to generate quiz for this topic: {e}",
+            detail=f"Unable to generate this quiz: {e}",
         )
 
     question_items = [
@@ -113,6 +118,7 @@ async def get_or_generate_quiz(
         course_id=payload.course_id,
         topic_id=payload.topic_id,
         questions=question_items,
+        topics_without_question=missing,
     )
 
 

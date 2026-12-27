@@ -68,6 +68,7 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
   };
 
   const handleTabChange = (tab: CourseTab) => {
+    setTargetQuizTopicId(null); // the tabs open the whole subject
     setActiveTab(tab);
   };
 
@@ -140,6 +141,7 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
                   onLessonCompleted={loadPlan}
                   buddyState={buddy.state}
                   timer={buddy.timer}
+                  onQuizEvent={setLastQuizEvent}
                 />
               ) : (
                 <div className="space-y-3 p-4">
@@ -161,12 +163,12 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
 
           {practising && (
             <div role="group" aria-label="Practise with" className="flex gap-1">
-              <button type="button" aria-pressed={activeTab === "quiz"} onClick={() => setActiveTab("quiz")} className={tabClass(activeTab === "quiz")}>Quiz</button>
+              <button type="button" aria-pressed={activeTab === "quiz"} onClick={() => handleTabChange("quiz")} className={tabClass(activeTab === "quiz")}>Whole subject quiz</button>
               <button type="button" aria-pressed={activeTab === "flashcards"} onClick={() => setActiveTab("flashcards")} className={tabClass(activeTab === "flashcards")}>Flashcards</button>
             </div>
           )}
           {activeTab === "quiz" && (
-            <QuizView courseId={course.id} initialTopicId={targetQuizTopicId} onFlashcards={(id) => { setTargetQuizTopicId(id); setActiveTab("flashcards"); }} onViewProgress={() => setActiveTab("progress")} onQuizEvent={setLastQuizEvent} />
+            <QuizView key={targetQuizTopicId} courseId={course.id} topicId={targetQuizTopicId} onFlashcards={(id) => { setTargetQuizTopicId(id); setActiveTab("flashcards"); }} onViewProgress={() => setActiveTab("progress")} onQuizEvent={setLastQuizEvent} />
           )}
           {activeTab === "flashcards" && <FlashcardsView courseId={course.id} initialTopicId={targetQuizTopicId} onNavigateToQuiz={() => setActiveTab("quiz")} />}
           {activeTab === "progress" && <ProgressView courseId={course.id} onPracticeTopic={handleStartPracticeForTopic} />}
@@ -179,7 +181,7 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
             courseId={course.id}
             currentLesson={currentLessonData}
             onNavigate={handleChatNavigate}
-            onNavigateToQuiz={() => setActiveTab("quiz")}
+            onNavigateToQuiz={() => handleTabChange("quiz")}
             onNavigateToFlashcards={() => setActiveTab("flashcards")}
             lastQuizEvent={lastQuizEvent}
             onStatus={(state, timer) => setBuddy({ state, timer })}

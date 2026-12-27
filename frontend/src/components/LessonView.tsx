@@ -8,11 +8,12 @@ import { renderMarkdownContent } from "./buddy/CompanionChat";
 import { MASCOT_NAME } from "../brand";
 import { api, ApiError } from "../services/api";
 import { speechService, useMuted, useSpeechRecognition } from "../services/voice";
-import type { BuddyState } from "../buddy/types";
+import type { BuddyState, QuizEvent } from "../buddy/types";
 import { useActiveReminder } from "../hooks/useActiveReminder";
 import { Tutor } from "./tutor/Tutor";
 import { navigate } from "../router";
 import { CameraMonitor } from "./buddy/CameraMonitor";
+import { QuizView } from "./QuizView";
 import { Dialog, ErrorNote } from "./ui";
 import { MicButton, MuteButton, VoiceStatus } from "./VoiceInput";
 import {
@@ -35,9 +36,11 @@ interface LessonViewProps {
   /** Pomodoro or break countdown, e.g. "Study 24:10". */
   timer?: string;
   nextLesson?: { title: string; open: () => void };
+  /** Tells the study buddy about answers in the topic quiz. */
+  onQuizEvent?: (event: QuizEvent) => void;
 }
 
-type Panel = "lesson" | "resources" | "videos" | "exercises" | "reflection";
+type Panel = "lesson" | "quiz" | "resources" | "videos" | "exercises" | "reflection";
 
 const QUICK_PROMPTS = [
   "Explain this like I'm a beginner",
@@ -59,6 +62,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
   buddyState = "studying",
   timer,
   nextLesson,
+  onQuizEvent,
 }) => {
   const reminder = useActiveReminder()?.type;
   const muted = useMuted();
@@ -417,6 +421,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
       <nav aria-label="Lesson parts" className="flex shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-line px-3 sm:py-1 [&>button]:shrink-0 [&>button]:-outline-offset-2">
         {([
           ["lesson", "Lesson", 0],
+          ["quiz", "Topic quiz", 0],
           ["exercises", "Practice Exercises", content?.exercises.length],
           ["resources", "Web Docs", lesson?.web_resources.length],
           ["videos", "Video Tutorials", lesson?.youtube_resources.length],
@@ -427,11 +432,9 @@ export const LessonView: React.FC<LessonViewProps> = ({
             {label}{count ? ` (${count})` : ""}
           </button>
         ))}
-        {(["quiz", "flashcards"] as const).map((tab) => (
-          <button key={tab} type="button" className="btn px-3 text-sm text-muted hover:bg-subtle" onClick={() => navigate({ name: "course", courseId: course.id, tab })}>
-            {tab === "quiz" ? "Quiz" : "Flashcards"}
-          </button>
-        ))}
+        <button type="button" className="btn px-3 text-sm text-muted hover:bg-subtle" onClick={() => navigate({ name: "course", courseId: course.id, tab: "flashcards" })}>
+          Flashcards
+        </button>
         <button type="button" className="btn ml-auto px-3 text-sm text-muted hover:bg-subtle" onClick={handleRegenerateLesson} disabled={generating} title="Write these notes again">
           <RefreshCw size={16} aria-hidden className={generating ? "animate-spin" : ""} /> {generating ? "Regenerating..." : "Regenerate Notes"}
         </button>
@@ -651,6 +654,9 @@ export const LessonView: React.FC<LessonViewProps> = ({
                 </div>
               </div>
             )}
+
+      {/* A plan can outlive its topic (topics extracted again); 0 matches none, and the quiz says so. */}
+      {ready && panel === "quiz" && <QuizView courseId={course.id} topicId={roadmapItem.topic_id ?? 0} onQuizEvent={onQuizEvent} />}
 
       {/* Tab 3: Curated Web Resources */}
       {ready && lesson && panel === "resources" && (
