@@ -38,5 +38,53 @@
     "text": "Let's keep going, {{address_term}}.",
     "reviewed_by": "pending",
     "reviewed_on": "2026-12-12"
+  },
+  {
+    "id": "left_frame_en_01",
+    "trigger": "left_frame",
+    "tone": "strict",
+    "text": "Where did you go, {{address_term}}? The lesson is not over. Come back!",
+    "reviewed_by": "pending",
+    "reviewed_on": "2026-12-27"
+  },
+  {
+    "id": "left_frame_en_02",
+    "trigger": "left_frame",
+    "tone": "strict",
+    "text": "Walking off in the middle of class? Come and sit down, {{address_term}}!",
+    "reviewed_by": "pending",
+    "reviewed_on": "2026-12-27"
+  },
+  {
+    "id": "look_away_en_01",
+    "trigger": "look_away",
+    "tone": "strict",
+    "text": "Eyes here, {{address_term}}! The lesson is on this side.",
+    "reviewed_by": "pending",
+    "reviewed_on": "2026-12-27"
+  },
+  {
+    "id": "look_away_en_02",
+    "trigger": "look_away",
+    "tone": "strict",
+    "text": "What is so interesting over there, {{address_term}}? Look here, let's finish this.",
+    "reviewed_by": "pending",
+    "reviewed_on": "2026-12-27"
+  },
+  {
+    "id": "drowsiness_en_01",
+    "trigger": "drowsiness",
+    "tone": "friendly_checkin",
+    "text": "You might be getting tired, {{address_term}}. That's okay. Take a short break, you can do this.",
+    "reviewed_by": "pending",
+    "reviewed_on": "2026-12-27"
+  },
+  {
+    "id": "drowsiness_en_02",
+    "trigger": "drowsiness",
+    "tone": "friendly_checkin",
+    "text": "It's okay to rest, {{address_term}}. Drink some water. I'll be right here.",
+    "reviewed_by": "pending",
+    "reviewed_on": "2026-12-27"
   }
 ]

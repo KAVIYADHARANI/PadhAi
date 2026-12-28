@@ -68,8 +68,9 @@ export interface QuizQuestion {
 
 export interface QuizResponse {
   course_id: number;
-  topic_id: number;
+  topic_id: number | null;
   questions: QuizQuestion[];
+  topics_without_question?: string[];
 }
 
 export interface AttemptSubmission {

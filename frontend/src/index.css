@@ -2,155 +2,97 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face { font-family: "Nunito Sans"; font-weight: 200 1000; font-display: swap; src: url("./assets/fonts/nunito-sans-latin-wght-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20B9, U+2122, U+2190-2193, U+2212; }
+@font-face { font-family: "Nunito Sans"; font-weight: 200 1000; font-display: swap; src: url("./assets/fonts/nunito-sans-latin-ext-wght-normal.woff2") format("woff2"); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+@font-face { font-family: "Kalam"; font-weight: 400; font-display: swap; src: url("./assets/fonts/kalam-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Kalam"; font-weight: 700; font-display: swap; src: url("./assets/fonts/kalam-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Noto Sans Tamil"; font-weight: 100 900; font-display: swap; src: url("./assets/fonts/noto-sans-tamil-tamil-wght-normal.woff2") format("woff2"); unicode-range: U+0964-0965, U+0B82-0BFA, U+200C-200D, U+25CC; }
+@font-face { font-family: "Noto Sans Math"; font-display: swap; src: url("./assets/fonts/noto-sans-math-math-400-normal.woff2") format("woff2"); unicode-range: U+0302-0303, U+0305, U+0370-03FF, U+2016, U+2070-209F, U+2102-2134, U+2190-21FF, U+2200-22FF, U+27C0-27FF, U+2A00-2AFF, U+1D400-1D7FF; }
+
+/* Tokens. See design/design-system/tutor/MASTER.md for usage rules. */
 @layer base {
   :root {
-    --color-app: 247 248 252;          /* #F7F8FC */
-    --color-surface: 255 255 255;      /* #FFFFFF */
-    --color-subtle: 248 250 252;       /* #F8FAFC */
-    --color-code: 241 245 249;         /* #F1F5F9 */
-    --color-heading: 15 23 42;         /* #0F172A */
-    --color-body: 51 65 85;            /* #334155 */
-    --color-muted: 100 116 139;        /* #64748B */
-    --color-border: 226 232 240;       /* #E2E8F0 */
-    --color-primary: 79 70 229;        /* #4F46E5 */
-    --color-primary-hover: 67 56 202;  /* #4338CA */
-    --color-primary-tint: 238 242 255; /* #EEF2FF */
-    --color-accent: 13 148 136;        /* #0D9488 */
-    --color-accent-hover: 15 118 110;  /* #0F766E */
-    --color-accent-tint: 240 253 250;  /* #F0FDFA */
-    --color-warning: 217 119 6;        /* #D97706 */
-    --color-warning-tint: 255 251 235; /* #FFFBEB */
-    --color-error: 225 29 72;          /* #E11D48 */
-    --color-error-tint: 255 241 242;   /* #FFF1F2 */
-
+    --color-app: 245 247 251; --color-surface: 255 255 255; --color-subtle: 233 237 245; --color-code: 228 233 243;
+    --color-heading: 30 35 56; --color-body: 51 58 82; --color-muted: 86 94 120; --color-border: 213 219 232; --color-line: 213 219 232;
+    --color-primary: 180 80 26; --color-primary-hover: 150 65 20; --color-primary-tint: 251 235 223; --color-on-primary: 255 255 255;
+    --color-secondary: 47 59 102; --color-tutor-stage: 213 227 243; --color-control-border: 124 134 160;
+    --color-success: 31 122 92; --color-success-tint: 227 243 236; --color-error: 179 54 62; --color-error-tint: 251 233 234;
+    --color-warning: 115 86 0; --color-warning-tint: 255 244 194; --color-ink-blue: 44 98 184; --color-ink-purple: 122 79 163;
     color-scheme: light;
   }
-
   .dark {
-    --color-app: 11 17 32;             /* #0B1120 */
-    --color-surface: 17 24 39;         /* #111827 */
-    --color-subtle: 30 41 59;          /* #1E293B */
-    --color-code: 15 23 42;            /* #0F172A */
-    --color-heading: 248 250 252;      /* #F8FAFC */
-    --color-body: 203 213 225;         /* #CBD5E1 */
-    --color-muted: 148 163 184;        /* #94A3B8 */
-    --color-border: 30 41 59;          /* #1E293B */
-    --color-primary: 99 102 241;       /* #6366F1 */
-    --color-primary-hover: 129 140 248;/* #818CF8 */
-    --color-primary-tint: 30 27 75;    /* #1E1B4B */
-    --color-accent: 45 212 191;        /* #2DD4BF */
-    --color-accent-hover: 20 184 166;  /* #14B8A6 */
-    --color-accent-tint: 19 78 74;     /* #134E4A */
-    --color-warning: 251 191 36;       /* #FBBF24 */
-    --color-warning-tint: 69 26 3;     /* #451A03 */
-    --color-error: 251 113 133;        /* #FB7185 */
-    --color-error-tint: 76 5 25;       /* #4C0519 */
-
+    --color-app: 20 24 41; --color-surface: 29 34 56; --color-subtle: 39 45 71; --color-code: 23 28 48;
+    --color-heading: 238 241 248; --color-body: 213 218 234; --color-muted: 169 178 202; --color-border: 52 59 90; --color-line: 52 59 90;
+    --color-primary: 240 138 75; --color-primary-hover: 246 161 108; --color-primary-tint: 58 42 39; --color-on-primary: 20 24 41;
+    --color-secondary: 169 178 202; --color-tutor-stage: 34 43 74; --color-control-border: 111 122 153;
+    --color-success: 95 199 159; --color-success-tint: 23 54 48; --color-error: 242 133 139; --color-error-tint: 61 36 51;
+    --color-warning: 232 210 92; --color-warning-tint: 54 50 31; --color-ink-blue: 138 180 245; --color-ink-purple: 198 162 234;
     color-scheme: dark;
   }
 
-  body {
-    background-color: rgb(var(--color-app));
-    color: rgb(var(--color-body));
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    line-height: 1.6;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    transition: background-color 150ms ease, color 150ms ease;
-  }
+  body { background-color: rgb(var(--color-app)); color: rgb(var(--color-body)); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3, h4, h5, h6 { color: rgb(var(--color-heading)); font-weight: 800; line-height: 1.25; }
 
-  h1, h2, h3, h4, h5, h6 {
-    color: rgb(var(--color-heading));
-    font-weight: 700;
-    line-height: 1.25;
-  }
+  /* Touch targets. Zero specificity, so a utility can still size a control up. */
+  :where(button, select, [role="button"], input:not([type="checkbox"], [type="radio"], [type="range"])) { min-height: 44px; }
+  :where(button, [role="button"]) { min-width: 44px; }
+  :focus-visible { outline: 3px solid rgb(var(--color-primary)); outline-offset: 2px; }
 }
 
-/* Theme-Aware Card and Panel Utilities */
-.glass-panel,
-.card-panel {
-  background-color: rgb(var(--color-surface));
-  border: 1px solid rgb(var(--color-border));
-  border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+@layer components {
+  .btn { @apply inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-full px-4 font-bold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-primary text-on-primary hover:bg-primary-hover; }
+  .btn-quiet { @apply btn border border-control-border bg-surface text-heading hover:bg-subtle; }
+  .card { @apply rounded-lg border border-line bg-surface p-4 shadow-1 sm:p-6; }
+  .card-panel { @apply rounded-lg border border-line bg-surface shadow-1; }
+  .card-interactive { @apply rounded-lg border border-line bg-surface shadow-1 transition-colors duration-200 hover:border-control-border; }
+  .field { @apply min-h-[44px] w-full rounded-sm border border-control-border bg-surface px-3 text-base text-heading placeholder:text-muted; }
+  /* The corner tutor: the same square on home and course screens. */
+  .tutor-card { @apply flex w-56 max-w-full flex-col items-center gap-2 rounded-lg border border-control-border bg-surface p-2 shadow-3; }
+  .tutor-figure { @apply h-28 w-28 sm:h-36 sm:w-36; }
+  /* Question box: microphone, text and send in one outline. The ring goes round the whole box while typing. */
+  .ask-bar { @apply flex w-full items-center rounded-full border border-control-border bg-surface; }
+  .ask-bar :is(input, textarea) { @apply min-h-[44px] min-w-0 flex-1 bg-transparent text-heading outline-none placeholder:text-muted; }
+  .ask-bar .btn { @apply shrink-0 px-0 text-heading hover:bg-subtle; }
+  .ask-bar .btn[type="submit"]:enabled { @apply text-primary; }
+  .ask-bar:has(:is(input, textarea):focus-visible) { outline: 3px solid rgb(var(--color-primary)); outline-offset: 2px; }
 }
 
-.dark .glass-panel,
-.dark .card-panel {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.25);
-}
+/* Whiteboard: quiet dot grid, drawn box, marker underline. */
+.board { background-image: radial-gradient(rgb(var(--color-line)) 1px, transparent 1px); background-size: 24px 24px; }
+/* Approved rule: orange text on a tint uses the darker hover shade. */
+.bg-primary-light.text-primary, .bg-primary-light .text-primary, .bg-subtle.text-primary, .bg-subtle .text-primary { color: rgb(var(--color-primary-hover)); }
 
-.glass-card,
-.card-interactive {
-  background-color: rgb(var(--color-surface));
-  border: 1px solid rgb(var(--color-border));
-  border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-  transition: all 180ms cubic-bezier(0.4, 0, 0.2, 1);
-}
+/* A layout class such as flex must never bring back something marked hidden. */
+[hidden] { display: none !important; }
 
-.dark .glass-card,
-.dark .card-interactive {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-}
+.marker { display: inline; background: linear-gradient(transparent 62%, rgb(var(--color-ink-blue) / .22) 62% 92%, transparent 92%); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.remember { border: 2px solid rgb(var(--color-ink-purple)); border-radius: 14px 6px 16px 8px / 8px 16px 6px 14px; background: rgb(var(--color-surface)); padding: 8px 16px; }
 
-.glass-card:hover,
-.card-interactive:hover {
-  border-color: rgb(var(--color-primary) / 0.45);
-  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
-  transform: translateY(-1px);
-}
+/* The tutor stands on the panel's bottom edge at about 80% of its height. */
+.stage { container-type: size; }
+.stage-figure { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); height: min(82cqh, 108cqw); aspect-ratio: 1; }
+.breathe { animation: breathe 5s ease-in-out infinite; transform-origin: bottom; }
+@keyframes breathe { 50% { transform: scale(1.012); } }
 
-.dark .glass-card:hover,
-.dark .card-interactive:hover {
-  box-shadow: 0 12px 28px -5px rgba(0, 0, 0, 0.55);
-}
+/* The tutor's body language. Short loops only, so nothing moves for long while reading. */
+.hop { animation: hop .5s ease-out; transform-origin: bottom; }
+.move-explaining { animation: bob .9s ease-in-out infinite; transform-origin: bottom; }
+.move-thinking { animation: sway 2.4s ease-in-out infinite; transform-origin: bottom; }
+.move-celebrating { animation: jump .7s ease-out 3; transform-origin: bottom; }
+.move-encouraging { animation: wiggle .6s ease-in-out 2; transform-origin: bottom; }
+.move-break { animation: breathe 2s ease-in-out 3; transform-origin: bottom; }
+.move-strict { animation: shake .5s ease-in-out 3; transform-origin: bottom; }
+@keyframes shake { 20%, 60% { transform: translateX(-3%) rotate(-1deg); } 40%, 80% { transform: translateX(3%) rotate(1deg); } }
+@keyframes hop { 30% { transform: translateY(-5%) scale(.98, 1.03); } 60% { transform: translateY(0) scale(1.03, .97); } }
+@keyframes bob { 50% { transform: translateY(-1.5%) rotate(-1deg); } }
+@keyframes sway { 25% { transform: rotate(-2deg); } 75% { transform: rotate(2deg); } }
+@keyframes jump { 20% { transform: scale(1.04, .95); } 50% { transform: translateY(-8%) scale(.97, 1.04); } 80% { transform: scale(1.03, .97); } }
+@keyframes wiggle { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
+.confetti { pointer-events: none; position: absolute; left: 50%; top: 0; width: 8px; height: 14px; border-radius: 2px; animation: confetti 1.2s ease-out forwards; }
+@keyframes confetti { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(var(--x), var(--y)) rotate(540deg); opacity: 0; } }
 
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: rgb(var(--color-code));
-}
-
-::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
-  border-radius: 9999px;
-}
-
-.dark ::-webkit-scrollbar-thumb {
-  background: #334155;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
-}
-
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
-}
-
-/* Accessible focus ring */
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible {
-  outline: 2px solid rgb(var(--color-primary));
-  outline-offset: 2px;
-}
-
-/* Reduced motion preference */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  ::before,
-  ::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
+  .confetti { display: none; }
+  *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

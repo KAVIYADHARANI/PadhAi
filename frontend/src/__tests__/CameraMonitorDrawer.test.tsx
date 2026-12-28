@@ -2,7 +2,6 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { CameraMonitor } from "../components/buddy/CameraMonitor";
 import { signalManager } from "../buddy/signalManager";
-import { reminderManager } from "../buddy/reminderManager";
 
 vi.mock("../buddy/signalManager", () => {
   let state = {
@@ -70,47 +69,45 @@ describe("CameraMonitor Responsive Drawer Component", () => {
     const badge = screen.getByText("Camera Off");
     fireEvent.click(badge);
 
-    // Header and Drawer content is present
-    expect(screen.getByText("Focus & Drowsiness Sensor")).toBeInTheDocument();
-    expect(screen.getByText("Zero Image / Video Storage Guarantee")).toBeInTheDocument();
-    expect(screen.getByText("Study Mode (Adjusts Tolerance)")).toBeInTheDocument();
-    expect(screen.getByText("Spoken Focus Reminders")).toBeInTheDocument();
+    // Only the camera switch and the two study modes
+    const panel = screen.getByRole("dialog", { name: "Camera" });
+    expect(panel).toHaveTextContent("Video stays on this device.");
+    const labels = Array.from(panel.querySelectorAll("button"), (b) => b.getAttribute("aria-label") ?? b.textContent);
+    expect(labels).toEqual(["Close camera settings", "Enable camera", "Screen", "Book / Notes"]);
   });
 
-  it("closes drawer when Done button or close X button is clicked", async () => {
+  it("closes drawer when the close button is clicked", async () => {
     render(<CameraMonitor />);
     fireEvent.click(screen.getByText("Camera Off"));
 
-    expect(screen.getByText("Focus & Drowsiness Sensor")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Camera" })).toBeInTheDocument();
 
-    const doneButton = screen.getByRole("button", { name: /done/i });
+    const doneButton = screen.getByRole("button", { name: "Close camera settings" });
     fireEvent.click(doneButton);
 
     await waitFor(() => {
-      expect(screen.queryByText("Zero Image / Video Storage Guarantee")).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
   });
 
   it("closes drawer on Escape key press", async () => {
     render(<CameraMonitor />);
     fireEvent.click(screen.getByText("Camera Off"));
-    expect(screen.getByText("Focus & Drowsiness Sensor")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Camera" })).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: "Escape" });
 
     await waitFor(() => {
-      expect(screen.queryByText("Zero Image / Video Storage Guarantee")).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
   });
 
-  it("toggles proactive voice reminders setting", () => {
+  it("changes the study mode", () => {
     render(<CameraMonitor />);
     fireEvent.click(screen.getByText("Camera Off"));
-
-    const voiceBtn = screen.getByRole("button", { name: "Toggle proactive voice reminders" });
-    fireEvent.click(voiceBtn);
-
-    expect(reminderManager.isProactiveVoiceEnabled()).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Book / Notes" }));
+    expect(signalManager.getState().mode).toBe("book_notes");
+    expect(screen.getByRole("button", { name: "Book / Notes" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("displays permission error banner and retry button when camera error occurs", () => {

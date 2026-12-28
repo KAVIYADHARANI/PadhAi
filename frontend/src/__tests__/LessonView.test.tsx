@@ -1,17 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MASCOT_NAME } from "../brand";
 import { LessonView } from "../components/LessonView";
 import { api, ApiError } from "../services/api";
+import { speechService } from "../services/voice";
 import { Course, Lesson, LessonProgress, RoadmapItem } from "../types";
 
 vi.mock("../services/api", () => ({
   api: {
     getLesson: vi.fn(),
+    getCourseTopics: vi.fn(),
     generateLesson: vi.fn(),
     getLessonProgress: vi.fn(),
     updateLessonProgress: vi.fn(),
     sendLessonChatMessage: vi.fn(),
+    getCourseFlashcards: vi.fn(),
+    getDueFlashcards: vi.fn(),
   },
   ApiError: class ApiError extends Error {
     status: number;
@@ -234,6 +238,7 @@ describe("LessonView Component", () => {
       />
     );
 
+    fireEvent.click(await screen.findByRole("button", { name: "Next step" }));
     await waitFor(() => {
       expect(screen.getByText("Mark as Read")).toBeInTheDocument();
     });
@@ -260,11 +265,7 @@ describe("LessonView Component", () => {
       />
     );
 
-    await waitFor(() => {
-      expect(screen.getByText("Practice Exercises")).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByText("Practice Exercises"));
+    fireEvent.click(await screen.findByRole("button", { name: /^Practice Exercises/ }));
 
     await waitFor(() => {
       expect(screen.getByText(/Verify if the set of 2x2 symmetric matrices/)).toBeInTheDocument();
@@ -290,11 +291,13 @@ describe("LessonView Component", () => {
       />
     );
 
-    await waitFor(() => {
-      expect(screen.getByText("Mark Complete")).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByText("Mark Complete"));
+    // Finishing is the main button on the last step: walk there.
+    let next = await screen.findByRole("button", { name: "Next step" });
+    while (screen.queryByRole("button", { name: "Next step" })) {
+      next = screen.getByRole("button", { name: "Next step" });
+      fireEvent.click(next);
+    }
+    fireEvent.click(screen.getByRole("button", { name: /Finish lesson/ }));
 
     await waitFor(() => {
       expect(api.updateLessonProgress).toHaveBeenCalledWith(
@@ -369,6 +372,56 @@ describe("LessonView Component", () => {
     });
   });
 
+  it("takes a spoken question, and late words do not refill the box after sending", async () => {
+    let mic: any;
+    const Original = (window as any).SpeechRecognition;
+    (window as any).SpeechRecognition = class {
+      constructor() { mic = this; }
+      start() { (this as any).onstart(); }
+      stop() {}
+      abort() {}
+    };
+    vi.mocked(api.sendLessonChatMessage).mockResolvedValue({ reply: "A set.", clean_answer: "A set.", sources: [], citations: [], tone: "patient" });
+    try {
+      render(<LessonView course={mockCourse} roadmapItem={mockRoadmapItem} taskId="d1_t1" onBackToRoadmap={vi.fn()} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Start microphone" }));
+      const heard = (text: string) => act(() => mic.onresult?.({ resultIndex: 0, results: [[{ transcript: text }]] }));
+      heard("what is a basis");
+      const box = screen.getByLabelText("Ask about this lesson");
+      expect(box).toHaveValue("what is a basis");
+      fireEvent.click(screen.getByRole("button", { name: new RegExp(`^Ask ${MASCOT_NAME}`) }));
+      heard("what is a basis please");
+      expect(await screen.findByText("A set.")).toBeInTheDocument();
+      expect(box).toHaveValue("");
+      expect(api.sendLessonChatMessage).toHaveBeenCalledTimes(1);
+    } finally {
+      (window as any).SpeechRecognition = Original;
+    }
+  });
+
+  it("shows a failed question as an error, not as a tutor reply", async () => {
+    vi.mocked(api.sendLessonChatMessage).mockRejectedValue(new ApiError(429, "Daily limit reached"));
+    render(<LessonView course={mockCourse} roadmapItem={mockRoadmapItem} taskId="d1_t1" onBackToRoadmap={vi.fn()} />);
+    const input = await screen.findByPlaceholderText(/Ask a question about/);
+    fireEvent.change(input, { target: { value: "Why?" } });
+    fireEvent.submit(input.closest("form")!);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Daily limit reached");
+  });
+
+  it("marks a wrong choice with words and offers the next lesson once complete", async () => {
+    const open = vi.fn();
+    vi.mocked(api.getLessonProgress).mockResolvedValue({ ...mockProgress, completed: true });
+    vi.mocked(api.updateLessonProgress).mockResolvedValue({ ...mockProgress, completed: true });
+    render(<LessonView course={mockCourse} roadmapItem={mockRoadmapItem} taskId="d1_t1" onBackToRoadmap={vi.fn()} nextLesson={{ title: "Bases", open }} />);
+    await screen.findByRole("button", { name: "Next step" });
+    while (screen.queryByRole("button", { name: "Next step" })) fireEvent.click(screen.getByRole("button", { name: "Next step" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unit vector" }));
+    fireEvent.click(screen.getByText("Submit Knowledge Check"));
+    expect(await screen.findByRole("button", { name: /Unit vector/ })).toHaveTextContent("Your answer");
+    fireEvent.click(screen.getByRole("button", { name: /Next lesson: Bases/ }));
+    expect(open).toHaveBeenCalledOnce();
+  });
+
   it("says when the reflection was not saved and keeps the text", async () => {
     vi.mocked(api.updateLessonProgress).mockRejectedValue(new ApiError(500, "Server down"));
     render(
@@ -386,5 +439,50 @@ describe("LessonView Component", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Not saved: Server down");
     expect(box).toHaveValue("My own notes");
+  });
+
+  it("resizes the teacher panel from the divider, within limits", async () => {
+    render(<LessonView course={mockCourse} roadmapItem={mockRoadmapItem} taskId="d1_t1" onBackToRoadmap={vi.fn()} />);
+    const divider = await screen.findByRole("separator", { name: "Resize teacher panel" });
+    fireEvent.keyDown(divider, { key: "ArrowRight" });
+    expect(divider).toHaveAttribute("aria-valuenow", "43");
+    for (let i = 0; i < 20; i++) fireEvent.keyDown(divider, { key: "ArrowLeft" });
+    expect(divider).toHaveAttribute("aria-valuenow", "22");
+  });
+
+  it("mutes her from inside the lesson, in step with the other mute buttons", async () => {
+    render(<LessonView course={mockCourse} roadmapItem={mockRoadmapItem} taskId="d1_t1" onBackToRoadmap={vi.fn()} />);
+    expect((await screen.findAllByRole("button", { name: "Read aloud" }))[0]).toBeEnabled();
+    fireEvent.click(screen.getAllByRole("button", { name: "Mute voice" })[0]);
+    expect(speechService.getMuted()).toBe(true);
+    // Reading aloud would do nothing while muted, so it is not offered.
+    screen.getAllByRole("button", { name: "Read aloud" }).forEach((b) => expect(b).toBeDisabled());
+    act(() => speechService.setMuted(false)); // as the button on another screen does
+    expect(screen.getAllByRole("button", { name: "Mute voice" })[0]).toBeInTheDocument();
+    screen.getAllByRole("button", { name: "Read aloud" }).forEach((b) => expect(b).toBeEnabled());
+  });
+
+  it("has a quiz on this lesson's topic only, without leaving the lesson", async () => {
+    vi.mocked(api.getCourseTopics).mockResolvedValue([{ id: 101, course_id: 1, name: "Vector Spaces" }, { id: 102, course_id: 1, name: "Matrices" }]);
+    const hash = window.location.hash;
+    render(<LessonView course={mockCourse} roadmapItem={mockRoadmapItem} taskId="d1_t1" onBackToRoadmap={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Topic quiz" }));
+    expect(await screen.findByRole("heading", { name: "Quiz on Vector Spaces" })).toBeInTheDocument();
+    expect(screen.queryByText("Matrices")).not.toBeInTheDocument();
+    expect(window.location.hash).toBe(hash);
+  });
+
+  it("has flashcards on this lesson's topic only, without leaving the lesson", async () => {
+    vi.mocked(api.getCourseTopics).mockResolvedValue([{ id: 101, course_id: 1, name: "Vector Spaces" }, { id: 102, course_id: 1, name: "Matrices" }]);
+    vi.mocked(api.getCourseFlashcards).mockResolvedValue({ cards: [], total_count: 0, due_count: 0 });
+    vi.mocked(api.getDueFlashcards).mockResolvedValue([]);
+    const hash = window.location.hash;
+    render(<LessonView course={mockCourse} roadmapItem={mockRoadmapItem} taskId="d1_t1" onBackToRoadmap={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Topic flashcards" }));
+    expect(await screen.findByRole("heading", { name: "Flashcards on Vector Spaces" })).toBeInTheDocument();
+    expect(screen.queryByText("Matrices")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Take a Quiz" }));
+    expect(await screen.findByRole("heading", { name: "Quiz on Vector Spaces" })).toBeInTheDocument();
+    expect(window.location.hash).toBe(hash);
   });
 });

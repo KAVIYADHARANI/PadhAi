@@ -1,4 +1,4 @@
-"""Confirmed write actions triggered from chat (quiz, flashcards, roadmap).
+"""Chat actions: confirmed writes (quiz, flashcards, roadmap) and reading the saved plan.
 
 Chat never writes without confirmation: the router attaches a confirmation chip plus a
 structured ``pending_action``; only a follow-up request with ``intent="confirm"`` and that
@@ -15,6 +15,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.ai.guardrails.output_guard import sanitize_markup
 from app.ai.harness.gateway import LLMGateway
 from app.db.models import Mastery, RoadmapItem, Topic
 
@@ -75,6 +76,38 @@ def resolve_topic(db: Session, course_id: int, user_id: int, hint: str | None) -
         for m in db.query(Mastery).filter(Mastery.course_id == course_id, Mastery.user_id == user_id)
     }
     return min(topics, key=lambda t: (scores.get(t.id, -1.0), t.id))
+
+
+def read_plan(db: Session, course_id: int, user_id: int) -> tuple[str, dict[str, Any]] | None:
+    """The open tasks of the first unfinished day of the saved plan; None without a plan.
+
+    Read-only and written by code, so it needs no confirmation and no AI call.
+    """
+    items = (
+        db.query(RoadmapItem)
+        .filter(RoadmapItem.course_id == course_id, RoadmapItem.user_id == user_id)
+        .order_by(RoadmapItem.day)
+        .all()
+    )
+    if not items:
+        return None
+    tasks = [t for item in items for t in item.tasks or []]
+    done = sum(1 for t in tasks if t.get("completed"))
+    result = {"agent": "roadmap", "tab": TAB_FOR_AGENT["roadmap"], "topic_id": None, "topic_name": None}
+    for item in items:
+        todo = [t for t in item.tasks or [] if not t.get("completed")]
+        if todo:
+            lines = [f"- {t['task']} (about {t.get('estimated_minutes', 30)} min)" for t in todo]
+            reply = (
+                f"Your plan is on day {item.day}, {item.topic_name}. Study this today:\n\n"
+                + "\n".join(lines)
+                + f"\n\nYou have done {done} of {len(tasks)} tasks."
+            )
+            return sanitize_markup(reply), {**result, "count": len(todo)}
+    return "You have finished every task in your study plan. A quiz is a good way to revise.", {
+        **result,
+        "count": 0,
+    }
 
 
 async def run_write_action(

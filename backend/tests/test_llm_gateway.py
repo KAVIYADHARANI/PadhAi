@@ -221,7 +221,8 @@ def provider_http(monkeypatch):
     def handler(request: httpx.Request) -> httpx.Response:
         host = "groq" if "groq" in request.url.host else "openrouter"
         sent.append((host, request.headers["Authorization"].removeprefix("Bearer ")))
-        error = {"error": {"code": "json_validate_failed", "failed_generation": "SECRET REPLY"}}
+        code_name = "json_validate_failed" if status.get(host) == 400 else "too_long"
+        error = {"error": {"code": code_name, "failed_generation": "SECRET REPLY"}}
         ok = {"choices": [{"message": {"content": "hi"}}]}
         code = status.get(host, 200)
         return httpx.Response(code, json=ok if code == 200 else error)
@@ -305,3 +306,16 @@ async def test_provider_without_credit_is_not_asked_again(provider_http, monkeyp
     with pytest.raises(ProviderUnavailableError):
         await ask_new_gateway()
     assert [host for host, _ in sent].count("openrouter") == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("code", "groq_calls"), [(413, 1), (422, 1), (400, 3)])
+async def test_refused_request_moves_on_at_once_but_a_bad_reply_is_asked_again(
+    provider_http, monkeypatch, code, groq_calls
+):
+    """Too long for this model stays too long; broken JSON (400 here) can work the next time."""
+    status, sent = provider_http
+    monkeypatch.setattr(settings, "LLM_MAX_RETRIES", 2)
+    status["groq"] = code
+    assert (await ask_new_gateway()).provider == "openrouter"
+    assert [host for host, _ in sent].count("groq") == groq_calls

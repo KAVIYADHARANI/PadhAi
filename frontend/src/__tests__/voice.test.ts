@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { cleanTextForSpeech, speechService } from "../services/voice";
+import { cleanTextForSpeech, pickVoice, SpeechService, speechService } from "../services/voice";
 
 describe("Voice Utilities and SpeechService", () => {
   beforeEach(() => {
@@ -84,6 +84,13 @@ def sigmoid(x):
       expect(result).toBeNull();
     });
 
+    it("remembers mute after a reload", () => {
+      speechService.setMuted(true);
+      expect(new SpeechService().getMuted()).toBe(true);
+      speechService.setMuted(false);
+      expect(new SpeechService().getMuted()).toBe(false);
+    });
+
     it("supports pause and resume", () => {
       (window.speechSynthesis as any).speaking = true;
       speechService.pause();
@@ -93,5 +100,48 @@ def sigmoid(x):
       speechService.resume();
       expect(window.speechSynthesis.resume).toHaveBeenCalled();
     });
+  });
+});
+
+describe("pickVoice", () => {
+  const voice = (name: string, lang: string) => ({ name, lang }) as SpeechSynthesisVoice;
+  const edge = [
+    voice("Microsoft David - English (United States)", "en-US"),
+    voice("Microsoft Zira - English (United States)", "en-US"),
+    voice("Microsoft Prabhat Online (Natural) - English (India)", "en-IN"),
+    voice("Microsoft Neerja Online (Natural) - English (India)", "en-IN"),
+    voice("Microsoft Valluvar Online (Natural) - Tamil (India)", "ta-IN"),
+    voice("Microsoft Pallavi Online (Natural) - Tamil (India)", "ta-IN"),
+    voice("Microsoft Guy Online (Natural) - English (United States)", "en-US"),
+    voice("Microsoft Aria Online (Natural) - English (United States)", "en-US"),
+  ];
+  const chrome = [
+    voice("Microsoft David - English (United States)", "en-US"),
+    voice("Microsoft Zira - English (United States)", "en-US"),
+    voice("Google US English", "en-US"),
+    voice("Google हिन्दी", "hi-IN"),
+    voice("Google UK English Male", "en-GB"),
+  ];
+
+  it("is a woman's voice in English, and another woman's voice in Tanglish and Tamil", () => {
+    expect(pickVoice("The data is ready.", edge)?.name).toContain("Aria");
+    expect(pickVoice("Padikka vaa, boss!", edge)?.name).toContain("Neerja");
+    expect(pickVoice("வணக்கம்", edge)?.name).toContain("Pallavi");
+  });
+
+  it("uses other voices where the browser has no Indian English one", () => {
+    expect(pickVoice("The data is ready.", chrome)?.name).toBe("Google US English");
+    expect(pickVoice("Padikka vaa, boss!", chrome)?.name).toBe("Google हिन्दी");
+  });
+
+  it("never picks a man's voice while a woman's voice can read the text", () => {
+    expect(pickVoice("Hello", edge.slice(0, 2))?.name).toContain("Zira");
+    expect(pickVoice("Padikka vaa", edge.slice(0, 3))?.name).toContain("Zira");
+  });
+
+  it("still speaks when only a man's voice can read the text", () => {
+    expect(pickVoice("வணக்கம்", edge.slice(0, 5))?.name).toContain("Valluvar");
+    expect(pickVoice("Hello", edge.slice(0, 1))?.name).toContain("David");
+    expect(pickVoice("Hello", [])).toBeNull();
   });
 });

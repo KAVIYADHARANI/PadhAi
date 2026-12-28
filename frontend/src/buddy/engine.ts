@@ -48,6 +48,8 @@ export class BuddyEngine {
   private pomodoroTimeRemainingS: number;
   private pomodoroCompletedCount: number = 0;
   private sessionElapsedS: number = 0;
+  private unbrokenStudyS: number = 0; // work time since the last break of 3+ minutes
+  private breakElapsedMs: number = 0; // whole ms, so a 180 s break is never 179.999… s
 
   private activeSuggestion: BreakSuggestion | null = null;
   private queuedSuggestion: BreakSuggestion | null = null;
@@ -56,6 +58,7 @@ export class BuddyEngine {
   private currentCooldownS: number;
   private quietPeriodUntil: number = 0;
   private celebrateUntil: number = 0;
+  private welcomeBackUntil: number = 0;
   private step3TriggeredTime: number = 0;
 
   private recentMissCount: number = 0;
@@ -166,8 +169,17 @@ export class BuddyEngine {
       this.updateSignals(signalsUpdate, nowMs);
     }
 
-    const deltaS = Math.max(0, (nowMs - this.lastTickMs) / 1000);
+    const deltaMs = Math.max(0, nowMs - this.lastTickMs);
+    const deltaS = deltaMs / 1000;
     this.lastTickMs = nowMs;
+
+    // Before the hidden-tab return: time away from the tab during a break is still a break.
+    if (this.pomodoroPhase === "break") {
+      this.breakElapsedMs += deltaMs;
+      if (this.breakElapsedMs >= 3 * 60_000) this.unbrokenStudyS = 0;
+    } else {
+      this.breakElapsedMs = 0;
+    }
 
     // 1. Tab visibility handling: when hidden, transition to 'away'
     if (!this.signals.tab_visible) {
@@ -181,6 +193,7 @@ export class BuddyEngine {
 
     // 2. Timers accumulation
     this.sessionElapsedS += deltaS;
+    if (this.pomodoroPhase === "work") this.unbrokenStudyS += deltaS;
 
     // Update attention from input recency if camera is not updating scores
     if (this.studyMode === "camera_off") {
@@ -238,9 +251,12 @@ export class BuddyEngine {
       this.sustainedLowAttentionS = Math.max(0, this.sustainedLowAttentionS - deltaS * 0.5);
     }
 
-    // 3. Temporary celebrate state expiration
+    // 3. Temporary celebrate and welcome_back state expiration
     if (this.state === "celebrate" && nowMs >= this.celebrateUntil) {
       this.transitionTo(this.pomodoroPhase === "break" ? "break_time" : "studying");
+    }
+    if (this.state === "welcome_back" && nowMs >= this.welcomeBackUntil) {
+      this.transitionTo("studying");
     }
 
     // 4. Pomodoro Countdown
@@ -254,6 +270,11 @@ export class BuddyEngine {
       if (this.pomodoroTimeRemainingS <= 0) {
         this.handlePomodoroBreakComplete();
       }
+    }
+
+    // Prompts wait until the short welcome_back has been shown.
+    if (this.state === "welcome_back") {
+      return this.getSnapshot(nowMs);
     }
 
     // 5. In-session Nudge Ladder (only in 'work' phase and when not in quiet period)
@@ -407,7 +428,7 @@ export class BuddyEngine {
     }
 
     // 3. Long unbroken stretch (50+ min = 3000 s)
-    if (this.sessionElapsedS >= 50 * 60) {
+    if (this.unbrokenStudyS >= 50 * 60) {
       const suggestion: BreakSuggestion = {
         id: `unbroken_${nowMs}`,
         type: "eye_rest",
@@ -475,7 +496,7 @@ export class BuddyEngine {
     this.pomodoroCompletedCount += 1;
     this.pomodoroPhase = "work";
     this.pomodoroTimeRemainingS = this.config.work_duration_s;
-    this.transitionTo("welcome_back");
+    this.welcomeBack();
   }
 
   /**
@@ -497,6 +518,11 @@ export class BuddyEngine {
     this.pomodoroTimeRemainingS = this.config.work_duration_s;
     this.activeSuggestion = null;
     this.nudgeStep = 0;
+    this.welcomeBack();
+  }
+
+  private welcomeBack(): void {
+    this.welcomeBackUntil = this.lastTickMs + 5000; // 5s greeting
     this.transitionTo("welcome_back");
   }
 
@@ -522,6 +548,15 @@ export class BuddyEngine {
 
     if (!suggestion) {
       return this.getSnapshot(nowMs);
+    }
+
+    // Any other answer means the student is studying, so the break timer must not keep running.
+    if (action !== "accept" && this.pomodoroPhase === "break") {
+      this.pomodoroCompletedCount += 1; // the finished study block still counts
+      this.pomodoroPhase = "work";
+      this.pomodoroTimeRemainingS = this.config.work_duration_s;
+      // At 50 minutes this answer also covers the long-study prompt, which would otherwise follow at once.
+      if (this.unbrokenStudyS >= 49 * 60) this.lastProactiveBreakTime = nowMs;
     }
 
     if (action === "accept" || action === "flashcards") {

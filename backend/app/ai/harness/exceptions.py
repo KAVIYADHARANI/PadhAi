@@ -21,7 +21,11 @@ class ProviderUnavailableError(HarnessError):
 
 
 class RequestRejectedError(ProviderUnavailableError):
-    """The provider works but could not serve this one request (too long, bad output...)."""
+    """The provider works but refused this one request (too long for the model...)."""
+
+
+class BadReplyError(RequestRejectedError):
+    """The model's reply was empty or broken: asking it again can work."""
 
 
 class RateLimitExceededError(HarnessError):

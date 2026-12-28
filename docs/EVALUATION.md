@@ -341,6 +341,21 @@ A check of the app made on 2026-12-24 (`c501f86`), not a Paper 1 result. It used
 | "Explain that more" or "Can you give an example of it?" | The dataset question | 17 / 60 | 56 / 60 |
 | The dataset question | Another question of the course, chosen at random | 59 / 60 | 59 / 60 |
 
+### Scope threshold for the labelled fallback
+
+A check made on 2026-12-27, not a Paper 1 result. It compares questions with the course topics, as `scope_similarity` does, using the real BGE-M3 model and the four courses in the local database. No AI calls. The 40 related and 15 unrelated questions were **written by an AI** before any score was seen. Each unrelated question was tried on all four courses (60 cases). The script and its output were not saved.
+
+| `FALLBACK_SCOPE_THRESHOLD` | Related questions let through | Unrelated cases let through |
+|---|---|---|
+| 0.36 | 24 / 40 | 9 / 60 |
+| 0.40 | 18 / 40 | 4 / 60 |
+| **0.42** | 14 / 40 | 0 / 60 |
+| 0.46 | 12 / 40 | 0 / 60 |
+
+- "who is calvin ?" scored 0.435 in a course with the topic "Calvin Cycle". The highest unrelated case scored 0.411 ("explain the French Revolution").
+- The check compares meaning with topic texts, so names and short terms score low: "who is Melvin Calvin" 0.379, "what is rubisco" 0.212. At 0.42 most related questions are still refused.
+- 0.42 was chosen on these same questions, so expect it to do worse on new ones.
+
 ### Citation support
 
 A check made on 2026-12-24 (`21c7c09`), not a Paper 1 result. The app has the 120b judge as an option that is off by default ([PROJECT_CONTEXT.md §4.6](PROJECT_CONTEXT.md#46-citation-checking)). Question: can code or an AI model notice that the cited page does not support the answer? It used the 18 answers in `paper1_data/ratings_sample40.csv`. Both raters gave "yes" to 14 of them; the other 4 are listed in the table. "Swapped" cases are **constructed**: a "yes" answer, made to cite another retrieved page that is neither cited nor a gold page.

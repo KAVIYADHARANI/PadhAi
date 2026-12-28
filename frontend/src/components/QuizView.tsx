@@ -15,30 +15,35 @@ import {
 import { api } from "../services/api";
 import { AttemptResult, QuizQuestion, Topic } from "../types";
 import { PRODUCT_NAME } from "../brand";
+import { ErrorNote } from "./ui";
 
 interface QuizViewProps {
   courseId: number;
-  initialTopicId?: number | null;
+  /** One topic; without it, one question from every topic of the course. */
+  topicId?: number | null;
   onViewProgress?: () => void;
+  /** Opens the flashcards for one topic. */
+  onFlashcards?: (topicId: number) => void;
   /** Reports quiz activity to the study companion (question start, answers, misses, streaks). */
   onQuizEvent?: (event: QuizEvent) => void;
 }
 
 export const QuizView: React.FC<QuizViewProps> = ({
   courseId,
-  initialTopicId = null,
+  topicId = null,
   onViewProgress,
   onQuizEvent,
+  onFlashcards,
 }) => {
   // Consecutive correct / missed answers in the current quiz.
   const streakRef = useRef({ correct: 0, missed: 0 });
   const [topics, setTopics] = useState<Topic[]>([]);
-  const [selectedTopicId, setSelectedTopicId] = useState<number | null>(initialTopicId);
   const [loadingTopics, setLoadingTopics] = useState(true);
 
   // Active Quiz State
   const [loadingQuiz, setLoadingQuiz] = useState(false);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
+  const [noQuestionFor, setNoQuestionFor] = useState<string[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [questionStartTime, setQuestionStartTime] = useState<number>(Date.now());
@@ -57,9 +62,6 @@ export const QuizView: React.FC<QuizViewProps> = ({
       setError(null);
       const updated = await api.reprocessCourseTopics(courseId);
       setTopics(updated);
-      if (updated.length > 0) {
-        setSelectedTopicId(updated[0].id);
-      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to re-extract topics.");
     } finally {
@@ -77,9 +79,6 @@ export const QuizView: React.FC<QuizViewProps> = ({
         const data = await api.getCourseTopics(courseId);
         if (isMounted) {
           setTopics(data);
-          if (data.length > 0 && !selectedTopicId) {
-            setSelectedTopicId(data[0].id);
-          }
         }
       } catch (err: unknown) {
         if (isMounted) {
@@ -97,17 +96,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
     };
   }, [courseId]);
 
-  // If initialTopicId changes prop, update
-  useEffect(() => {
-    if (initialTopicId) {
-      setSelectedTopicId(initialTopicId);
-    }
-  }, [initialTopicId]);
-
-  const handleStartQuiz = async (topicIdToUse?: number) => {
-    const tid = topicIdToUse ?? selectedTopicId;
-    if (!tid) return;
-
+  const handleStartQuiz = async () => {
     try {
       setLoadingQuiz(true);
       setError(null);
@@ -117,12 +106,13 @@ export const QuizView: React.FC<QuizViewProps> = ({
       setCurrentIndex(0);
       setSelectedOption(null);
 
-      const res = await api.generateQuiz(courseId, tid, 5);
+      const res = await api.generateQuiz(courseId, topicId);
       if (res.questions.length === 0) {
         setError("No questions could be generated. Please ensure course documents are uploaded.");
         return;
       }
       setQuestions(res.questions);
+      setNoQuestionFor(res.topics_without_question ?? []);
       setQuestionStartTime(Date.now());
       streakRef.current = { correct: 0, missed: 0 };
       onQuizEvent?.({ type: "question_started", timestamp: Date.now() });
@@ -153,7 +143,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
       if (onQuizEvent) {
         const now = Date.now();
-        const topicName = topics.find((t) => t.id === selectedTopicId)?.name;
+        const topicName = topics.find((t) => t.id === currentQ.topic_id)?.name;
         onQuizEvent({ type: "answer_submitted", topic_name: topicName, timestamp: now });
         if (result.correct) {
           const streak = streakRef.current.correct + 1;
@@ -187,7 +177,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
   };
 
   const currentQ = questions[currentIndex];
-  const selectedTopic = topics.find((t) => t.id === selectedTopicId);
+  const topic = topics.find((t) => t.id === topicId);
 
   // Render 1: Loading Topics
   if (loadingTopics) {
@@ -198,6 +188,8 @@ export const QuizView: React.FC<QuizViewProps> = ({
       </div>
     );
   }
+
+  if (error && topics.length === 0) return <ErrorNote message={error} />;
 
   // Render 2: No topics available yet
   if (topics.length === 0) {
@@ -213,6 +205,10 @@ export const QuizView: React.FC<QuizViewProps> = ({
         </p>
       </div>
     );
+  }
+
+  if (topicId !== null && !topic) {
+    return <ErrorNote message="This topic is no longer in your course. Make the study plan again to get a quiz for it." />;
   }
 
   // Render 3: Completed Scorecard
@@ -234,34 +230,36 @@ export const QuizView: React.FC<QuizViewProps> = ({
             Quiz Completed
           </span>
           <h2 className="text-2xl font-extrabold text-heading mt-1">
-            {selectedTopic?.name ?? "Topic Assessment"}
+            {topic?.name ?? "Whole subject"}
           </h2>
         </div>
 
-        <div className="grid grid-cols-3 gap-4 bg-subtle p-4 rounded-xl border border-line">
+        <div className={`grid gap-4 bg-subtle ${topic ? "grid-cols-3" : "grid-cols-2"} p-4 rounded-xl border border-line`}>
           <div>
-            <p className="text-[11px] text-muted font-semibold uppercase">Score</p>
+            <p className="text-xs text-muted font-semibold uppercase">Score</p>
             <p className="text-2xl font-black text-heading">
               {correctCount} / {totalCount}
             </p>
           </div>
           <div>
-            <p className="text-[11px] text-muted font-semibold uppercase">Accuracy</p>
-            <p className="text-2xl font-black text-accent">{accuracy}%</p>
+            <p className="text-xs text-muted font-semibold uppercase">Accuracy</p>
+            <p className="text-2xl font-black text-secondary">{accuracy}%</p>
           </div>
-          <div>
-            <p className="text-[11px] text-muted font-semibold uppercase">Topic Mastery</p>
-            <p className="text-2xl font-black text-primary">{latestMastery}%</p>
-          </div>
+          {topic && (
+            <div>
+              <p className="text-xs text-muted font-semibold uppercase">Topic Mastery</p>
+              <p className="text-2xl font-black text-primary">{latestMastery}%</p>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
           <button
-            onClick={() => handleStartQuiz()}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-btn bg-primary hover:bg-primary-hover text-white text-xs font-bold transition shadow-sm min-h-[44px]"
+            onClick={handleStartQuiz}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-btn bg-primary hover:bg-primary-hover text-on-primary text-xs font-bold transition shadow-sm min-h-[44px]"
           >
             <RotateCcw className="w-4 h-4" />
-            <span>Practice Topic Again</span>
+            <span>Practise again</span>
           </button>
           {onViewProgress && (
             <button
@@ -277,43 +275,37 @@ export const QuizView: React.FC<QuizViewProps> = ({
     );
   }
 
-  // Group topics by module
-  const groupedTopics = topics.reduce<Record<string, Topic[]>>((acc, t) => {
-    const mod = t.module_name || "General Concepts";
-    if (!acc[mod]) acc[mod] = [];
-    acc[mod].push(t);
-    return acc;
-  }, {});
-
-  // Render 4: Topic Selection Screen (before quiz start)
+  // Render 4: Start card
   if (questions.length === 0) {
     return (
       <div className="bg-surface border border-line shadow-card rounded-2xl p-6 sm:p-8 max-w-2xl mx-auto space-y-6 animate-in fade-in duration-200">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-primary-light border border-primary/20 text-primary flex items-center justify-center shrink-0">
               <BookOpen className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-heading">Select Topic for Practice Quiz</h2>
-              <p className="text-xs text-muted">
-                Questions are strictly grounded in your course materials.
+              <h2 className="text-xl font-bold text-heading">{topic ? `Quiz on ${topic.name}` : "Quiz on the whole subject"}</h2>
+              <p className="text-sm text-muted">
+                {topic ? "5 questions, only on this topic." : `One question from each of the ${topics.length} topics.`}
               </p>
             </div>
           </div>
 
-          <button
-            onClick={handleReprocessTopics}
-            disabled={reprocessingTopics}
-            title="Re-extract syllabus topics from uploaded documents"
-            className="text-xs font-semibold text-muted hover:text-primary flex items-center gap-1.5 p-2 rounded-xl hover:bg-codeblock transition disabled:opacity-50 min-h-[44px] shrink-0"
-          >
-            <RotateCcw className={`w-3.5 h-3.5 ${reprocessingTopics ? "animate-spin" : ""}`} />
-            <span>Re-extract Topics</span>
-          </button>
+          {!topic && (
+            <button
+              onClick={handleReprocessTopics}
+              disabled={reprocessingTopics}
+              title="Re-extract syllabus topics from uploaded documents"
+              className="text-xs font-semibold text-muted hover:text-primary flex items-center gap-1.5 p-2 rounded-xl hover:bg-codeblock transition disabled:opacity-50 min-h-[44px] shrink-0"
+            >
+              <RotateCcw className={`w-3.5 h-3.5 ${reprocessingTopics ? "animate-spin" : ""}`} />
+              <span>Re-extract Topics</span>
+            </button>
+          )}
         </div>
 
-        {topics.some((t) => t.grouping_method === "heuristic") && (
+        {!topic && topics.some((t) => t.grouping_method === "heuristic") && (
           <div
             role="status"
             data-testid="heuristic-topics-notice"
@@ -335,83 +327,18 @@ export const QuizView: React.FC<QuizViewProps> = ({
           </div>
         )}
 
-        <div className="space-y-4">
-          <label className="text-xs font-semibold text-heading block">Syllabus Curriculum Modules</label>
-          <div className="space-y-4 max-h-[380px] overflow-y-auto pr-1">
-            {Object.entries(groupedTopics).map(([moduleName, moduleTopics]) => (
-              <div key={moduleName} className="space-y-2">
-                <div className="flex items-center gap-2 px-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
-                    {moduleName}
-                  </span>
-                  <div className="h-px bg-line flex-1" />
-                </div>
-
-                <div className="grid grid-cols-1 gap-2.5">
-                  {moduleTopics.map((t) => {
-                    const isSelected = selectedTopicId === t.id;
-                    const pagesText = t.pages && t.pages.length > 0 ? ` • Pages ${t.pages.join(", ")}` : "";
-                    const chunkText = t.chunks_count ? `${t.chunks_count} source sections` : "1 section";
-
-                    return (
-                      <button
-                        key={t.id}
-                        onClick={() => setSelectedTopicId(t.id)}
-                        className={`p-4 rounded-xl text-left text-xs transition border flex flex-col gap-2 min-h-[44px] ${
-                          isSelected
-                            ? "bg-primary-light border-primary text-heading shadow-card ring-1 ring-primary"
-                            : "bg-surface hover:bg-subtle hover:-translate-y-0.5 hover:shadow-card-hover border-line text-body"
-                        }`}
-                      >
-                        <div className="flex items-start justify-between w-full gap-2">
-                          <span
-                            className="font-bold text-heading text-sm leading-snug line-clamp-2"
-                            title={t.name}
-                          >
-                            {t.name}
-                          </span>
-                          {isSelected && (
-                            <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-                          )}
-                        </div>
-
-                        {t.learning_objective && (
-                          <p className="text-xs text-muted leading-relaxed font-normal">
-                            {t.learning_objective}
-                          </p>
-                        )}
-
-                        <div className="flex items-center gap-2 mt-0.5">
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-pill bg-codeblock text-muted text-[11px] font-medium border border-line">
-                            {chunkText}{pagesText}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <button
-          onClick={() => handleStartQuiz()}
-          disabled={!selectedTopicId || loadingQuiz}
-          className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-btn bg-primary hover:bg-primary-hover disabled:opacity-50 text-white text-xs font-bold transition shadow-sm min-h-[44px]"
-        >
-          {loadingQuiz ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Generating Grounded Questions...</span>
-            </>
-          ) : (
-            <>
-              <Sparkles className="w-4 h-4" />
-              <span>Start 5-Question Quiz</span>
-            </>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-primary flex-1" onClick={handleStartQuiz} disabled={loadingQuiz}>
+            {loadingQuiz ? (
+              <><Loader2 className="w-4 h-4 animate-spin" /> <span>Writing questions from your notes…</span></>
+            ) : (
+              <><Sparkles className="w-4 h-4" /> <span>Start quiz</span></>
+            )}
+          </button>
+          {topic && onFlashcards && (
+            <button type="button" className="btn-quiet" onClick={() => onFlashcards(topic.id)}>Flashcards for this topic</button>
           )}
-        </button>
+        </div>
       </div>
     );
   }
@@ -419,11 +346,12 @@ export const QuizView: React.FC<QuizViewProps> = ({
   // Render 5: Active Quiz taking (one question at a time)
   return (
     <div className="bg-surface border border-line shadow-card rounded-2xl p-6 sm:p-8 max-w-3xl mx-auto space-y-6 animate-in fade-in duration-200">
+      {noQuestionFor.length > 0 && <p role="status" className="text-sm text-muted">No question this time for: {noQuestionFor.join(", ")}.</p>}
       {/* Quiz Progress Header */}
       <div className="flex items-center justify-between border-b border-line pb-4">
         <div>
-          <span className="text-[11px] font-bold text-primary uppercase tracking-wider">
-            {selectedTopic?.name}
+          <span className="text-xs font-bold text-primary uppercase tracking-wider">
+            {topics.find((t) => t.id === currentQ.topic_id)?.name}
           </span>
           <h2 className="text-sm font-semibold text-heading">
             Question {currentIndex + 1} of {questions.length}
@@ -464,7 +392,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
           if (isSubmitted) {
             if (isCorrectAnswer) {
-              btnStyles = "bg-accent-light border-accent text-heading font-bold";
+              btnStyles = "bg-success-tint border-success text-heading font-bold";
             } else if (isUserChoiceWrong) {
               btnStyles = "bg-error-light border-error text-heading font-bold";
             } else {
@@ -482,17 +410,17 @@ export const QuizView: React.FC<QuizViewProps> = ({
               className={`w-full flex items-center justify-between p-4 rounded-xl text-left text-xs transition border min-h-[44px] ${btnStyles}`}
             >
               <div className="flex items-center gap-3">
-                <span className="w-6 h-6 rounded-lg bg-codeblock text-body font-bold flex items-center justify-center text-[11px] shrink-0 border border-line">
+                <span className="w-6 h-6 rounded-lg bg-codeblock text-body font-bold flex items-center justify-center text-xs shrink-0 border border-line">
                   {String.fromCharCode(65 + optIdx)}
                 </span>
                 <span className="leading-relaxed">{opt}</span>
               </div>
 
               {isSubmitted && isCorrectAnswer && (
-                <CheckCircle2 className="w-4 h-4 text-accent shrink-0 ml-2" />
+                <span className="ml-2 flex shrink-0 items-center gap-1 font-bold text-success"><CheckCircle2 className="w-4 h-4" aria-hidden /> Correct answer</span>
               )}
               {isSubmitted && isUserChoiceWrong && (
-                <XCircle className="w-4 h-4 text-error shrink-0 ml-2" />
+                <span className="ml-2 flex shrink-0 items-center gap-1 font-bold text-error"><XCircle className="w-4 h-4" aria-hidden /> Your answer</span>
               )}
             </button>
           );
@@ -504,7 +432,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
         <div
           className={`p-5 rounded-xl border text-xs space-y-3 animate-in fade-in duration-200 ${
             currentResult.correct
-              ? "bg-accent-light border-accent/30 text-heading"
+              ? "bg-success-tint border-success/30 text-heading"
               : "bg-error-light border-error/30 text-heading"
           }`}
         >
@@ -512,8 +440,8 @@ export const QuizView: React.FC<QuizViewProps> = ({
             <div className="flex items-center gap-2">
               {currentResult.correct ? (
                 <>
-                  <CheckCircle2 className="w-4 h-4 text-accent" />
-                  <span className="text-accent">Correct!</span>
+                  <CheckCircle2 className="w-4 h-4 text-success" />
+                  <span className="text-success">Correct!</span>
                 </>
               ) : (
                 <>
@@ -532,19 +460,6 @@ export const QuizView: React.FC<QuizViewProps> = ({
             {currentResult.explanation}
           </p>
 
-          {currentResult.source_chunk_ids.length > 0 && (
-            <div className="flex items-center gap-1.5 pt-1 flex-wrap">
-              <span className="text-[10px] uppercase font-bold text-muted">Grounded in:</span>
-              {currentResult.source_chunk_ids.map((cid) => (
-                <span
-                  key={cid}
-                  className="px-2 py-0.5 rounded-pill bg-surface text-body text-[11px] font-mono border border-line"
-                >
-                  chunk #{cid}
-                </span>
-              ))}
-            </div>
-          )}
         </div>
       )}
 
@@ -554,7 +469,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
           <button
             onClick={handleSubmitAnswer}
             disabled={!selectedOption || submitting}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-btn bg-primary hover:bg-primary-hover disabled:opacity-50 text-white text-xs font-bold transition shadow-sm min-h-[44px]"
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-btn bg-primary hover:bg-primary-hover disabled:opacity-50 text-on-primary text-xs font-bold transition shadow-sm min-h-[44px]"
           >
             {submitting ? (
               <>
@@ -568,7 +483,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
         ) : (
           <button
             onClick={handleNextQuestion}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-btn bg-primary hover:bg-primary-hover text-white text-xs font-bold transition shadow-sm min-h-[44px]"
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-btn bg-primary hover:bg-primary-hover text-on-primary text-xs font-bold transition shadow-sm min-h-[44px]"
           >
             <span>
               {currentIndex + 1 < questions.length ? "Next Question" : "Complete Quiz"}

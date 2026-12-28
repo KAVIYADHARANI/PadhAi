@@ -1,10 +1,12 @@
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import React from "react";
+import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { MASCOT_NAME } from "../brand";
 import { Buddy } from "../components/buddy/Buddy";
+import { getBuddyLine } from "../buddy/lines";
 import { CompanionChat } from "../components/buddy/CompanionChat";
 import { reminderManager } from "../buddy/reminderManager";
-import { api } from "../services/api";
+import { api, ApiError } from "../services/api";
 import { speechService } from "../services/voice";
 
 vi.mock("../services/api", () => ({
@@ -36,8 +38,12 @@ vi.mock("../services/api", () => ({
       callbacks?.onCitations?.(["[doc p.4]"], []);
       callbacks?.onDone?.();
     }),
+    clearChatHistory: vi.fn(),
   },
+  ApiError: class extends Error {},
 }));
+
+const tiredReminder = { id: "tired-1", type: "drowsiness" as const, message: "Rest a little?", spokenText: "Rest a little?", timestamp: 1 };
 
 describe("Interactive CompanionChat & Buddy Integration", () => {
   beforeEach(() => {
@@ -94,6 +100,7 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
     render(
       <CompanionChat
         courseId={1}
+        activeReminder={tiredReminder}
         onClose={vi.fn()}
         onMinimize={vi.fn()}
         onRequestBreak={handleBreak}
@@ -108,13 +115,14 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
     fireEvent.click(breakBtn);
 
     expect(handleBreak).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/break timer started/i)).toBeInTheDocument();
+    expect(screen.getByText(getBuddyLine("break_prompt", "friendly_checkin", "boss"))).toBeInTheDocument();
   });
 
   it("handles 'Continue studying' quick reply: displays acknowledgment without resetting progress", async () => {
     render(
       <CompanionChat
         courseId={1}
+        activeReminder={tiredReminder}
         onClose={vi.fn()}
         onMinimize={vi.fn()}
         onRequestBreak={vi.fn()}
@@ -128,7 +136,7 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
     const continueBtn = screen.getByRole("button", { name: /continue studying/i });
     fireEvent.click(continueBtn);
 
-    expect(screen.getByText(/great determination/i)).toBeInTheDocument();
+    expect(screen.getByText(getBuddyLine("fallback", "friendly_checkin", "boss"))).toBeInTheDocument();
   });
 
   it("handles 'Explain this topic' quick reply with lesson context and queries tutor API", async () => {
@@ -170,24 +178,27 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
     });
   });
 
-  it("handles 'I\\'m feeling sleepy' quick reply with supportive advice without diagnosing", async () => {
-    render(
-      <CompanionChat
-        courseId={1}
-        onClose={vi.fn()}
-        onMinimize={vi.fn()}
-        onRequestBreak={vi.fn()}
-      />
-    );
+  it("offers no ready-made questions on the study plan, where none of them fit", async () => {
+    render(<CompanionChat courseId={1} onClose={vi.fn()} onRequestBreak={vi.fn()} />);
+    await screen.findByText("Welcome to your study session! Ask me anything.");
+    for (const name of [/take a break/i, /continue studying/i, /explain this topic/i, /feeling sleepy/i]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+  });
 
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: /i'm feeling sleepy/i })).toBeInTheDocument();
-    });
+  it("does not offer to explain a topic in an empty chat when no lesson is open", async () => {
+    vi.mocked(api.getChatHistory).mockResolvedValueOnce({ messages: [] } as any);
+    render(<CompanionChat courseId={1} onClose={vi.fn()} onRequestBreak={vi.fn()} />);
+    expect(await screen.findByRole("button", { name: "Quiz me" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /explain this topic/i })).not.toBeInTheDocument();
+  });
 
-    const sleepyBtn = screen.getByRole("button", { name: /i'm feeling sleepy/i });
-    fireEvent.click(sleepyBtn);
-
-    expect(screen.getByText(/wash your face with cold water/i)).toBeInTheDocument();
+  it("keeps a reminder that was showing when the chat opened, with its two answers", async () => {
+    render(<CompanionChat courseId={1} activeReminder={tiredReminder} onClose={vi.fn()} onRequestBreak={vi.fn()} />);
+    await screen.findByText("Welcome to your study session! Ask me anything.");
+    expect(await screen.findByText("Rest a little?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /continue studying/i }));
+    expect(screen.queryByRole("button", { name: /take a break/i })).not.toBeInTheDocument();
   });
 
   it("sends custom typed question and displays tutor response with citations", async () => {
@@ -213,7 +224,7 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
     await waitFor(() => {
       expect(screen.getByText("What is an eigenvalue?")).toBeInTheDocument();
       expect(screen.getByText(/Here is the explanation grounded in your notes/)).toBeInTheDocument();
-      expect(screen.getByText("[doc p.4]")).toBeInTheDocument();
+      expect(screen.getAllByText("[doc p.4]")).toHaveLength(2); // in the sentence, and as its source
     });
   });
 
@@ -302,5 +313,165 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
 
     const payload = (api.streamChatMessage as ReturnType<typeof vi.fn>).mock.calls.at(-1)![1];
     expect(payload).toMatchObject({ message: "Tell me about X", academic_integrity: true });
+  });
+
+  // Moved from the old chat tab's tests when that tab was removed.
+  describe("sources, actions, voice and errors", () => {
+    const renderChat = (onNavigate?: any) =>
+      render(<CompanionChat courseId={1} onClose={vi.fn()} onRequestBreak={vi.fn()} onNavigate={onNavigate} />);
+    const ask = async (text: string) => {
+      fireEvent.change(await screen.findByPlaceholderText(new RegExp(`Reply to ${MASCOT_NAME}`, "i")), { target: { value: text } });
+      fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    };
+    const cellSource = { document_id: 9, document_name: "bio.pdf", page: 3, excerpt: "Cells divide by **mitosis** <img src=x>." };
+
+    it("opens a source's excerpt as plain text, from the page marker and from the source list", async () => {
+      const onClose = vi.fn();
+      vi.mocked(api.streamChatMessage).mockImplementationOnce(async (_c, _p, cb) => {
+        cb.onToken?.("Cells divide [doc p.3].");
+        cb.onCitations?.(["[doc p.3]"], [cellSource, { ...cellSource, page: 8, excerpt: "Another page." }]);
+        cb.onDone?.();
+      });
+      render(<CompanionChat courseId={1} onClose={onClose} onRequestBreak={vi.fn()} />);
+      await ask("Why?");
+
+      for (const name of ["[doc p.3]", "bio.pdf p.3"]) {
+        fireEvent.click(await screen.findByRole("button", { name }));
+        const dialog = screen.getByRole("dialog", { name: "Source, page 3" });
+        expect(dialog).toHaveTextContent("Cells divide by **mitosis** <img src=x>.");
+        expect(dialog.querySelector("strong, img")).toBeNull();
+        expect(dialog).not.toHaveTextContent("Another page.");
+        fireEvent.keyDown(dialog, { key: "Escape" });
+        expect(screen.queryByRole("dialog", { name: "Source, page 3" })).not.toBeInTheDocument();
+      }
+      expect(onClose).not.toHaveBeenCalled(); // Escape closed the source, not the chat
+    });
+
+    it("says so when a reply came without an excerpt", async () => {
+      renderChat();
+      await ask("What is an eigenvalue?");
+      fireEvent.click((await screen.findAllByRole("button", { name: "[doc p.4]" }))[0]);
+      expect(screen.getByRole("dialog", { name: "Source, page 4" })).toHaveTextContent("The excerpt is not saved with older answers.");
+    });
+
+    it("clears the conversation only after a confirmation", async () => {
+      vi.mocked(api.clearChatHistory).mockResolvedValueOnce(undefined);
+      renderChat();
+      fireEvent.click(await screen.findByRole("button", { name: "Clear conversation" }));
+      expect(api.clearChatHistory).not.toHaveBeenCalled();
+      const dialog = screen.getByRole("dialog", { name: "Clear conversation?" });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Clear conversation" }));
+      await waitFor(() => expect(screen.queryByText(/Welcome to your study session/)).not.toBeInTheDocument());
+      expect(api.clearChatHistory).toHaveBeenCalledWith(1);
+      expect(dialog).not.toBeInTheDocument();
+    });
+
+    it("shows a failed clear and keeps the messages", async () => {
+      vi.mocked(api.clearChatHistory).mockRejectedValueOnce(new ApiError(500, "Server said no"));
+      renderChat();
+      fireEvent.click(await screen.findByRole("button", { name: "Clear conversation" }));
+      fireEvent.click(within(screen.getByRole("dialog", { name: "Clear conversation?" })).getByRole("button", { name: "Clear conversation" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("The conversation was not cleared");
+      expect(screen.getByText(/Welcome to your study session/)).toBeInTheDocument();
+    });
+
+    it("confirm chip sends intent=confirm with the pending action, then links to the result tab", async () => {
+      const onNavigate = vi.fn();
+      vi.mocked(api.streamChatMessage)
+        .mockImplementationOnce(async (_c, _p, cb) => {
+          cb.onAgent?.("quiz_gen");
+          cb.onChip?.({ confirmation_chip: "Generate a practice quiz on genetics?", pending_action: { agent: "quiz_gen", topic_hint: "genetics" } });
+          cb.onToken?.("Before I proceed: Generate a practice quiz on genetics?");
+        })
+        .mockImplementationOnce(async (_c, _p, cb) => {
+          cb.onToken?.("Done! 5 practice questions on Genetics are ready.");
+          cb.onActionResult?.({ agent: "quiz_gen", tab: "quiz", topic_id: 7, topic_name: "Genetics", count: 5 });
+        });
+      renderChat(onNavigate);
+      await ask("/quiz genetics");
+      const chip = await screen.findByRole("button", { name: "Generate a practice quiz on genetics?" });
+      await waitFor(() => expect(chip).not.toBeDisabled());
+      fireEvent.click(chip);
+      await waitFor(() => expect(api.streamChatMessage).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(api.streamChatMessage).mock.calls[1][1]).toMatchObject({
+        intent: "confirm",
+        action: { agent: "quiz_gen", topic_hint: "genetics" },
+      });
+      fireEvent.click(await screen.findByRole("button", { name: /Open Practice Quiz/ }));
+      expect(onNavigate).toHaveBeenCalledWith("quiz", { topicId: 7 });
+    });
+
+    it("follow-up chips navigate to their tab instead of sending a message", async () => {
+      const onNavigate = vi.fn();
+      vi.mocked(api.streamChatMessage).mockImplementationOnce(async (_c, _p, cb) => {
+        cb.onChip?.({ follow_up_chip: "Review flashcards for this?", follow_up_agent: "flashcards" });
+        cb.onToken?.("Here is an explanation.");
+      });
+      renderChat(onNavigate);
+      await ask("explain osmosis and make flashcards");
+      const chip = await screen.findByRole("button", { name: /Review flashcards for this\?/ });
+      await waitFor(() => expect(chip).not.toBeDisabled());
+      fireEvent.click(chip);
+      expect(onNavigate).toHaveBeenCalledWith("flashcards");
+      expect(api.streamChatMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it("formats the reply and leaves the written source list to the source buttons", async () => {
+      vi.mocked(api.streamChatMessage).mockImplementationOnce(async (_c, _p, cb) => {
+        cb.onToken?.("**Key points**\n- Water moves [doc p.1]\n\n**Sources:**\n- [doc p.1] `notes.pdf`");
+      });
+      renderChat();
+      await ask("explain osmosis");
+      expect((await screen.findByText("Key points")).tagName).toBe("STRONG");
+      expect(screen.queryByText("notes.pdf")).not.toBeInTheDocument();
+      expect(screen.getByText("Water moves")).toBeInTheDocument();
+    });
+
+    it("shows the error, does not resend by itself, and gives the question back for Retry", async () => {
+      vi.mocked(api.streamChatMessage).mockRejectedValueOnce(new Error("connection lost"));
+      renderChat();
+      await ask("explain osmosis");
+      expect(await screen.findByText(/Failed to send message/)).toBeInTheDocument();
+      expect(api.streamChatMessage).toHaveBeenCalledTimes(1);
+      expect(screen.getByPlaceholderText(/Reply to/)).toHaveValue("explain osmosis");
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      await waitFor(() => expect(api.streamChatMessage).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(api.streamChatMessage).mock.calls[1][1]).toMatchObject({ message: "explain osmosis" });
+    });
+
+    it("starts and stops listening from the microphone button", async () => {
+      renderChat();
+      fireEvent.click(await screen.findByRole("button", { name: "Start microphone" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Stop microphone" }));
+      expect(await screen.findByRole("button", { name: "Start microphone" })).toBeInTheDocument();
+    });
+
+    it("reads the words of an answer, not its page markers", async () => {
+      vi.mocked(api.getChatHistory).mockResolvedValueOnce({
+        course_id: 1,
+        messages: [{ role: "assistant", content: "Eigenvalues satisfy det(A) = 0 [doc p.14].", citations: ["[doc p.14]"] }],
+      });
+      renderChat();
+      const speak = vi.spyOn(speechService, "speak");
+      fireEvent.click(await screen.findByRole("button", { name: /listen to answer/i }));
+      expect(speak.mock.calls[0][0]).toContain("Eigenvalues satisfy");
+      expect(speak.mock.calls[0][0]).not.toContain("p.14");
+      expect(screen.getAllByRole("button", { name: "[doc p.14]" })).toHaveLength(2);
+    });
+  });
+
+  it("a late second load of the history does not remove the question or change an old answer", async () => {
+    const old = { course_id: 1, messages: [{ role: "user", content: "who is calvin ?" }, { role: "assistant", content: "Old answer." }] } as any;
+    const loads: ((h: any) => void)[] = [];
+    vi.mocked(api.getChatHistory).mockImplementation(() => new Promise((resolve) => loads.push(resolve)));
+    vi.mocked(api.streamChatMessage).mockImplementationOnce(async (_c, _p, cb: any) => { await new Promise((r) => setTimeout(r, 20)); cb.onReplace("New answer."); return {} as any; });
+    // StrictMode loads twice, as the development server does.
+    render(<React.StrictMode><CompanionChat courseId={1} onClose={vi.fn()} onMinimize={vi.fn()} onRequestBreak={vi.fn()} initialMessage="what should i study today" /></React.StrictMode>);
+    await waitFor(() => expect(loads).toHaveLength(2));
+    await act(async () => loads[0](old));
+    await act(async () => loads[1](old));
+    expect(await screen.findByText("New answer.")).toBeInTheDocument();
+    expect(screen.getByText("Old answer.")).toBeInTheDocument();
+    expect(screen.getByText("what should i study today")).toBeInTheDocument();
   });
 });

@@ -5,24 +5,26 @@ import {
   Coffee,
   HelpCircle,
   Layers,
-  Mic,
-  MicOff,
   Pause,
   Play,
   RefreshCw,
   Send,
   Sparkles,
   Square,
+  Trash2,
   Volume2,
   X,
 } from "lucide-react";
 import { MASCOT_NAME } from "../../brand";
+import { PersonaPackName, selectBuddyLine } from "../../buddy/lines";
 import { ActiveReminder, reminderManager } from "../../buddy/reminderManager";
 import { api, ApiError } from "../../services/api";
-import { speechService, useSpeechRecognition } from "../../services/voice";
+import { speechService, useMuted, useSpeechRecognition } from "../../services/voice";
 import { actionResultLinkLabel, ChatNavigate, tabForAgent } from "../../services/chatNavigation";
-import { ChatAction, ChatMessage, RoadmapItem } from "../../types";
-import { PlaceholderMascot } from "./PlaceholderMascot";
+import { ChatAction, ChatMessage, RoadmapItem, SourceReference } from "../../types";
+import { Tutor } from "../tutor/Tutor";
+import { Dialog, ErrorNote } from "../ui";
+import { MicButton, VoiceStatus } from "../VoiceInput";
 
 export interface CompanionChatProps {
   courseId: number;
@@ -35,6 +37,8 @@ export interface CompanionChatProps {
   onNavigateToFlashcards?: () => void;
   /** Navigate to any course tab (follow-up chips and action result links). */
   onNavigate?: ChatNavigate;
+  /** A question typed before the chat opened; sent once the history has loaded. */
+  initialMessage?: string;
   className?: string;
 }
 
@@ -42,8 +46,9 @@ export interface CompanionChatProps {
  * Lightweight inline markdown and citation renderer.
  * Ensures code blocks scroll horizontally INSIDE the block only,
  * and text wraps naturally with zero horizontal scrolling on bubbles.
+ * With onCite, each page marker is a button that opens its source.
  */
-export function renderMarkdownContent(content: string): React.ReactNode {
+export function renderMarkdownContent(content: string, onCite?: (page: number) => void): React.ReactNode {
   const parts = content.split(/(```[\s\S]*?```)/g);
 
   return parts.map((part, pIdx) => {
@@ -54,11 +59,11 @@ export function renderMarkdownContent(content: string): React.ReactNode {
       return (
         <div key={pIdx} className="my-2 rounded-lg bg-codeblock border border-line overflow-hidden text-xs">
           {lang && (
-            <div className="px-3 py-1 bg-line/60 text-[10px] font-mono text-muted uppercase">
+            <div className="px-3 py-1 bg-line/60 text-xs font-mono text-muted uppercase">
               {lang}
             </div>
           )}
-          <pre className="p-3 overflow-x-auto text-heading font-mono text-[11px] leading-relaxed">
+          <pre className="p-3 overflow-x-auto text-heading font-mono text-xs leading-relaxed">
             <code>{code}</code>
           </pre>
         </div>
@@ -75,21 +80,21 @@ export function renderMarkdownContent(content: string): React.ReactNode {
           if (line.startsWith("### ")) {
             return (
               <h4 key={lIdx} className="font-bold text-heading text-xs pt-1">
-                {formatInline(line.slice(4))}
+                {formatInline(line.slice(4), onCite)}
               </h4>
             );
           }
           if (line.startsWith("## ")) {
             return (
               <h3 key={lIdx} className="font-bold text-heading text-sm pt-1">
-                {formatInline(line.slice(3))}
+                {formatInline(line.slice(3), onCite)}
               </h3>
             );
           }
           if (line.startsWith("# ")) {
             return (
               <h2 key={lIdx} className="font-bold text-heading text-base pt-1">
-                {formatInline(line.slice(2))}
+                {formatInline(line.slice(2), onCite)}
               </h2>
             );
           }
@@ -99,7 +104,7 @@ export function renderMarkdownContent(content: string): React.ReactNode {
             return (
               <div key={lIdx} className="flex items-start gap-1.5 ml-2 text-xs">
                 <span className="text-primary font-bold">•</span>
-                <span className="flex-1">{formatInline(line.trim().slice(2))}</span>
+                <span className="flex-1">{formatInline(line.trim().slice(2), onCite)}</span>
               </div>
             );
           }
@@ -110,14 +115,14 @@ export function renderMarkdownContent(content: string): React.ReactNode {
             return (
               <div key={lIdx} className="flex items-start gap-1.5 ml-2 text-xs">
                 <span className="text-primary font-semibold">{numMatch[1]}.</span>
-                <span className="flex-1">{formatInline(numMatch[2])}</span>
+                <span className="flex-1">{formatInline(numMatch[2], onCite)}</span>
               </div>
             );
           }
 
           return (
             <p key={lIdx} className="text-xs leading-relaxed break-words">
-              {formatInline(line)}
+              {formatInline(line, onCite)}
             </p>
           );
         })}
@@ -126,14 +131,14 @@ export function renderMarkdownContent(content: string): React.ReactNode {
   });
 }
 
-function formatInline(str: string): React.ReactNode[] {
+function formatInline(str: string, onCite?: (page: number) => void): React.ReactNode[] {
   const tokens = str.split(/(`[^`]+`|\*\*[^*]+\*\*|\[(?:doc\s+)?p\.?\s*\d+\])/g);
   return tokens.map((token, tIdx) => {
     if (token.startsWith("`") && token.endsWith("`")) {
       return (
         <code
           key={tIdx}
-          className="px-1.5 py-0.5 rounded bg-codeblock border border-line font-mono text-[11px] text-heading"
+          className="px-1.5 py-0.5 rounded bg-codeblock border border-line font-mono text-xs text-heading"
         >
           {token.slice(1, -1)}
         </code>
@@ -147,10 +152,22 @@ function formatInline(str: string): React.ReactNode[] {
       );
     }
     if (/^\[(?:doc\s+)?p\.?\s*\d+\]$/i.test(token)) {
+      if (onCite) {
+        return (
+          <button
+            key={tIdx}
+            type="button"
+            onClick={() => onCite(Number(token.match(/\d+/)![0]))}
+            className="relative mx-0.5 min-h-0 min-w-0 rounded-full border border-primary/20 bg-primary-light px-1.5 py-0.5 text-xs font-medium text-primary underline after:absolute after:-inset-2"
+          >
+            {token}
+          </button>
+        );
+      }
       return (
         <span
           key={tIdx}
-          className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-primary-light text-primary border border-primary/20 text-[10px] font-medium mx-0.5"
+          className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-primary-light text-primary border border-primary/20 text-xs font-medium mx-0.5"
         >
           {token}
         </span>
@@ -171,6 +188,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
   onNavigateToFlashcards,
   onNavigate,
   className = "",
+  initialMessage,
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState("");
@@ -181,36 +199,41 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
   const [isSpeechPaused, setIsSpeechPaused] = useState(false);
   const [lastHandledReminderId, setLastHandledReminderId] = useState<string | null>(null);
 
+  // The page a student clicked, with what the reply sent about it.
+  const [cited, setCited] = useState<{ page: number; sources: SourceReference[] } | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [clearError, setClearError] = useState<string | null>(null);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // Voice input recognition hook
-  const {
-    isSupported: isSpeechRecSupported,
-    isListening,
-    transcript,
-    error: speechRecError,
-    startListening,
-    stopListening,
-    resetTranscript,
-  } = useSpeechRecognition();
+  const voice = useSpeechRecognition();
+  const muted = useMuted();
+  const { isListening, transcript, stopListening, resetTranscript } = voice;
 
   // Load existing course chat history on mount
+  const loadId = useRef(0);
   const loadHistory = useCallback(async () => {
     if (!courseId) return;
+    // Only the newest load counts: a late one would remove what was asked since.
+    const id = ++loadId.current;
     setLoadingHistory(true);
     setError(null);
     try {
       const history = await api.getChatHistory(courseId);
+      if (id !== loadId.current) return;
       setMessages(history.messages || []);
     } catch (err) {
+      if (id !== loadId.current) return;
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
         setError("Failed to load conversation history.");
       }
     } finally {
-      setLoadingHistory(false);
+      if (id === loadId.current) setLoadingHistory(false);
     }
   }, [courseId]);
 
@@ -218,9 +241,23 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
     loadHistory();
   }, [loadHistory]);
 
-  // Inject active reminder into dialogue if new
+  const [addressTerm, setAddressTerm] = useState("boss");
+  const [linePack, setLinePack] = useState<PersonaPackName>("tanglish");
   useEffect(() => {
-    if (activeReminder && activeReminder.id !== lastHandledReminderId) {
+    api.getBuddySettings?.()?.then(
+      (res) => {
+        if (res.address_term) setAddressTerm(res.address_term);
+        setLinePack(res.tone_mode === "english_only" ? "english" : "tanglish");
+      },
+      () => {}, // the defaults match the server's
+    );
+  }, []);
+
+  // Inject active reminder into dialogue if new; after the history, whose load would remove it
+  const reminderMessage = useRef<ChatMessage | null>(null);
+  const answersReminder = messages.length > 0 && messages[messages.length - 1] === reminderMessage.current;
+  useEffect(() => {
+    if (!loadingHistory && activeReminder && activeReminder.id !== lastHandledReminderId) {
       setLastHandledReminderId(activeReminder.id);
       const reminderMsg: ChatMessage = {
         role: "assistant",
@@ -229,9 +266,10 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
         tone: "friendly_checkin",
         created_at: new Date(activeReminder.timestamp).toISOString(),
       };
+      reminderMessage.current = reminderMsg;
       setMessages((prev) => [...prev, reminderMsg]);
     }
-  }, [activeReminder, lastHandledReminderId]);
+  }, [activeReminder, lastHandledReminderId, loadingHistory]);
 
   // Sync speech recognition transcript into input
   useEffect(() => {
@@ -282,41 +320,48 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
     setIsSpeechPaused(false);
   };
 
+  const openPage = (page: number, sources: SourceReference[] = []) =>
+    setCited({ page, sources: sources.filter((src) => src.page === page) });
+
+  const handleClear = async () => {
+    setClearing(true);
+    setClearError(null);
+    try {
+      await api.clearChatHistory(courseId);
+      handleStopSpeech();
+      setMessages([]);
+      setError(null);
+      setConfirmClear(false);
+    } catch (err) {
+      setClearError(`The conversation was not cleared: ${err instanceof ApiError ? err.message : "check your connection."}`);
+    } finally {
+      setClearing(false);
+    }
+  };
+
+  // Quick replies speak only lines from the reviewed bank; a pack without one stays quiet.
+  const reply = (said: string, trigger: string) => {
+    const line = selectBuddyLine(trigger, "friendly_checkin", linePack);
+    const answer = line?.trigger === trigger ? line.text.replace(/\{\{address_term\}\}/g, addressTerm) : "";
+    const now = new Date().toISOString();
+    setMessages((prev) => [
+      ...prev,
+      { role: "user", content: said, created_at: now },
+      ...(answer ? [{ role: "assistant" as const, content: answer, clean_answer: answer, created_at: now }] : []),
+    ]);
+  };
+
   // Quick reply chip click handler
   const handleQuickReply = (action: string) => {
     if (action === "break") {
       onRequestBreak();
-      const userMsg: ChatMessage = {
-        role: "user",
-        content: "Let's take a break",
-        created_at: new Date().toISOString(),
-      };
-      const botAck: ChatMessage = {
-        role: "assistant",
-        content: "Break timer started. Romba nalladhu! Take 5 minutes, stretch, and drink some water, boss.",
-        clean_answer: "Break timer started. Romba nalladhu! Take 5 minutes, stretch, and drink some water, boss.",
-        tone: "friendly_checkin",
-        created_at: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, userMsg, botAck]);
+      reply("Let's take a break", "break_prompt");
       return;
     }
 
     if (action === "continue") {
       reminderManager.dismiss();
-      const userMsg: ChatMessage = {
-        role: "user",
-        content: "Continue studying",
-        created_at: new Date().toISOString(),
-      };
-      const botAck: ChatMessage = {
-        role: "assistant",
-        content: "Great determination! Super! Back to focus mode. What should we tackle next?",
-        clean_answer: "Great determination! Super! Back to focus mode. What should we tackle next?",
-        tone: "hype",
-        created_at: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, userMsg, botAck]);
+      reply("Continue studying", "fallback");
       return;
     }
 
@@ -325,23 +370,6 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
         ? `Explain ${currentLesson.lessonTitle} simply with a real-world example.`
         : "Explain this topic simply with a clear real-world analogy.";
       handleSendMessage(topicPrompt);
-      return;
-    }
-
-    if (action === "sleepy") {
-      const userMsg: ChatMessage = {
-        role: "user",
-        content: "I'm feeling sleepy",
-        created_at: new Date().toISOString(),
-      };
-      const botAck: ChatMessage = {
-        role: "assistant",
-        content: "You might be getting tired, boss. Wash your face with cold water or take a quick 5-minute break!",
-        clean_answer: "You might be getting tired, boss. Wash your face with cold water or take a quick 5-minute break!",
-        tone: "friendly_checkin",
-        created_at: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, userMsg, botAck]);
       return;
     }
 
@@ -364,8 +392,8 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
     }
   };
 
-  // Send message to Tutor API. Wires every SSE callback the backend emits so the
-  // companion matches ChatView: guardrail `replace`, sources/citations, chips, agent.
+  // Send message to Tutor API. Wires every SSE callback the backend emits:
+  // guardrail `replace`, sources/citations, chips, agent.
   const handleFollowUpChip = (msg: ChatMessage) => {
     const tab = tabForAgent(msg.follow_up_agent);
     if (tab && tab !== "chat" && onNavigate) {
@@ -381,7 +409,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
     action?: ChatAction | null
   ) => {
     const text = (textToSend ?? inputMessage).trim();
-    if (!text || sending) return;
+    if (!text || sending || loadingHistory) return;
 
     setError(null);
     setInputMessage("");
@@ -462,38 +490,65 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
       } else {
         setError("Failed to send message. Please retry.");
       }
+      // Never resent by itself: the server may already have answered and charged it.
+      // The question goes back in the box, so Retry or Send repeats it only if the student asks.
+      setMessages((prev) => {
+        const at = prev.indexOf(userMessage);
+        return at < 0 ? prev : [...prev.slice(0, at), ...prev.slice(at + 2)];
+      });
+      if (!action) setInputMessage(text);
     } finally {
       setSending(false);
     }
   };
 
+  const askedRef = useRef(false);
+  useEffect(() => {
+    if (!initialMessage || loadingHistory || askedRef.current) return;
+    askedRef.current = true;
+    handleSendMessage(initialMessage);
+  }, [initialMessage, loadingHistory]);
+
   return (
     <div
       role="dialog"
+      onKeyDown={(e) => e.key === "Escape" && onClose()}
       aria-label={`${MASCOT_NAME} Study Companion`}
       className={`flex flex-col bg-surface border border-line shadow-panel overflow-hidden w-full sm:w-[380px] h-[85vh] sm:h-[min(600px,80vh)] rounded-t-2xl sm:rounded-2xl select-text transition-all animate-in slide-in-from-bottom-3 duration-200 z-40 ${className}`}
     >
       {/* Header */}
       <div className="shrink-0 px-4 py-3 border-b border-line bg-surface flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div className="w-8 h-8 rounded-full bg-primary-light border border-primary/20 flex items-center justify-center shrink-0">
-            <PlaceholderMascot state={sending ? "studying" : "idle"} isTalking={sending} className="w-6 h-6" />
+          <div className="shrink-0">
+            <Tutor size="head" busy={sending} className="h-8 w-8" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 min-w-0">
-              <h3 className="text-xs font-bold text-heading truncate">{MASCOT_NAME}</h3>
-              <span className="w-2 h-2 rounded-full bg-accent shrink-0" />
-              <span className="text-[10px] text-accent font-semibold tracking-wide truncate">
+              <h3 className="shrink-0 text-xs font-bold text-heading">{MASCOT_NAME}</h3>
+              <span className="w-2 h-2 rounded-full bg-secondary shrink-0" />
+              <span className="text-xs text-secondary font-semibold tracking-wide truncate">
                 Your study buddy
               </span>
             </div>
-            <p className="text-[10px] text-muted truncate">
+            <p className="text-xs text-muted truncate">
               {currentLesson?.lessonTitle ? currentLesson.lessonTitle : "Grounded Tutor"}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          {messages.length > 0 && (
+            <button
+              type="button"
+              onClick={() => { setClearError(null); setConfirmClear(true); }}
+              disabled={sending}
+              className="inline-flex items-center justify-center rounded-lg text-muted transition hover:bg-codeblock hover:text-heading disabled:opacity-50"
+              title="Clear conversation"
+              aria-label="Clear conversation"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
           {onMinimize && (
             <button
               type="button"
@@ -541,8 +596,9 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
               </p>
             </div>
 
-            {/* 3 Suggested Prompts */}
+            {/* Suggested prompts */}
             <div className="w-full space-y-2 pt-2">
+              {currentLesson && (
               <button
                 type="button"
                 onClick={() => handleQuickReply("explain")}
@@ -551,13 +607,14 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                 <HelpCircle className="w-3.5 h-3.5 text-primary shrink-0" />
                 <span className="truncate group-hover:text-primary">Explain this topic simply</span>
               </button>
+              )}
 
               <button
                 type="button"
                 onClick={() => handleQuickReply("quiz")}
                 className="w-full text-left px-3 py-2 rounded-xl bg-surface border border-line hover:border-primary hover:bg-primary-light text-body text-xs font-medium transition shadow-sm flex items-center gap-2 group"
               >
-                <Play className="w-3.5 h-3.5 text-accent shrink-0" />
+                <Play className="w-3.5 h-3.5 text-secondary shrink-0" />
                 <span className="truncate group-hover:text-primary">Quiz me</span>
               </button>
 
@@ -575,18 +632,11 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
 
         {messages.map((msg, idx) => {
           const isUser = msg.role === "user";
-          const rawText = isUser
+          // Same as the main chat: the source buttons replace the written list; page markers stay.
+          const bodyToRender = isUser
             ? msg.content
-            : (msg.clean_answer ||
-               msg.content
-                 .replace(/\*\*Sources?:?\*\*[\s\S]*$/i, "")
-                 .replace(/\[(?:doc\s+)?p\.?\s*\d+\]/gi, "")
-                 .trim());
-
-          const bodyToRender =
-            !isUser && msg.citations && msg.citations.length > 0
-              ? rawText.replace(/\[(?:doc\s+)?p\.?\s*\d+\]/gi, "").trim()
-              : rawText;
+            : (msg.clean_answer || msg.content).replace(/\*\*Sources?:?\*\*[\s\S]*$/i, "").trim();
+          const rawText = bodyToRender.replace(/\[(?:doc\s+)?p\.?\s*\d+\]/gi, "").trim(); // for speech
 
           return (
             <div
@@ -594,15 +644,15 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
               className={`flex items-end gap-2 ${isUser ? "justify-end" : "justify-start"} min-w-0`}
             >
               {!isUser && (
-                <div className="w-6 h-6 rounded-full bg-primary-light border border-primary/20 flex items-center justify-center shrink-0 mb-1">
-                  <PlaceholderMascot state="idle" className="w-4 h-4" />
+                <div className="shrink-0 mb-1">
+                  <Tutor size="head" className="h-7 w-7" />
                 </div>
               )}
 
               <div
                 className={`max-w-[85%] p-3 rounded-[12px] leading-relaxed space-y-1.5 min-w-0 overflow-x-hidden ${
                   isUser
-                    ? "bg-primary text-white rounded-br-none shadow-sm"
+                    ? "bg-primary text-on-primary rounded-br-none shadow-sm"
                     : "bg-surface text-body border border-line rounded-bl-none shadow-sm"
                 }`}
               >
@@ -610,27 +660,29 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                   {isUser ? (
                     <p className="whitespace-pre-wrap break-words">{msg.content}</p>
                   ) : (
-                    renderMarkdownContent(bodyToRender)
+                    renderMarkdownContent(bodyToRender, (page) => openPage(page, msg.sources))
                   )}
                 </div>
 
                 {/* Citations */}
                 {!isUser && msg.citations && msg.citations.length > 0 && (
                   <div className="pt-1.5 border-t border-line flex flex-wrap items-center gap-1">
-                    <span className="text-[10px] uppercase font-bold text-muted flex items-center gap-0.5">
+                    <span className="text-xs uppercase font-bold text-muted flex items-center gap-0.5">
                       <BookOpen className="w-2.5 h-2.5 text-primary" />
                       Sources:
                     </span>
                     {(msg.sources?.length
-                      ? msg.sources.map((src) => `${src.document_name} p.${src.page}`)
-                      : msg.citations
+                      ? msg.sources.map((src) => ({ label: `${src.document_name} p.${src.page}`, open: () => setCited({ page: src.page, sources: [src] }) }))
+                      : msg.citations.map((cite) => ({ label: cite, open: () => openPage(Number(cite.match(/\d+/)?.[0] ?? 0)) }))
                     ).map((cite, cIdx) => (
-                      <span
+                      <button
                         key={cIdx}
-                        className="px-1.5 py-0.5 rounded bg-primary-light border border-primary/20 text-[10px] font-medium text-primary"
+                        type="button"
+                        onClick={cite.open}
+                        className="px-1.5 rounded bg-primary-light border border-primary/20 text-left text-xs font-medium text-primary underline"
                       >
-                        {cite}
-                      </span>
+                        {cite.label}
+                      </button>
                     ))}
                   </div>
                 )}
@@ -642,7 +694,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                       type="button"
                       onClick={() => handleSendMessage(msg.confirmation_chip!, "confirm", msg.pending_action)}
                       disabled={sending || !msg.pending_action}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary hover:bg-primary-hover text-white font-semibold text-[11px] shadow-sm transition cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary hover:bg-primary-hover text-on-primary font-semibold text-xs shadow-sm transition cursor-pointer disabled:opacity-50"
                     >
                       {msg.confirmation_chip}
                     </button>
@@ -654,7 +706,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                       type="button"
                       onClick={() => handleFollowUpChip(msg)}
                       disabled={sending}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-subtle hover:bg-codeblock border border-line text-body text-[11px] font-medium transition cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-subtle hover:bg-codeblock border border-line text-body text-xs font-medium transition cursor-pointer disabled:opacity-50"
                     >
                       {msg.follow_up_chip}
                     </button>
@@ -666,7 +718,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                     <button
                       type="button"
                       onClick={() => onNavigate?.(msg.action_result!.tab, { topicId: msg.action_result!.topic_id })}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-accent-light border border-accent/30 text-accent text-[11px] font-semibold transition cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-subtle border border-line text-secondary text-xs font-semibold transition cursor-pointer"
                     >
                       {actionResultLinkLabel(msg.action_result)} →
                     </button>
@@ -675,17 +727,18 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
 
                 {/* Speaker Controls */}
                 {!isUser && (
-                  <div className="pt-1 flex items-center justify-between text-[10px] text-muted border-t border-line/60">
+                  <div className="pt-1 flex items-center justify-between text-xs text-muted border-t border-line/60">
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => handleToggleSpeech(idx, rawText)}
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md transition cursor-pointer ${
+                        disabled={muted}
+                        className={`disabled:opacity-50 inline-flex items-center gap-1 px-2 py-0.5 rounded-md transition cursor-pointer ${
                           speakingIdx === idx
                             ? "bg-primary-light text-primary border border-primary/25"
                             : "hover:bg-codeblock hover:text-heading"
                         }`}
-                        title={speakingIdx === idx ? (isSpeechPaused ? "Resume speech" : "Pause speech") : "Listen to answer"}
+                        title={muted ? "Unmute her voice first" : speakingIdx === idx ? (isSpeechPaused ? "Resume speech" : "Pause speech") : "Listen to answer"}
                         aria-label="Listen to answer"
                       >
                         {speakingIdx === idx && !isSpeechPaused ? (
@@ -715,7 +768,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                     </div>
 
                     {msg.tone && (
-                      <span className="text-[9px] text-muted capitalize">
+                      <span className="text-xs text-muted capitalize">
                         {msg.tone}
                       </span>
                     )}
@@ -729,11 +782,11 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
         {/* Typing indicator */}
         {sending && (
           <div className="flex items-end gap-2 justify-start min-w-0">
-            <div className="w-6 h-6 rounded-full bg-primary-light border border-primary/20 flex items-center justify-center shrink-0 mb-1">
-              <PlaceholderMascot state="studying" className="w-4 h-4" />
+            <div className="shrink-0 mb-1">
+              <Tutor size="head" busy className="h-7 w-7" />
             </div>
             <div className="bg-surface border border-line px-3.5 py-2.5 rounded-[12px] rounded-bl-none shadow-sm flex items-center gap-2">
-              <span className="text-[11px] font-medium text-muted">{MASCOT_NAME} is thinking</span>
+              <span className="text-xs font-medium text-muted">{MASCOT_NAME} is thinking</span>
               <div className="flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "0ms" }} />
                 <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "150ms" }} />
@@ -746,92 +799,59 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Proactive Quick Reply Action Chips Bar */}
-      <div className="shrink-0 px-3 py-2 border-t border-line bg-surface overflow-x-auto flex items-center gap-1.5 scrollbar-none">
-        <button
-          type="button"
-          onClick={() => handleQuickReply("break")}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-warning-light hover:opacity-90 border border-warning/25 text-warning text-[11px] font-semibold transition shrink-0 cursor-pointer"
-        >
-          <Coffee className="w-3 h-3" />
-          <span>Let's take a break</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleQuickReply("continue")}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-accent-light hover:opacity-90 border border-accent/25 text-accent text-[11px] font-semibold transition shrink-0 cursor-pointer"
-        >
-          <Play className="w-3 h-3" />
-          <span>Continue studying</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleQuickReply("explain")}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-primary-light hover:opacity-90 border border-primary/25 text-primary text-[11px] font-semibold transition shrink-0 cursor-pointer"
-        >
-          <HelpCircle className="w-3 h-3" />
-          <span>Explain this topic</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleQuickReply("sleepy")}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-error-light hover:opacity-90 border border-error/25 text-error text-[11px] font-semibold transition shrink-0 cursor-pointer"
-        >
-          <Coffee className="w-3 h-3" />
-          <span>I'm feeling sleepy</span>
-        </button>
-      </div>
+      {/* Only what fits this moment: an answer to a reminder, or a question about the open lesson. */}
+      {(answersReminder || currentLesson) && (
+        <div className="shrink-0 px-3 py-2 border-t border-line bg-surface overflow-x-auto flex items-center gap-1.5 scrollbar-none">
+          {answersReminder ? (
+            <>
+            <button
+              type="button"
+              onClick={() => handleQuickReply("break")}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-warning-light hover:opacity-90 border border-warning/25 text-warning text-xs font-semibold transition shrink-0 cursor-pointer"
+            >
+              <Coffee className="w-3 h-3" />
+              <span>Let's take a break</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleQuickReply("continue")}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-subtle hover:opacity-90 border border-line text-secondary text-xs font-semibold transition shrink-0 cursor-pointer"
+            >
+              <Play className="w-3 h-3" />
+              <span>Continue studying</span>
+            </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => handleQuickReply("explain")}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-primary-light hover:opacity-90 border border-primary/25 text-primary text-xs font-semibold transition shrink-0 cursor-pointer"
+            >
+              <HelpCircle className="w-3 h-3" />
+              <span>Explain this topic</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Error Banner with Retry */}
       {error && (
-        <div className="shrink-0 px-4 py-2 bg-error-light border-t border-error/25 text-error text-[11px] flex items-center justify-between">
+        <div className="shrink-0 px-4 py-2 bg-error-light border-t border-error/25 text-error text-xs flex items-center justify-between">
           <div className="flex items-center gap-1.5 min-w-0">
             <AlertCircle className="w-3.5 h-3.5 text-error shrink-0" />
             <span className="truncate">{error}</span>
           </div>
           <button
             type="button"
-            onClick={() => handleSendMessage()}
-            className="text-[10px] underline font-bold hover:text-heading shrink-0 ml-2"
+            onClick={() => (inputMessage.trim() ? handleSendMessage() : loadHistory())}
+            className="text-xs underline font-bold hover:text-heading shrink-0 ml-2"
           >
             Retry
           </button>
         </div>
       )}
 
-      {/* Speech Recognition Error Banner */}
-      {speechRecError && (
-        <div className="shrink-0 px-4 py-2 bg-warning-light border-t border-warning/25 text-warning text-[11px] flex items-center justify-between">
-          <span className="truncate">{speechRecError}</span>
-          <button
-            type="button"
-            onClick={resetTranscript}
-            className="text-[10px] underline font-bold hover:text-heading shrink-0 ml-2"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* Active Listening Indicator */}
-      {isListening && (
-        <div className="shrink-0 px-4 py-1.5 bg-error-light border-t border-error/25 text-error text-[11px] flex items-center justify-between animate-pulse">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="w-2 h-2 rounded-full bg-error animate-ping" />
-            <span className="font-semibold truncate">Listening... Speak your question</span>
-          </div>
-          <button
-            type="button"
-            onClick={stopListening}
-            className="text-[10px] font-bold underline hover:text-heading ml-2"
-          >
-            Stop
-          </button>
-        </div>
-      )}
+      <VoiceStatus voice={voice} className="shrink-0 border-t border-line px-4 py-1" />
 
       {/* Sticky Input Bar */}
       <form
@@ -839,31 +859,10 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
           e.preventDefault();
           handleSendMessage();
         }}
-        className="shrink-0 p-3 border-t border-line bg-surface flex items-center gap-2"
+        className="shrink-0 border-t border-line bg-surface p-3"
       >
-        <button
-          type="button"
-          onClick={isListening ? stopListening : startListening}
-          className={`p-2.5 rounded-btn border transition flex items-center justify-center shrink-0 min-h-[44px] min-w-[44px] ${
-            isListening
-              ? "bg-error-light border-error/40 text-error animate-pulse"
-              : "bg-subtle border-line text-muted hover:text-heading hover:bg-codeblock"
-          }`}
-          title={
-            !isSpeechRecSupported
-              ? "Speech recognition is not supported in this browser"
-              : isListening
-              ? "Click to stop dictating"
-              : "Click to dictate with your voice"
-          }
-          aria-label={isListening ? "Stop microphone" : "Start microphone"}
-        >
-          {isListening ? (
-            <MicOff className="w-4 h-4 text-error" />
-          ) : (
-            <Mic className="w-4 h-4" />
-          )}
-        </button>
+        <div className="ask-bar rounded-3xl">
+        <MicButton voice={voice} onStart={handleStopSpeech} />
 
         <textarea
           ref={inputRef}
@@ -878,7 +877,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
           disabled={sending}
           rows={1}
           placeholder={`Reply to ${MASCOT_NAME}...`}
-          className="flex-1 bg-subtle border border-line rounded-btn px-3 py-2.5 min-h-[44px] text-xs text-heading placeholder:text-muted focus:outline-none focus:border-primary focus:bg-surface resize-none max-h-20 leading-snug"
+          className="max-h-20 resize-none py-3 text-sm leading-snug"
         />
 
         <button
@@ -887,14 +886,46 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
             e.preventDefault();
             handleSendMessage();
           }}
-          disabled={sending || !inputMessage.trim()}
-          className="p-2.5 rounded-btn bg-primary hover:bg-primary-hover text-white font-bold transition disabled:opacity-40 disabled:cursor-not-allowed shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center shadow-sm"
+          disabled={sending || loadingHistory || !inputMessage.trim()}
+          className="btn"
           title="Send message"
           aria-label="Send message"
         >
-          <Send className="w-4 h-4" />
+          <Send size={20} aria-hidden />
         </button>
+        </div>
       </form>
+
+      {cited && (
+        <Dialog label={`Source, page ${cited.page}`} onClose={() => setCited(null)} className="max-w-lg space-y-4">
+          <h3 className="text-lg">From your notes, page {cited.page}</h3>
+          {/* Excerpts are uploaded text: always plain text, never markdown or HTML. */}
+          {cited.sources.map((src, i) => (
+            <div key={i} className="space-y-1">
+              <p className="flex items-center gap-2 font-bold text-heading"><BookOpen size={16} aria-hidden /> {src.document_name}</p>
+              {src.excerpt && <blockquote className="whitespace-pre-line break-words rounded bg-codeblock p-3">{src.excerpt}</blockquote>}
+            </div>
+          ))}
+          {!cited.sources.some((src) => src.excerpt) && (
+            <p className="text-muted">The excerpt is not saved with older answers. Open this page in your document, or ask again to see it here.</p>
+          )}
+          <div className="flex justify-end">
+            <button type="button" className="btn-quiet" onClick={() => setCited(null)}>Close</button>
+          </div>
+        </Dialog>
+      )}
+
+      {confirmClear && (
+        <Dialog label="Clear conversation?" onClose={() => !clearing && setConfirmClear(false)} className="max-w-sm space-y-4">
+          <h3 className="text-lg">Clear conversation?</h3>
+          <p>This deletes every message with {MASCOT_NAME} in this course. It cannot be undone.</p>
+          {clearError && <ErrorNote message={clearError} />}
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn-quiet" onClick={() => setConfirmClear(false)} disabled={clearing}>Keep it</button>
+            <button type="button" className="btn bg-error text-surface" onClick={handleClear} disabled={clearing}>{clearing ? "Clearing…" : "Clear conversation"}</button>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 };

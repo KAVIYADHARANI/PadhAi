@@ -14,9 +14,12 @@ import {
 import { MASCOT_NAME } from "../brand";
 import { api } from "../services/api";
 import { Flashcard, Topic } from "../types";
+import { ErrorNote } from "./ui";
 
 interface FlashcardsViewProps {
   courseId: number;
+  /** Only this topic, with no way to pick another; used inside a lesson. */
+  topicId?: number;
   initialTopicId?: number | null;
   onNavigateToQuiz?: () => void;
 }
@@ -27,19 +30,21 @@ const QUALITY_RATINGS = [
   { grade: 0, label: "Blackout", desc: "No idea", color: "bg-error-light text-error border-error/25 hover:opacity-90" },
   { grade: 1, label: "Incorrect", desc: "Remembered after", color: "bg-warning-light text-warning border-warning/25 hover:opacity-90" },
   { grade: 2, label: "Hard", desc: "Significant effort", color: "bg-warning-light text-warning border-warning/25 hover:opacity-90" },
-  { grade: 3, label: "Good", desc: "Recalled with effort", color: "bg-accent-light text-accent border-accent/25 hover:opacity-90" },
+  { grade: 3, label: "Good", desc: "Recalled with effort", color: "bg-subtle text-secondary border-line hover:opacity-90" },
   { grade: 4, label: "Easy", desc: "Brief hesitation", color: "bg-primary-light text-primary border-primary/25 hover:opacity-90" },
-  { grade: 5, label: "Perfect", desc: "Instant recall", color: "bg-primary text-white border-primary hover:bg-primary-hover" },
+  { grade: 5, label: "Perfect", desc: "Instant recall", color: "bg-primary text-on-primary border-primary hover:bg-primary-hover" },
 ];
 
 export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
   courseId,
+  topicId,
   initialTopicId = null,
   onNavigateToQuiz,
 }) => {
   const [mode, setMode] = useState<ViewMode>("review");
   const [topics, setTopics] = useState<Topic[]>([]);
-  const [selectedTopicId, setSelectedTopicId] = useState<number | null>(initialTopicId);
+  const [pickedTopicId, setSelectedTopicId] = useState<number | null>(initialTopicId);
+  const selectedTopicId = topicId ?? pickedTopicId;
   const [allCards, setAllCards] = useState<Flashcard[]>([]);
   const [dueCards, setDueCards] = useState<Flashcard[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
@@ -57,6 +62,11 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  const loadDueCards = useCallback(async () => {
+    const cards = await api.getDueFlashcards(courseId);
+    return selectedTopicId === null ? cards : cards.filter((c) => c.topic_id === selectedTopicId);
+  }, [courseId, selectedTopicId]);
+
   // Load topics and cards
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -65,7 +75,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       const [topicsRes, listRes, dueRes] = await Promise.all([
         api.getCourseTopics(courseId),
         api.getCourseFlashcards(courseId, selectedTopicId),
-        api.getDueFlashcards(courseId),
+        loadDueCards(),
       ]);
       setTopics(topicsRes);
       setAllCards(listRes.cards);
@@ -74,12 +84,12 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       setDueCards(dueRes);
       setCurrentCardIndex(0);
       setIsFlipped(false);
-    } catch {
-      setError("Failed to load flashcards. Please try again.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to load flashcards. Please try again.");
     } finally {
       setLoading(false);
     }
-  }, [courseId, selectedTopicId]);
+  }, [courseId, selectedTopicId, loadDueCards]);
 
   useEffect(() => {
     loadData();
@@ -98,8 +108,8 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       } else {
         setSuccessMessage("All key concepts for this topic already have flashcards.");
       }
-    } catch {
-      setError("Failed to generate flashcards. Please check document chunks.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to generate flashcards.");
     } finally {
       setGenerating(false);
     }
@@ -121,14 +131,14 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
         setIsFlipped(false);
       } else {
         // Refresh due deck upon finishing
-        const updatedDue = await api.getDueFlashcards(courseId);
+        const updatedDue = await loadDueCards();
         setDueCards(updatedDue);
         setDueCount(updatedDue.length);
         setCurrentCardIndex(0);
         setIsFlipped(false);
       }
-    } catch {
-      setError("Failed to record card review. Please try again.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to record card review. Please try again.");
     } finally {
       setIsSubmittingReview(false);
     }
@@ -140,24 +150,29 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       setAllCards((prev) => prev.filter((c) => c.id !== cardId));
       setDueCards((prev) => prev.filter((c) => c.id !== cardId));
       setTotalCount((prev) => Math.max(0, prev - 1));
-    } catch {
-      setError("Failed to delete flashcard.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to delete flashcard.");
     }
   };
 
   const activeCard = dueCards[currentCardIndex];
+  const topic = topics.find((t) => t.id === topicId);
+
+  if (topicId !== undefined && !loading && !error && !topic) {
+    return <ErrorNote message="This topic is no longer in your course. Make the study plan again to get flashcards for it." />;
+  }
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Top Header & Mode Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-line">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-2 border-b border-line">
         <div>
           <h2 className="text-xl font-bold text-heading flex items-center gap-2.5">
             <Layers className="w-5 h-5 text-primary" />
-            <span>Spaced Repetition Flashcards</span>
+            <span>{topic ? `Flashcards on ${topic.name}` : "Spaced Repetition Flashcards"}</span>
           </h2>
           <p className="text-xs text-muted mt-0.5">
-            Powered by the SM-2 learning algorithm for optimal active recall and retention.
+            Cards come back just before you are likely to forget them.
           </p>
         </div>
 
@@ -165,7 +180,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
           <div className="bg-codeblock p-1 rounded-xl border border-line flex items-center">
             <button
               onClick={() => setMode("review")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition min-h-[36px] ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition min-h-[44px] ${
                 mode === "review"
                   ? "bg-surface text-primary shadow-sm"
                   : "text-muted hover:text-heading"
@@ -178,7 +193,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                 setMode("browse");
                 loadData(); // reviews change due dates
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition min-h-[36px] ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition min-h-[44px] ${
                 mode === "browse"
                   ? "bg-surface text-primary shadow-sm"
                   : "text-muted hover:text-heading"
@@ -191,7 +206,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
           <button
             onClick={handleGenerate}
             disabled={generating}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-btn text-xs font-bold bg-primary text-white hover:bg-primary-hover transition disabled:opacity-50 min-h-[44px] shadow-sm"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-btn text-xs font-bold bg-primary text-on-primary hover:bg-primary-hover transition disabled:opacity-50 min-h-[44px] shadow-sm"
           >
             {generating ? (
               <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -212,39 +227,41 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       )}
 
       {successMessage && (
-        <div className="p-3.5 rounded-xl bg-accent-light border border-accent/25 text-accent text-xs flex items-center gap-2">
+        <div className="p-3.5 rounded-xl bg-subtle border border-line text-secondary text-xs flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{successMessage}</span>
         </div>
       )}
 
       {/* Topic Filter Row */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
-        <span className="text-muted font-medium shrink-0">Topic:</span>
-        <button
-          onClick={() => setSelectedTopicId(null)}
-          className={`px-3 py-1 rounded-pill border shrink-0 transition text-xs ${
-            selectedTopicId === null
-              ? "bg-primary-light border-primary text-primary font-semibold"
-              : "bg-surface border-line text-muted hover:text-heading"
-          }`}
-        >
-          All Topics
-        </button>
-        {topics.map((t) => (
+      {topicId === undefined && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+          <span className="text-muted font-medium shrink-0">Topic:</span>
           <button
-            key={t.id}
-            onClick={() => setSelectedTopicId(t.id)}
+            onClick={() => setSelectedTopicId(null)}
             className={`px-3 py-1 rounded-pill border shrink-0 transition text-xs ${
-              selectedTopicId === t.id
+              selectedTopicId === null
                 ? "bg-primary-light border-primary text-primary font-semibold"
                 : "bg-surface border-line text-muted hover:text-heading"
             }`}
           >
-            {t.name}
+            All Topics
           </button>
-        ))}
-      </div>
+          {topics.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setSelectedTopicId(t.id)}
+              className={`px-3 py-1 rounded-pill border shrink-0 transition text-xs ${
+                selectedTopicId === t.id
+                  ? "bg-primary-light border-primary text-primary font-semibold"
+                  : "bg-surface border-line text-muted hover:text-heading"
+              }`}
+            >
+              {t.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Loading State */}
       {loading ? (
@@ -271,7 +288,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
               {/* Progress bar */}
               <div className="h-1.5 w-full bg-codeblock rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-[#4F46E5] to-[#0D9488] transition-all duration-300"
+                  className="h-full bg-primary transition-all duration-300"
                   style={{
                     width: `${((currentCardIndex + 1) / dueCards.length) * 100}%`,
                   }}
@@ -284,10 +301,10 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                 className="cursor-pointer group relative min-h-[300px] bg-surface rounded-2xl p-8 border border-line hover:border-primary transition-all duration-300 flex flex-col justify-between shadow-card hover:shadow-card-hover"
               >
                 <div className="flex items-center justify-between text-xs text-muted pb-4 border-b border-line">
-                  <span className="uppercase tracking-wider font-bold text-[10px] text-primary">
+                  <span className="uppercase tracking-wider font-bold text-xs text-primary">
                     {isFlipped ? "Answer / Explanation" : "Active Recall Question"}
                   </span>
-                  <span className="text-[11px] text-muted group-hover:text-primary transition">
+                  <span className="text-xs text-muted group-hover:text-primary transition">
                     Click card to {isFlipped ? "see question" : "reveal answer"}
                   </span>
                 </div>
@@ -298,13 +315,13 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                   </p>
                 </div>
 
-                <div className="pt-4 border-t border-line flex items-center justify-between text-[11px] text-muted">
+                <div className="pt-4 border-t border-line flex items-center justify-between text-xs text-muted">
                   <span>Ease Factor: {activeCard.ease_factor.toFixed(2)}</span>
                   <span>Click to Flip</span>
                 </div>
               </div>
 
-              {/* SM-2 Rating Controls (Shown after flip) */}
+              {/* Rating controls (Shown after flip) */}
               {isFlipped ? (
                 <div className="space-y-2 animate-in fade-in duration-200">
                   <p className="text-center text-xs font-semibold text-muted">
@@ -319,7 +336,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                         className={`p-3 rounded-xl border text-center transition flex flex-col items-center justify-center gap-1 min-h-[50px] ${r.color}`}
                       >
                         <span className="text-xs font-bold">{r.label}</span>
-                        <span className="text-[10px] opacity-80">{r.desc}</span>
+                        <span className="text-xs opacity-80">{r.desc}</span>
                       </button>
                     ))}
                   </div>
@@ -328,7 +345,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                 <div className="text-center">
                   <button
                     onClick={() => setIsFlipped(true)}
-                    className="px-6 py-2.5 rounded-btn bg-primary hover:bg-primary-hover text-xs font-bold text-white transition shadow-sm min-h-[44px]"
+                    className="px-6 py-2.5 rounded-btn bg-primary hover:bg-primary-hover text-xs font-bold text-on-primary transition shadow-sm min-h-[44px]"
                   >
                     Reveal Answer
                   </button>
@@ -338,12 +355,12 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
           ) : (
             /* Empty or Completed State */
             <div className="bg-surface rounded-2xl p-10 text-center max-w-xl mx-auto border border-line shadow-card space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-accent-light border border-accent/25 text-accent flex items-center justify-center mx-auto">
+              <div className="w-14 h-14 rounded-2xl bg-subtle border border-line text-secondary flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
               <h3 className="text-lg font-bold text-heading">All caught up on reviews!</h3>
               <p className="text-xs text-muted leading-relaxed">
-                You have reviewed all due cards for this course. {MASCOT_NAME} recommends testing your recall
+                You have reviewed all due cards for this {selectedTopicId === null ? "course" : "topic"}. {MASCOT_NAME} recommends testing your recall
                 with a practice quiz or generating new flashcards for upcoming roadmap tasks.
               </p>
               {sessionCompletedCount > 0 && (
@@ -355,7 +372,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                 <button
                   onClick={handleGenerate}
                   disabled={generating}
-                  className="px-4 py-2.5 rounded-btn bg-primary text-white font-bold text-xs hover:bg-primary-hover transition flex items-center gap-2 shadow-sm min-h-[44px]"
+                  className="px-4 py-2.5 rounded-btn bg-primary text-on-primary font-bold text-xs hover:bg-primary-hover transition flex items-center gap-2 shadow-sm min-h-[44px]"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Generate New Cards</span>
@@ -386,9 +403,9 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                     className="bg-surface rounded-xl p-5 border border-line shadow-sm hover:shadow-card-hover transition flex flex-col justify-between space-y-4"
                   >
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between text-[11px]">
+                      <div className="flex items-center justify-between text-xs">
                         <span
-                          className={`px-2.5 py-0.5 rounded-pill font-bold uppercase tracking-wider text-[10px] ${
+                          className={`px-2.5 py-0.5 rounded-pill font-bold uppercase tracking-wider text-xs ${
                             isDue
                               ? "bg-warning-light text-warning border border-warning/25"
                               : "bg-codeblock text-muted"
@@ -400,6 +417,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                           onClick={() => handleDeleteCard(card.id)}
                           className="text-muted hover:text-error transition p-1"
                           title="Delete card"
+                          aria-label={`Delete card: ${card.front}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -411,7 +429,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                       </p>
                     </div>
 
-                    <div className="pt-3 border-t border-line flex items-center justify-between text-[11px] text-muted">
+                    <div className="pt-3 border-t border-line flex items-center justify-between text-xs text-muted">
                       <span>Reps: {card.reps} · Interval: {card.interval_days}d</span>
                       <span>Ease: {card.ease_factor.toFixed(2)}</span>
                     </div>

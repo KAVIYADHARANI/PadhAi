@@ -8,6 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.ai.guardrails.integrity_guard import ACADEMIC_INTEGRITY_SCAFFOLDING_PROMPT
+from app.ai.harness.exceptions import HarnessError
 from app.ai.harness.gateway import LLMGateway
 from app.ai.harness.models import LLMResponse
 from app.ai.tutor import graph
@@ -20,6 +21,7 @@ from app.ai.tutor.fallback import (
 from app.ai.tutor.graph import INSUFFICIENT_REFUSAL, is_model_decline, tutor_app
 from app.core.config import Settings, settings
 from app.db.models import ChatMessageRecord, Course, GuardrailEvent, Topic, User
+from app.retrieval.search import SearchResult
 
 IN_SCOPE = "What is a semaphore?"
 OFF_TOPIC = "Who won the cricket final?"
@@ -151,6 +153,80 @@ async def test_broad_request_does_not_fall_back(db_session, course, fallback_on)
     result = await ask(db_session, course, "Give me a course overview", scripted)
     assert result["grounding_status"] == "insufficient"
     assert scripted.smart_calls == 0
+
+
+# The search finds pages, but the model says they do not answer the question.
+DECLINE = "The uploaded materials do not cover this topic."
+
+
+class DecliningGateway(ScriptedGateway):
+    """Declines when it is given the notes; answers (or fails) when it is asked without them."""
+
+    def __init__(self, without_notes: str | Exception) -> None:
+        super().__init__(DECLINE)
+        self.without_notes = without_notes
+
+    async def __call__(self, request, provider, model):
+        if "No study material is provided" not in request.messages[0].content:
+            return await super().__call__(request, provider, model)
+        self.calls.append((str(request.role), request.messages))
+        if isinstance(self.without_notes, Exception):
+            raise self.without_notes
+        return LLMResponse(self.without_notes, provider, model, str(request.role), 10, 10, 1.0)
+
+
+@pytest.fixture
+def pages_found(monkeypatch, course):
+    page = SearchResult(
+        chunk_id=1,
+        document_id=1,
+        course_id=course.id,
+        user_id=course.user_id,
+        page=3,
+        text="Processes wait in a queue.",
+        dense_score=0.9,
+        score=0.03,
+    )
+    monkeypatch.setattr(graph, "hybrid_search", lambda **_: [page])
+    monkeypatch.setattr(graph, "broad_course_search", lambda **_: [page])
+
+
+async def test_model_decline_in_scope_gets_a_labelled_answer(
+    db_session, course, fallback_on, pages_found
+):
+    scripted = DecliningGateway("A semaphore is a counter [doc p.3].")
+    result = await ask(db_session, course, IN_SCOPE, scripted)
+    assert result["final_reply"] == f"{FALLBACK_LABEL} A semaphore is a counter."
+    assert result["grounding_status"] == "fallback"
+    assert result["is_sufficient"] is False
+    assert result["citations"] == []
+    assert result["sources"] == []
+    events = db_session.query(GuardrailEvent).filter_by(user_id=course.user_id).all()
+    assert ("model_decline", "labelled_fallback") in [(e.rule, e.action) for e in events]
+
+
+@pytest.mark.parametrize("message", [OFF_TOPIC, "Give me a course overview"])
+async def test_model_decline_off_topic_or_broad_stays_a_refusal(
+    db_session, course, fallback_on, pages_found, message
+):
+    scripted = DecliningGateway("should not be used")
+    result = await ask(db_session, course, message, scripted)
+    assert result["final_reply"] == DECLINE
+    assert result["grounding_status"] == "insufficient"
+
+
+async def test_model_decline_with_the_setting_off_stays_a_refusal(db_session, course, pages_found):
+    result = await ask(db_session, course, IN_SCOPE, DecliningGateway("should not be used"))
+    assert result["final_reply"] == DECLINE
+    assert result["grounding_status"] == "insufficient"
+
+
+async def test_model_decline_stays_when_the_second_ai_call_fails(
+    db_session, course, fallback_on, pages_found
+):
+    result = await ask(db_session, course, IN_SCOPE, DecliningGateway(HarnessError("down")))
+    assert result["final_reply"] == DECLINE
+    assert result["grounding_status"] == "insufficient"
 
 
 async def test_integrity_directive_reaches_the_fallback_prompt(db_session, course, fallback_on):

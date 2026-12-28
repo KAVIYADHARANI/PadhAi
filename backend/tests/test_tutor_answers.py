@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -140,6 +141,7 @@ def test_blocked_messages_are_left_out_of_the_history(client, db_session):
     thread = ChatThread(course_id=course.id, user_id=user.id)
     db_session.add(thread)
     db_session.commit()
+    same_moment = datetime.now(UTC)  # a coarse clock can give two messages the same time
     for role, content, status in [
         ("user", "What is a mutex?", None),
         ("assistant", "A lock.", "grounded"),
@@ -154,6 +156,7 @@ def test_blocked_messages_are_left_out_of_the_history(client, db_session):
                 role=role,
                 content=content,
                 grounding_status=status,
+                created_at=same_moment,
             )
         )
         db_session.commit()
