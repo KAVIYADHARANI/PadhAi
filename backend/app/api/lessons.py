@@ -360,6 +360,7 @@ async def lesson_chat_tutor(
             "user_id": current_user.id,
             "course_id": course_id,
             "message": enriched_query,
+            "student_words": payload.message,
             # Fixed, because a section title such as "Practice Questions" would pick the quiz.
             "intent": "tutor",
             "history": history,

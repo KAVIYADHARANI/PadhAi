@@ -767,6 +767,38 @@ def test_lesson_chat_always_goes_to_the_tutor(client, db_session, auth_headers_u
     write.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    ("message", "broad"),
+    [("Explain this like I'm a beginner", False), ("Give me a summary of the course", True)],
+)
+def test_lesson_name_does_not_ask_for_a_course_summary(
+    client, db_session, auth_headers_user1, message, broad
+):
+    """A lesson called "Java Course Overview" gave every question pages from all over the course."""
+    user, course, item = _seed_course_and_roadmap(db_session)
+    db_session.add(
+        Lesson(
+            course_id=course.id,
+            user_id=user.id,
+            roadmap_item_id=item.id,
+            task_id="d1_t1",
+            title="Java Course Overview",
+        )
+    )
+    db_session.commit()
+    with (
+        patch("app.ai.tutor.graph.broad_course_search", return_value=[]) as summary,
+        patch("app.ai.tutor.graph.hybrid_search", return_value=[]) as search,
+    ):
+        res = client.post(
+            f"/api/courses/{course.id}/roadmap/{item.id}/tasks/d1_t1/lesson/chat",
+            headers=auth_headers_user1,
+            json={"message": message},
+        )
+    assert res.status_code == 200, res.text
+    assert (summary.called, search.called) == (broad, not broad)
+
+
 def test_ai_failure_reaches_the_browser_as_a_readable_error(
     client: TestClient, db_session: Session, auth_headers_user1
 ):

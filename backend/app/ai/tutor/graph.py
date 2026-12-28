@@ -104,6 +104,7 @@ class TutorState(TypedDict, total=False):
     user_id: int
     course_id: int
     message: str
+    student_words: str | None  # the message without the lesson details that the app added
     tone_context: ToneContext
     intent: str | None
     history: list[dict[str, str]] | None
@@ -534,7 +535,8 @@ async def tutor_node(state: TutorState) -> dict[str, Any]:
     records: list[GuardrailAuditRecord] = list(state.get("audit_records", []))
 
     # 1. Scoped hybrid or broad retrieval
-    is_broad = is_broad_query(message)
+    # Only the student's own words: a topic can be called "Java Course Overview".
+    is_broad = is_broad_query(state.get("student_words") or message)
     if is_broad:
         results = broad_course_search(
             course_id=course_id,
