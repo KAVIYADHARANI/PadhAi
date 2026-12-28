@@ -339,7 +339,7 @@ All of this runs **in the browser**. Files are in `frontend/src/workers/` and `f
 **Calibration** (`calibration.ts`; the live camera path in `signalManager.ts` uses **15 s**, the buddy engine's own copy uses 20 s):
 
 - Collect frames where a face is present and quality ≥ 40.
-- After 15 s **and** at least 30 such frames, compute the student's normal eye closure.
+- After 15 s **and** at least 30 such frames, compute the student's normal eye closure. The 15 s start when the face is first seen, and start again if it is lost for more than 1 s.
 - Then set:
   - `closed_threshold = clamp(mean + max(0.25, 3 × std), 0.55, 0.75)`
   - yawn threshold 0.65

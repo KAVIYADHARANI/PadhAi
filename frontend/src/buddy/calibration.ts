@@ -37,8 +37,12 @@ export const DEFAULT_BASELINE: CalibrationBaseline = {
   nodPitchThreshold: -25.0,
 };
 
+/** The set-up starts again if the face is lost for longer than this. */
+const FACE_LOST_MS = 1000;
+
 export class SessionCalibrator {
-  private startTime: number = 0;
+  private startTime = 0;
+  private lastFaceMs: number | null = null;
   private targetDurationMs: number = 20_000; // 20 seconds standard
   private samples: FaceSignalsPayload[] = [];
   private baseline: CalibrationBaseline = { ...DEFAULT_BASELINE };
@@ -47,8 +51,8 @@ export class SessionCalibrator {
     this.targetDurationMs = targetDurationMs;
   }
 
-  public reset(nowMs: number = Date.now()): void {
-    this.startTime = nowMs;
+  public reset(): void {
+    this.lastFaceMs = null;
     this.samples = [];
     this.baseline = { ...DEFAULT_BASELINE };
   }
@@ -58,14 +62,17 @@ export class SessionCalibrator {
       return this.baseline;
     }
 
-    if (this.startTime === 0) {
+    // Only collect calibration data when a face is reliably present and well-lit.
+    // Time without a face does not count: the student may still be opening the camera cover.
+    if (!sample.facePresent || sample.qualityScore < 40) {
+      return this.baseline;
+    }
+    if (this.lastFaceMs === null || nowMs - this.lastFaceMs > FACE_LOST_MS) {
       this.startTime = nowMs;
+      this.samples = [];
     }
-
-    // Only collect calibration data when a face is reliably present and well-lit
-    if (sample.facePresent && sample.qualityScore >= 40) {
-      this.samples.push(sample);
-    }
+    this.lastFaceMs = nowMs;
+    this.samples.push(sample);
 
     const elapsed = nowMs - this.startTime;
     this.baseline.durationMs = elapsed;
