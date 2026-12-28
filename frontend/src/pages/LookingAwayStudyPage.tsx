@@ -297,6 +297,12 @@ export const LookingAwayStudyPage: React.FC = () => {
 
         {view.phase === "waiting_for_model" && !modelFailed && <p>Loading the face model. Please wait.</p>}
         {view.phase === "setup" && <p>The face model is ready. Sit normally and look at the screen for 15 seconds.</p>}
+        {view.phase === "setup" && !noFrames && !active.seesFace() && (
+          <p role="alert" className="text-lg text-error">
+            The camera does not see your face, so the set-up waits. Open the camera cover, sit in front of the camera
+            and switch on a light.
+          </p>
+        )}
         {view.phase === "ready_A" && (
           <>
             <p>Set-up is done. Part A has {PART_A_TASKS} short tasks. A voice tells you what to do. Come back at the beep.</p>

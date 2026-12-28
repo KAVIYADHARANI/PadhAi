@@ -179,6 +179,29 @@ describe("study page", () => {
     expect(screen.getByText(task.show)).toBeInTheDocument();
   });
 
+  it("says why the set-up does not go on when the camera sees no face", async () => {
+    vi.spyOn(signalManager, "start").mockResolvedValue(true);
+    let send: (s: ReturnType<typeof frame>) => void = () => undefined;
+    vi.spyOn(signalManager, "subscribeSignals").mockImplementation((listener) => {
+      send = listener;
+      return () => undefined;
+    });
+    vi.spyOn(signalManager, "getState").mockReturnValue({ ...signalManager.getState(), modelStatus: "ready" });
+    render(<LookingAwayStudyPage />);
+    fillInRehearsal();
+    vi.useFakeTimers();
+    await startCamera();
+    const oneSecond = (pose: Parameters<typeof frame>[1]) =>
+      act(() => {
+        send(frame(Date.now(), pose));
+        vi.advanceTimersByTime(1000);
+      });
+    oneSecond({ facePresent: false, qualityScore: 0 });
+    expect(screen.getByRole("alert")).toHaveTextContent("The camera does not see your face");
+    oneSecond({});
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("never speaks a reminder, not even when the face is lost", async () => {
     vi.spyOn(signalManager, "start").mockResolvedValue(true);
     render(<LookingAwayStudyPage />);

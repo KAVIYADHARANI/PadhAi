@@ -69,6 +69,12 @@ export class StudyRunner {
     return this.samples.length ? this.samples[this.samples.length - 1].timestamp : null;
   }
 
+  /** The set-up only goes on while this is true (the same limit as in calibration.ts). */
+  public seesFace(): boolean {
+    const last = this.samples[this.samples.length - 1];
+    return Boolean(last?.facePresent && last.qualityScore >= 40);
+  }
+
   private show(changes: Partial<RunnerView>): void {
     this.view = { ...this.view, ...changes };
     this.onChange(this.view);
