@@ -1,28 +1,21 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AlertCircle,
-  ArrowLeft,
-  BookOpen,
-  CheckCircle2,
-  Clock,
-  Code2,
-  Copy,
-  ExternalLink,
-  Eye,
-  HelpCircle,
-  Lightbulb,
-  MessageSquare,
-  Play,
-  RefreshCw,
-  Send,
-  Sparkles,
-  Target,
-  Video,
-  XCircle,
+  ArrowLeft, ArrowRight, CheckCircle2, ChevronLeft, Code2, Copy, ExternalLink, Eye, Lightbulb, Pause,
+  Play, RefreshCw, Send, Video, Volume2, XCircle,
+  Maximize2,
 } from "lucide-react";
 import { renderMarkdownContent } from "./buddy/CompanionChat";
 import { MASCOT_NAME } from "../brand";
 import { api, ApiError } from "../services/api";
+import { speechService, useMuted, useSpeechRecognition } from "../services/voice";
+import type { BuddyState, QuizEvent } from "../buddy/types";
+import { useActiveReminder } from "../hooks/useActiveReminder";
+import { Tutor } from "./tutor/Tutor";
+import { CameraMonitor } from "./buddy/CameraMonitor";
+import { FlashcardsView } from "./FlashcardsView";
+import { QuizView } from "./QuizView";
+import { Dialog, ErrorNote } from "./ui";
+import { MicButton, MuteButton, VoiceStatus } from "./VoiceInput";
 import {
   Course,
   Lesson,
@@ -38,17 +31,27 @@ interface LessonViewProps {
   taskId: string;
   onBackToRoadmap: () => void;
   onLessonCompleted?: () => void;
+  /** The study buddy's state, so the tutor here reacts to it. */
+  buddyState?: BuddyState;
+  /** Pomodoro or break countdown, e.g. "Study 24:10". */
+  timer?: string;
+  nextLesson?: { title: string; open: () => void };
+  /** Tells the study buddy about answers in the topic quiz. */
+  onQuizEvent?: (event: QuizEvent) => void;
 }
 
-type TabType =
-  | "notes"
-  | "examples"
-  | "resources"
-  | "videos"
-  | "exercises"
-  | "quiz"
-  | "tutor"
-  | "reflection";
+type Panel = "lesson" | "quiz" | "flashcards" | "resources" | "videos" | "exercises" | "reflection";
+
+const QUICK_PROMPTS = [
+  "Explain this like I'm a beginner",
+  "Give me a real-world example",
+  "Walk me through this step by step",
+  "What is the most common mistake here?",
+  "Summarize the key takeaway",
+];
+
+const MIN_TUTOR = 22;
+const MAX_TUTOR = 60;
 
 export const LessonView: React.FC<LessonViewProps> = ({
   course,
@@ -56,14 +59,31 @@ export const LessonView: React.FC<LessonViewProps> = ({
   taskId,
   onBackToRoadmap,
   onLessonCompleted,
+  buddyState = "studying",
+  timer,
+  nextLesson,
+  onQuizEvent,
 }) => {
+  const reminder = useActiveReminder()?.type;
+  const muted = useMuted();
   const [loading, setLoading] = useState<boolean>(true);
   const [generating, setGenerating] = useState<boolean>(false);
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [progress, setProgress] = useState<LessonProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<TabType>("notes");
+  const [panel, setPanel] = useState<Panel>("lesson");
+  const [step, setStep] = useState(0);
+  const [tutorOpen, setTutorOpen] = useState(true); // false = full-screen study, tutor floating
+  const [tutorWidth, setTutorWidth] = useState(40); // % of the lesson area
+  const resizeTutor = (percent: number) => setTutorWidth(Math.round(Math.min(MAX_TUTOR, Math.max(MIN_TUTOR, percent))));
+  const [talking, setTalking] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
+  const newest = useRef<HTMLElement>(null);
+  const feedback = useRef<HTMLDivElement>(null);
+  const done = useRef<HTMLDivElement>(null);
+  const chatEnd = useRef<HTMLDivElement>(null);
 
   // In-flight request guards to prevent duplicate concurrent calls
   const loadingTaskRef = useRef<string | null>(null);
@@ -87,6 +107,12 @@ export const LessonView: React.FC<LessonViewProps> = ({
   >([]);
   const [chatInput, setChatInput] = useState<string>("");
   const [chatLoading, setChatLoading] = useState<boolean>(false);
+  const voice = useSpeechRecognition();
+  const { transcript, stopListening, resetTranscript } = voice;
+  // Spoken words fill the box; the student still presses send.
+  useEffect(() => {
+    if (transcript) setChatInput(transcript);
+  }, [transcript]);
 
   // Active video embed modal
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
@@ -255,10 +281,14 @@ export const LessonView: React.FC<LessonViewProps> = ({
   const handleSendTutorChat = async (presetPrompt?: string) => {
     const textToSend = (presetPrompt || chatInput).trim();
     if (!textToSend || chatLoading) return;
+    stopListening();
+    resetTranscript();
 
     setChatMessages((prev) => [...prev, { role: "user", content: textToSend }]);
     if (!presetPrompt) setChatInput("");
     setChatLoading(true);
+    setChatError(null);
+    setPanel("lesson");
 
     try {
       const replyRes = await api.sendLessonChatMessage(course.id, roadmapItem.id, taskId, {
@@ -273,15 +303,8 @@ export const LessonView: React.FC<LessonViewProps> = ({
           sources: replyRes.sources,
         },
       ]);
-    } catch {
-      setChatMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content:
-            "I could not connect right now. Please ensure course materials are ready and try again.",
-        },
-      ]);
+    } catch (err) {
+      setChatError(err instanceof ApiError ? err.message : "The question could not be sent. Check your connection.");
     } finally {
       setChatLoading(false);
     }
@@ -301,444 +324,343 @@ export const LessonView: React.FC<LessonViewProps> = ({
   const quizPercent = progress?.quiz_completed ? 20 : 0;
   const overallPercent = progress?.completed ? 100 : sectionPercent + exercisePercent + quizPercent;
 
-  return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 animate-fadeIn text-body">
-      {/* Top Breadcrumb & Navigation Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
-        <button
-          onClick={onBackToRoadmap}
-          className="inline-flex items-center gap-2 text-xs font-semibold text-muted hover:text-heading transition group w-fit min-h-[44px]"
-        >
-          <ArrowLeft className="w-4 h-4 transform group-hover:-translate-x-1 transition-transform" />
-          <span>Back to Study Roadmap</span>
+  const content = lesson?.content;
+  const sections = content?.sections ?? [];
+  const examplesStep = content?.worked_examples.length ? sections.length + 1 : -1;
+  const last = sections.length + (examplesStep > 0 ? 2 : 1); // intro, sections, examples, summary + check
+  const ready = !loading && !generating && !!lesson;
+  const questions = content?.self_check_questions ?? [];
+  const answer = !quizSubmitted ? null : questions.every((q) => quizAnswers[q.id] === q.answer) ? "correct" : "wrong";
+  const tutor = { state: buddyState, isTalking: talking, busy: generating || chatLoading, answer, reminder } as const;
+
+  const stopReading = () => {
+    speechService.cancel();
+    setTalking(false);
+    setPaused(false);
+  };
+  const readAloud = () => {
+    if (!content) return;
+    stopReading();
+    const section = sections[step - 1];
+    const text = step === 0 ? content.introduction
+      : section ? `${section.title}. ${section.content}`
+      : step === examplesStep ? content.worked_examples.map((e) => `${e.problem} ${e.step_by_step_solution.join(" ")}`).join(" ")
+      : content.summary;
+    setTalking(true);
+    speechService.speak(text, { onEnd: () => setTalking(false), onError: () => setTalking(false) });
+  };
+  const togglePause = () => {
+    if (paused) speechService.resume();
+    else speechService.pause();
+    setPaused(!paused);
+  };
+  const goTo = (next: number) => {
+    stopReading();
+    setStep(next);
+  };
+
+  useEffect(() => () => speechService.cancel(), []);
+  useEffect(() => {
+    setStep(0);
+    setPanel("lesson");
+    setQuizAnswers({});
+    setQuizSubmitted(false);
+    setChatMessages([]);
+  }, [taskId]);
+  useEffect(() => {
+    if (step) newest.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }, [step]);
+  // Focusing the result scrolls it into view and has screen readers read it.
+  useEffect(() => {
+    if (quizSubmitted) feedback.current?.focus();
+  }, [quizSubmitted]);
+  useEffect(() => {
+    if (chatMessages.length || chatError) chatEnd.current?.scrollIntoView?.({ block: "nearest" });
+  }, [chatMessages, chatError]);
+
+  const completed = !!progress?.completed;
+  const finish = async () => {
+    stopReading();
+    await handleToggleLessonComplete();
+    done.current?.focus();
+  };
+
+  const camera = <><MuteButton /><CameraMonitor /></>;
+  const controls = ready && (
+    <>
+      <button type="button" className="btn-quiet" onClick={readAloud} disabled={muted} title={muted ? "Unmute her voice first" : undefined}><Volume2 size={20} aria-hidden /> <span className={talking ? "max-sm:sr-only" : ""}>Read aloud</span></button>
+      {talking && (
+        <button type="button" className="btn-quiet" onClick={togglePause}>
+          {paused ? <Play size={20} aria-hidden /> : <Pause size={20} aria-hidden />} <span>{paused ? "Resume" : "Pause"}</span>
         </button>
+      )}
+    </>
+  );
 
-        <div className="flex items-center gap-3 flex-wrap">
-          <button
-            onClick={handleRegenerateLesson}
-            disabled={generating}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-surface border border-line text-body hover:text-heading hover:bg-subtle transition disabled:opacity-50 min-h-[44px]"
-            title="Regenerate lesson notes and update research"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${generating ? "animate-spin" : ""}`} />
-            <span>{generating ? "Regenerating..." : "Regenerate Notes"}</span>
-          </button>
-
-          <button
-            onClick={handleToggleLessonComplete}
-            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold transition border min-h-[44px] ${
-              progress?.completed
-                ? "bg-accent-light text-accent border-accent/30"
-                : "bg-primary text-white border-primary hover:bg-primary-hover"
-            }`}
-          >
-            <CheckCircle2 className="w-4 h-4" />
-            <span>{progress?.completed ? "Lesson Completed" : "Mark Complete"}</span>
-          </button>
+  return (
+    <div className="flex h-[calc(100dvh-4.1rem)] flex-col bg-surface text-body">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-3 py-1 sm:py-2">
+        <button type="button" className="btn text-secondary" onClick={onBackToRoadmap} aria-label="Back to study plan">
+          <ArrowLeft size={20} aria-hidden />
+        </button>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-lg">{lesson?.title || taskTitle}</h1>
+          <p className="truncate text-sm text-muted">
+            Day {roadmapItem.day} · {roadmapItem.topic_name} · about {task?.estimated_minutes || 30} min · {overallPercent}% done
+          </p>
         </div>
-      </div>
-
-      {/* Hero Banner: Lesson Details & Progress */}
-      <div className="bg-surface rounded-3xl p-6 sm:p-8 border border-line shadow-sm relative overflow-hidden space-y-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="text-[10px] font-extrabold uppercase px-3 py-1 rounded-full bg-primary-light text-primary border border-primary/25">
-                Day {roadmapItem.day}
-              </span>
-              <span className="text-xs font-semibold text-muted">
-                {roadmapItem.topic_name}
-              </span>
-              <span className="text-muted">•</span>
-              <div className="flex items-center gap-1 text-xs text-muted">
-                <Clock className="w-3.5 h-3.5 text-primary" />
-                <span>~{task?.estimated_minutes || 30} mins allocated</span>
-              </div>
-            </div>
-
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-heading tracking-tight">
-              {lesson?.title || taskTitle}
-            </h1>
-
-            <p className="text-xs sm:text-sm text-body max-w-3xl leading-relaxed">
-              {lesson?.content.introduction ||
-                "Deep-dive interactive study lesson with structured notes, web resources, and practical exercises."}
-            </p>
-          </div>
-
-          {/* Progress Card */}
-          <div className="bg-subtle p-4 rounded-2xl border border-line shrink-0 w-full lg:w-64 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-muted">Lesson Mastery</span>
-              <span className="font-extrabold text-primary">{overallPercent}%</span>
-            </div>
-            <div className="w-full bg-codeblock rounded-full h-2 overflow-hidden">
-              <div
-                className="bg-gradient-to-r from-[#4F46E5] to-[#0D9488] h-2 rounded-full transition-all duration-500"
-                style={{ width: `${overallPercent}%` }}
-              />
-            </div>
-            <div className="flex items-center justify-between text-[10px] text-muted pt-1">
-              <span>{completedSectionsCount}/{totalSections} Sections</span>
-              <span>{progress?.quiz_completed ? "Quiz Done" : "Quiz Pending"}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Learning Objectives pills */}
-        {roadmapItem.learning_objectives && roadmapItem.learning_objectives.length > 0 && (
-          <div className="space-y-2 pt-2 border-t border-line">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted">
-              Target Learning Objectives
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {roadmapItem.learning_objectives.map((obj, i) => (
-                <span
-                  key={i}
-                  className="text-xs px-3 py-1 rounded-xl bg-subtle border border-line text-body flex items-center gap-1.5"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
-                  <span>{obj}</span>
-                </span>
-              ))}
-            </div>
+        {!tutorOpen && camera}
+        {timer && <span className="rounded-full bg-subtle px-3 py-1 text-sm font-bold text-heading">{timer}</span>}
+        {ready && panel === "lesson" && (
+          <div className="flex w-full items-center gap-1 md:w-56" role="progressbar" aria-label="Lesson progress" aria-valuemin={1} aria-valuemax={last + 1} aria-valuenow={step + 1} aria-valuetext={`Step ${step + 1} of ${last + 1}`}>
+            {Array.from({ length: last + 1 }, (_, i) => <span key={i} className={`h-2 flex-1 rounded-full ${i <= step ? "bg-primary" : "bg-subtle"}`} />)}
           </div>
         )}
-      </div>
+      </header>
 
-      {/* Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-line pb-1 overflow-x-auto scrollbar-none">
-        {[
-          { key: "notes", label: "Study Notes", icon: BookOpen },
-          { key: "examples", label: "Worked Examples", icon: Lightbulb },
-          { key: "resources", label: "Web Docs", icon: ExternalLink, count: lesson?.web_resources?.length },
-          { key: "videos", label: "Video Tutorials", icon: Video, count: lesson?.youtube_resources?.length },
-          { key: "exercises", label: "Practice Exercises", icon: Code2, count: lesson?.exercises?.length },
-          { key: "quiz", label: "Knowledge Check", icon: HelpCircle },
-          { key: "tutor", label: `Ask ${MASCOT_NAME}`, icon: MessageSquare },
-          { key: "reflection", label: "Reflection", icon: Target },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key as TabType)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition border shrink-0 min-h-[44px] ${
-                isActive
-                  ? "bg-primary-light border-primary/30 text-primary"
-                  : "bg-transparent border-transparent text-muted hover:text-heading hover:bg-subtle"
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{tab.label}</span>
-              {typeof tab.count === "number" && tab.count > 0 && (
-                <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-codeblock text-body border border-line font-semibold">
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Loading & Generating Banner */}
-      {(loading || generating) && (
-        <div className="bg-surface p-10 rounded-3xl border border-line flex flex-col items-center justify-center space-y-4 shadow-sm">
-          <div className="w-12 h-12 rounded-2xl bg-primary-light border border-primary/25 flex items-center justify-center animate-spin">
-            <Sparkles className="w-6 h-6 text-primary" />
-          </div>
-          <div className="text-center space-y-1">
-            <h3 className="text-base font-bold text-heading">
-              {generating ? "Generating Grounded Study Lesson..." : "Loading Lesson..."}
-            </h3>
-            <p className="text-xs text-muted max-w-sm">
-              Retrieving your course materials, discovering real tutorials, and structuring step-by-step explanations.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Error state */}
-      {error && !loading && (
-        <div className="p-4 rounded-2xl bg-error-light border border-error/25 text-error text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-          <button
-            onClick={loadLessonData}
-            className="px-3 py-1 rounded-xl bg-surface border border-error/30 hover:bg-subtle text-error font-semibold"
-          >
-            Retry
+      <nav aria-label="Lesson parts" className="flex shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-line px-3 sm:py-1 [&>button]:shrink-0 [&>button]:-outline-offset-2">
+        {([
+          ["lesson", "Lesson", 0],
+          ["quiz", "Topic quiz", 0],
+          ["flashcards", "Topic flashcards", 0],
+          ["exercises", "Practice Exercises", content?.exercises.length],
+          ["resources", "Web Docs", lesson?.web_resources.length],
+          ["videos", "Video Tutorials", lesson?.youtube_resources.length],
+          ["reflection", "Reflection", 0],
+        ] as const).map(([key, label, count]) => (
+          <button key={key} type="button" aria-current={panel === key ? "page" : undefined} onClick={() => setPanel(key)}
+            className={`btn px-3 text-sm ${panel === key ? "bg-primary-light text-primary-hover dark:text-primary" : "text-muted hover:bg-subtle"}`}>
+            {label}{count ? ` (${count})` : ""}
           </button>
-        </div>
-      )}
+        ))}
+        <button type="button" className="btn ml-auto px-3 text-sm text-muted hover:bg-subtle" onClick={handleRegenerateLesson} disabled={generating} title="Write these notes again">
+          <RefreshCw size={16} aria-hidden className={generating ? "animate-spin" : ""} /> {generating ? "Regenerating..." : "Regenerate Notes"}
+        </button>
+      </nav>
 
-      {saveError && (
-        <div
-          role="alert"
-          className="p-4 rounded-2xl bg-error-light border border-error/25 text-error text-xs flex items-center gap-2"
-        >
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>Not saved: {saveError}</span>
+      <div className="relative flex min-h-0 flex-1 flex-col landscape:md:flex-row">
+        <div className={`${tutorOpen ? "flex" : "hidden"} items-center gap-2 border-b border-line bg-tutor-stage px-3 py-0.5 landscape:md:hidden`}>
+          <Tutor {...tutor} size="head" announce className="h-11 w-11 sm:h-14 sm:w-14" />
+          <div className="ml-auto flex gap-2">
+            {controls}
+            <button type="button" className="btn-quiet px-3" onClick={() => setTutorOpen(false)}>
+              <Maximize2 size={20} aria-hidden /> <span className="max-sm:sr-only">Full screen study</span>
+            </button>
+            {camera}
+          </div>
         </div>
-      )}
-
-      {/* Tab 1: Comprehensive Study Notes */}
-      {!loading && !generating && lesson && activeTab === "notes" && (
-        <div className="space-y-6">
-          {/* Prerequisites callout */}
-          {lesson.content.prerequisites && lesson.content.prerequisites.length > 0 && (
-            <div className="p-4 rounded-2xl bg-subtle border border-line text-xs space-y-1.5">
-              <p className="font-bold text-primary uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-primary" />
-                Assumed Prerequisites
-              </p>
-              <ul className="list-disc list-inside space-y-1 text-body">
-                {lesson.content.prerequisites.map((p, idx) => (
-                  <li key={idx}>{p}</li>
-                ))}
-              </ul>
+        {tutorOpen ? (
+          <aside className="stage relative hidden shrink-0 overflow-hidden bg-tutor-stage landscape:md:block" style={{ width: `${tutorWidth}%` }} aria-label={MASCOT_NAME}>
+            <div className="relative z-10 flex flex-wrap items-center justify-center gap-2 p-3">
+              <button type="button" className="btn-quiet" onClick={() => setTutorOpen(false)}>
+                <ChevronLeft size={20} aria-hidden /> <span>Full screen study</span>
+              </button>
+              {controls}
+              {camera}
             </div>
-          )}
+            <div className="stage-figure"><Tutor {...tutor} size="stage" announce beat={step} onTap={() => {}} ariaLabel={`Say hi to ${MASCOT_NAME}`} /></div>
+            {talking && <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-surface px-3 py-1 text-sm font-bold text-heading shadow-2" aria-hidden="true">Speaking…</span>}
+          </aside>
+        ) : null}
+        {tutorOpen && (
+          // Drag the line between the teacher and the board (or use the arrow keys).
+          <div
+            role="separator" aria-orientation="vertical" aria-label="Resize teacher panel" tabIndex={0}
+            aria-valuemin={MIN_TUTOR} aria-valuemax={MAX_TUTOR} aria-valuenow={tutorWidth}
+            className="group relative z-20 hidden w-2 shrink-0 cursor-col-resize touch-none select-none items-center justify-center bg-line hover:bg-primary landscape:md:flex"
+            onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); }}
+            onPointerMove={(e) => {
+              if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+              const box = e.currentTarget.parentElement!.getBoundingClientRect();
+              resizeTutor(((e.clientX - box.left) / box.width) * 100);
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+              e.preventDefault();
+              resizeTutor(tutorWidth + (e.key === "ArrowLeft" ? -3 : 3));
+            }}
+          >
+            {/* Wider than it looks, so it is easy to grab. */}
+            <span aria-hidden="true" className="absolute inset-y-0 -inset-x-3" />
+            <span aria-hidden="true" className="h-10 w-1 rounded-full bg-control-border group-hover:bg-on-primary" />
+          </div>
+        )}
 
-          {/* Step-by-Step Sections */}
-          <div className="space-y-4">
-            {lesson.content.sections.map((section, idx) => {
-              const isDone = progress?.sections_completed?.includes(section.id);
+        {/* Reading column: the board, with its ask box and buttons lined up under the text. */}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="relative flex min-h-0 flex-1 flex-col">
+        <main className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${panel === "lesson" ? "board" : ""}`}>
+          <div className={`mx-auto max-w-3xl space-y-4 px-4 py-3 md:p-8 ${tutorOpen ? "" : "pb-40 md:pb-48 md:max-xl:pr-48"}`}>
+            {(loading || generating) && (
+              <div role="status" className="space-y-3">
+                <p className="font-bold text-heading">{generating ? "Generating Grounded Study Lesson..." : "Loading Lesson..."}</p>
+                <p className="text-muted">This can take a while: your notes are read and the lesson is written step by step.</p>
+                <div className="h-4 w-3/4 animate-pulse rounded bg-subtle" /><div className="h-4 w-1/2 animate-pulse rounded bg-subtle" />
+              </div>
+            )}
+            {error && !loading && <ErrorNote message={error} onRetry={loadLessonData} retryLabel="Retry" />}
+            {saveError && <ErrorNote message={`Not saved: ${saveError}`} />}
 
-              return (
-                <div
-                  key={section.id || idx}
-                  className={`bg-surface rounded-2xl p-6 border transition-all duration-300 space-y-4 shadow-sm ${
-                    isDone ? "border-accent/35 bg-accent-light/25" : "border-line"
-                  }`}
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-line">
-                    <div className="flex items-center gap-3">
-                      <span className="w-6 h-6 rounded-lg bg-primary-light border border-primary/20 flex items-center justify-center text-xs font-bold text-primary shrink-0">
-                        {idx + 1}
-                      </span>
-                      <h2 className="text-base sm:text-lg font-bold text-heading">
-                        {section.title}
-                      </h2>
-                    </div>
+            {ready && content && panel === "lesson" && (
+              <div className="space-y-6 text-lg leading-relaxed text-heading">
+                <section className="space-y-3">
+                  <h2 className="font-hand text-3xl text-ink-purple"><span className="marker">Today's idea</span></h2>
+                  <p>{content.introduction}</p>
+                  {!!roadmapItem.learning_objectives?.length && (
+                    <ul className="list-disc pl-6 text-base">{roadmapItem.learning_objectives.map((o) => <li key={o}>{o}</li>)}</ul>
+                  )}
+                  {!!content.prerequisites.length && <p className="text-base text-muted">Before you start: {content.prerequisites.join(", ")}</p>}
+                  <ol className="list-decimal pl-6 font-hand text-xl">{sections.map((x) => <li key={x.id}>{x.title}</li>)}</ol>
+                  {!!content.key_terms.length && (
+                    <dl className="remember space-y-1 text-base">
+                      {content.key_terms.map((k) => (
+                        <div key={k.term}><dt className="inline font-hand text-xl text-ink-purple">{k.term}</dt> <dd className="inline">{k.definition}</dd></div>
+                      ))}
+                    </dl>
+                  )}
+                </section>
 
-                    <button
-                      onClick={() => handleToggleSectionComplete(section.id)}
-                      className={`px-3 py-1 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition border w-fit ${
-                        isDone
-                          ? "bg-accent-light text-accent border-accent/25"
-                          : "bg-subtle text-muted border-line hover:text-heading"
-                      }`}
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>{isDone ? "Read" : "Mark as Read"}</span>
-                    </button>
-                  </div>
-
-                  {/* Section Content */}
-                  <div className="text-xs sm:text-sm text-body leading-relaxed whitespace-pre-line space-y-3">
-                    {section.content}
-                  </div>
-
-                  {/* Code snippet if present */}
-                  {section.code_snippet && (
-                    <div className="rounded-xl overflow-hidden border border-line bg-codeblock">
-                      <div className="flex items-center justify-between px-3 py-1.5 bg-subtle border-b border-line text-[10px] text-muted">
-                        <span className="font-mono">Code Snippet / Formula</span>
-                        <button
-                          onClick={() => handleCopyCode(section.code_snippet!, section.id)}
-                          className="flex items-center gap-1 hover:text-heading"
-                        >
-                          <Copy className="w-3 h-3" />
-                          <span>{copiedIndex === section.id ? "Copied!" : "Copy"}</span>
+                {sections.slice(0, step).map((section, idx) => {
+                  const isDone = progress?.sections_completed?.includes(section.id);
+                  return (
+                    <section key={section.id || idx} ref={idx === step - 1 ? newest : undefined} className="scroll-mt-2 space-y-3 pt-2">
+                      <h3 className="font-hand text-2xl text-ink-blue"><span className="marker">{idx + 1}. {section.title}</span></h3>
+                      <p className="whitespace-pre-line">{section.content}</p>
+                      {section.code_snippet && (
+                        <div className="overflow-hidden rounded border border-line bg-codeblock">
+                          <div className="flex justify-end">
+                            <button type="button" className="btn px-3 text-sm text-muted" onClick={() => handleCopyCode(section.code_snippet!, section.id)}>
+                              <Copy size={16} aria-hidden /> {copiedIndex === section.id ? "Copied!" : "Copy"}
+                            </button>
+                          </div>
+                          <pre className="overflow-x-auto px-3 pb-3 font-mono text-base">{section.code_snippet}</pre>
+                        </div>
+                      )}
+                      {!!section.key_concepts?.length && <p className="remember font-hand text-xl text-ink-purple">Remember: {section.key_concepts.join(", ")}</p>}
+                      <div className="flex flex-wrap items-center gap-3">
+                        {!!section.source_citations?.length && <span className="text-sm font-bold text-ink-blue">{section.source_citations.join(" ")}</span>}
+                        <button type="button" className="btn-quiet ml-auto text-sm" aria-pressed={isDone} onClick={() => handleToggleSectionComplete(section.id)}>
+                          <CheckCircle2 size={18} aria-hidden className={isDone ? "text-success" : ""} /> <span>{isDone ? "Read" : "Mark as Read"}</span>
                         </button>
                       </div>
-                      <pre className="p-3 text-xs font-mono text-emerald-700 dark:text-emerald-300 overflow-x-auto">
-                        {section.code_snippet}
-                      </pre>
-                    </div>
-                  )}
+                    </section>
+                  );
+                })}
 
-                  {/* Key concepts */}
-                  {section.key_concepts && section.key_concepts.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-2">
-                      {section.key_concepts.map((kc, i) => (
-                        <span
-                          key={i}
-                          className="text-[10px] font-semibold px-2.5 py-0.5 rounded-md bg-subtle border border-line text-body"
-                        >
-                          {kc}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Citations */}
-                  {section.source_citations && section.source_citations.length > 0 && (
-                    <div className="pt-2 text-[11px] text-muted flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-muted">Source:</span>
-                      {section.source_citations.map((c, i) => (
-                        <span key={i} className="text-primary font-mono">
-                          {c}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Key Terminology & Definitions */}
-          {lesson.content.key_terms && lesson.content.key_terms.length > 0 && (
-            <div className="bg-surface rounded-2xl p-6 border border-line space-y-4 shadow-sm">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-heading flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-primary" />
-                Key Terminology & Definitions
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {lesson.content.key_terms.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3.5 rounded-xl bg-subtle border border-line space-y-1"
-                  >
-                    <p className="text-xs font-bold text-primary font-mono">{item.term}</p>
-                    <p className="text-xs text-body leading-relaxed">{item.definition}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Common Misconceptions */}
-          {lesson.content.misconceptions && lesson.content.misconceptions.length > 0 && (
-            <div className="bg-surface rounded-2xl p-6 border border-line space-y-4 shadow-sm">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-heading flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-warning" />
-                Common Pitfalls & Misconceptions
-              </h3>
-              <div className="space-y-3">
-                {lesson.content.misconceptions.map((m, idx) => (
-                  <div
-                    key={idx}
-                    className="p-4 rounded-xl bg-subtle border border-line space-y-2 text-xs"
-                  >
-                    <div className="flex items-start gap-2 text-error">
-                      <XCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-bold">Misconception: </span>
-                        <span>{m.misconception}</span>
+                {examplesStep > 0 && step >= examplesStep && (
+                  <section ref={step === examplesStep ? newest : undefined} className="scroll-mt-2 space-y-4 pt-2">
+                    <h3 className="font-hand text-2xl text-ink-blue"><span className="marker">Worked examples</span></h3>
+                    {content.worked_examples.map((example, idx) => (
+                      <div key={idx} className="space-y-2 rounded border border-line bg-surface p-4">
+                        <p className="font-bold">{example.problem}</p>
+                        <ol className="list-decimal space-y-1 pl-6">{example.step_by_step_solution.map((x, i) => <li key={i}>{x}</li>)}</ol>
+                        <p className="text-base text-muted">Why this works: {example.explanation}</p>
                       </div>
-                    </div>
-                    <div className="flex items-start gap-2 text-accent">
-                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-bold">Correction: </span>
-                        <span>{m.correction}</span>
+                    ))}
+                  </section>
+                )}
+
+                {step === last && (
+                  <section ref={newest} className="scroll-mt-2 space-y-4 pt-2">
+                    <h3 className="font-hand text-2xl text-ink-blue"><span className="marker">Summary</span></h3>
+                    <p>{content.summary}</p>
+                    <ul className="list-disc pl-6 font-hand text-xl">{content.takeaways.map((t) => <li key={t}>{t}</li>)}</ul>
+                    {content.misconceptions.map((m, idx) => (
+                      <div key={idx} className="space-y-1 rounded border border-line bg-surface p-4 text-base">
+                        <p className="flex gap-2 text-error"><XCircle size={20} aria-hidden className="shrink-0" /> <span><b>Misconception:</b> {m.misconception}</span></p>
+                        <p className="flex gap-2 text-success"><CheckCircle2 size={20} aria-hidden className="shrink-0" /> <span><b>Correction:</b> {m.correction}</span></p>
+                        <p className="text-muted">{m.explanation}</p>
                       </div>
-                    </div>
-                    <p className="text-muted pl-6 leading-relaxed">{m.explanation}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+                    ))}
+                    {!!lesson.sources?.length && (
+                      <p className="text-sm text-muted">From your documents: {lesson.sources.map((x) => `${x.document_name} p.${x.page}`).join(", ")}</p>
+                    )}
 
-          {/* Lesson Summary & Takeaways */}
-          <div className="bg-surface rounded-2xl p-6 border border-line space-y-4 shadow-sm">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-heading flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-accent" />
-              Lesson Summary & Takeaways
-            </h3>
-            <p className="text-xs sm:text-sm text-body leading-relaxed">
-              {lesson.content.summary}
-            </p>
-            <ul className="space-y-1.5 pt-2">
-              {lesson.content.takeaways.map((t, idx) => (
-                <li key={idx} className="text-xs text-body flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-accent mt-1.5 shrink-0" />
-                  <span>{t}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+                    {!!questions.length && (
+                      <div className="space-y-4 text-base">
+                        <h3 className="font-hand text-2xl text-ink-blue"><span className="marker">Check yourself</span></h3>
+                        {typeof progress?.quiz_score === "number" && <p className="font-bold">Score: {Math.round(progress.quiz_score)}%</p>}
+                        {questions.map((q, idx) => (
+                          <fieldset key={q.id || idx} className="space-y-2 rounded border border-control-border bg-surface p-4">
+                            <legend className="px-2 font-extrabold">{idx + 1}. {q.question}</legend>
+                            {q.options.map((opt) => {
+                              const picked = quizAnswers[q.id] === opt;
+                              const right = quizSubmitted && opt === q.answer;
+                              const wrong = quizSubmitted && picked && opt !== q.answer;
+                              return (
+                                <button key={opt} type="button" aria-pressed={picked} onClick={() => handleSelectQuizOption(q.id, opt)}
+                                  className={`flex w-full items-center justify-between gap-3 rounded-sm border p-3 text-left ${right ? "border-success bg-success-tint" : wrong ? "border-error bg-error-tint" : picked ? "border-2 border-primary" : "border-control-border"}`}>
+                                  <span>{opt}</span>
+                                  {right && <span className="flex items-center gap-1 font-bold text-success"><CheckCircle2 size={20} aria-hidden /> Correct answer</span>}
+                                  {wrong && <span className="flex items-center gap-1 font-bold text-error"><XCircle size={20} aria-hidden /> Your answer</span>}
+                                </button>
+                              );
+                            })}
+                            {quizSubmitted && (
+                              <p className="scroll-mb-4"><b>{quizAnswers[q.id] === q.answer ? "Correct!" : "Not quite."}</b> {q.explanation}</p>
+                            )}
+                          </fieldset>
+                        ))}
+                        <div ref={feedback} tabIndex={-1} className="relative scroll-mb-4">
+                          {answer === "correct" && Array.from({ length: 14 }, (_, i) => (
+                            <span key={i} aria-hidden="true" className={`confetti ${["bg-primary", "bg-success", "bg-ink-blue", "bg-ink-purple"][i % 4]}`}
+                              style={{ "--x": `${(i - 6.5) * 22}px`, "--y": `${-60 - (i % 3) * 30}px` } as React.CSSProperties} />
+                          ))}
+                          {!quizSubmitted ? (
+                            <button type="button" className="btn-quiet w-full" onClick={handleSubmitQuiz} disabled={!Object.keys(quizAnswers).length}>Submit Knowledge Check</button>
+                          ) : (
+                            <button type="button" className="btn-quiet w-full" onClick={() => { setQuizSubmitted(false); setQuizAnswers({}); }}>Retry Knowledge Check</button>
+                          )}
+                        </div>
+                      </div>
+                    )}
 
-          {/* Sources Provenance Drawer */}
-          {lesson.sources && lesson.sources.length > 0 && (
-            <div className="p-4 rounded-2xl bg-subtle border border-line text-xs space-y-2">
-              <p className="font-bold text-muted text-[11px] uppercase tracking-wider">
-                Grounded Course Document Sources
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {lesson.sources.map((s, idx) => (
-                  <span
-                    key={idx}
-                    className="text-[11px] px-2.5 py-1 rounded-lg bg-surface border border-line text-body"
-                  >
-                    {s.document_name} • Page {s.page}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+                    {completed && (
+                      <div ref={done} tabIndex={-1} className="remember space-y-2 text-base">
+                        <p className="font-extrabold">Lesson complete. Your study plan is updated; topic mastery comes from quizzes.</p>
+                        <div className="flex flex-wrap gap-2">
+                          {nextLesson ? (
+                            <button type="button" className="btn-primary" onClick={nextLesson.open}>Next lesson: {nextLesson.title} <ArrowRight size={20} aria-hidden /></button>
+                          ) : (
+                            <button type="button" className="btn-primary" onClick={onBackToRoadmap}>Back to study plan</button>
+                          )}
+                          <button type="button" className="btn-quiet" onClick={handleToggleLessonComplete}>Mark as not complete</button>
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                )}
 
-      {/* Tab 2: Worked Examples */}
-      {!loading && !generating && lesson && activeTab === "examples" && (
-        <div className="space-y-4">
-          {lesson.content.worked_examples.map((example, idx) => (
-            <div
-              key={idx}
-              className="bg-surface rounded-2xl p-6 border border-line space-y-4 shadow-sm"
-            >
-              <div className="flex items-center gap-2 pb-2 border-b border-line">
-                <Lightbulb className="w-4 h-4 text-primary" />
-                <h3 className="text-base font-bold text-heading">Example {idx + 1}</h3>
-              </div>
-
-              <div className="p-4 rounded-xl bg-subtle border border-line text-xs sm:text-sm text-heading">
-                <p className="font-semibold text-muted text-[11px] uppercase mb-1">
-                  Problem Statement
-                </p>
-                <p>{example.problem}</p>
-              </div>
-
-              <div className="space-y-2 text-xs sm:text-sm">
-                <p className="font-semibold text-muted text-[11px] uppercase">
-                  Step-by-Step Solution
-                </p>
-                <div className="space-y-2">
-                  {example.step_by_step_solution.map((step, sIdx) => (
-                    <div
-                      key={sIdx}
-                      className="flex items-start gap-3 p-3 rounded-xl bg-subtle border border-line"
-                    >
-                      <span className="w-5 h-5 rounded-full bg-primary-light text-primary border border-primary/25 flex items-center justify-center text-[10px] font-bold shrink-0">
-                        {sIdx + 1}
-                      </span>
-                      <span className="text-body leading-relaxed">{step}</span>
+                <div ref={chatEnd} className="space-y-3 text-base">
+                  {chatMessages.map((msg, idx) => (
+                    <div key={idx} className={`rounded p-3 ${msg.role === "user" ? "ml-8 bg-primary-light" : "mr-8 border border-line bg-surface"}`}>
+                      <p className="text-sm font-bold text-muted">{msg.role === "user" ? "You" : MASCOT_NAME}</p>
+                      {msg.role === "user" ? <p className="whitespace-pre-line">{msg.content}</p> : renderMarkdownContent(msg.content)}
+                      {!!msg.sources?.length && (
+                        <p className="mt-2 border-t border-line pt-2 text-sm text-ink-blue">Grounded in: {msg.sources.map((x) => `[${x.document_name} p.${x.page}]`).join(" ")}</p>
+                      )}
                     </div>
                   ))}
+                  {chatLoading && <p role="status" className="text-muted">{MASCOT_NAME} is thinking...</p>}
+                  {chatError && <ErrorNote message={chatError} />}
+                  <div role="group" aria-label="Suggested questions" className="space-y-2">
+                    <p className="font-bold text-secondary">Suggested questions</p>
+                    <div className="flex flex-wrap gap-2">
+                      {QUICK_PROMPTS.map((q) => <button key={q} type="button" className="btn-quiet text-sm" disabled={chatLoading} onClick={() => handleSendTutorChat(q)}>{q}</button>)}
+                    </div>
+                  </div>
                 </div>
               </div>
+            )}
 
-              <div className="p-3 rounded-xl bg-accent-light border border-accent/25 text-xs text-accent">
-                <span className="font-bold">Why this works: </span>
-                <span>{example.explanation}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {/* A plan can outlive its topic (topics extracted again); 0 matches none, and both screens say so. */}
+      {ready && panel === "quiz" && <QuizView courseId={course.id} topicId={roadmapItem.topic_id ?? 0} onQuizEvent={onQuizEvent} />}
+      {ready && panel === "flashcards" && <FlashcardsView courseId={course.id} topicId={roadmapItem.topic_id ?? 0} onNavigateToQuiz={() => setPanel("quiz")} />}
 
       {/* Tab 3: Curated Web Resources */}
-      {!loading && !generating && lesson && activeTab === "resources" && (
+      {ready && lesson && panel === "resources" && (
         <div className="space-y-4">
-          <p className="text-xs text-muted">
+          <p className="text-sm text-muted">
             {lesson.web_resources.length > 0
               ? "Web search results for this lesson. Check that a page is right for you before you rely on it."
               : "The web search found nothing for this lesson. Your notes and exercises are complete without it."}
@@ -752,23 +674,23 @@ export const LessonView: React.FC<LessonViewProps> = ({
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-primary-light text-primary border border-primary/25">
+                    <span className="text-sm font-bold px-2 py-0.5 rounded-md bg-primary-light text-primary border border-primary/25">
                       {res.domain}
                     </span>
-                    <span className="text-[10px] text-muted font-semibold uppercase">
+                    <span className="text-sm text-muted font-semibold">
                       {res.level}
                     </span>
                   </div>
 
                   <h3 className="text-sm font-bold text-heading line-clamp-2">{res.title}</h3>
 
-                  <p className="text-xs text-body leading-relaxed line-clamp-3">
+                  <p className="text-sm text-body leading-relaxed line-clamp-3">
                     {res.snippet}
                   </p>
                 </div>
 
                 <div className="space-y-3 pt-3 border-t border-line">
-                  <div className="text-[11px] text-muted">
+                  <div className="text-sm text-muted">
                     <span className="text-primary font-semibold">Objective: </span>
                     <span>{res.learning_objective}</span>
                   </div>
@@ -777,7 +699,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                     href={res.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-1.5 w-full py-2 rounded-xl text-xs font-bold bg-subtle border border-line hover:border-primary text-heading transition"
+                    className="flex items-center justify-center gap-1.5 w-full py-2 rounded-xl text-sm font-bold bg-subtle border border-line hover:border-primary text-heading transition"
                   >
                     <span>Read Documentation</span>
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -790,10 +712,10 @@ export const LessonView: React.FC<LessonViewProps> = ({
       )}
 
       {/* Tab 4: YouTube Video Tutorials */}
-      {!loading && !generating && lesson && activeTab === "videos" && (
+      {ready && lesson && panel === "videos" && (
         <div className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <p className="text-xs text-muted">
+            <p className="text-sm text-muted">
               YouTube search results for this lesson.
             </p>
             <a
@@ -802,7 +724,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
               )}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
+              className="text-sm font-semibold text-primary hover:underline flex items-center gap-1"
             >
               <span>Search YouTube Directly</span>
               <ExternalLink className="w-3 h-3" />
@@ -812,17 +734,14 @@ export const LessonView: React.FC<LessonViewProps> = ({
           {lesson.youtube_resources.length === 0 ? (
             <div className="bg-surface p-8 rounded-2xl border border-line text-center space-y-3 shadow-sm">
               <Video className="w-8 h-8 text-muted mx-auto" />
-              <p className="text-sm font-bold text-heading">No Direct API Videos Configured</p>
-              <p className="text-xs text-muted max-w-md mx-auto">
-                To enable automatic in-app video embeds, add your YouTube Data API v3 key in <code className="text-primary">.env</code>. You can still search YouTube directly:
-              </p>
+              <p className="font-bold text-heading">No videos were found for this lesson.</p>
               <a
                 href={`https://www.youtube.com/results?search_query=${encodeURIComponent(
                   `${roadmapItem.topic_name} ${taskTitle} tutorial`
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-primary text-white hover:bg-primary-hover transition"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold bg-primary text-on-primary hover:bg-primary-hover transition"
               >
                 <span>Find Tutorials on YouTube</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -835,36 +754,36 @@ export const LessonView: React.FC<LessonViewProps> = ({
                   key={idx}
                   className="bg-surface rounded-2xl overflow-hidden border border-line hover:border-primary/40 transition flex flex-col justify-between shadow-sm"
                 >
-                  <div className="relative group cursor-pointer" onClick={() => setActiveVideoId(video.video_id)}>
+                  <div className="relative">
                     <img
                       src={video.thumbnail_url}
                       alt={video.title}
                       className="w-full h-40 object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-80 group-hover:opacity-100 transition">
-                      <div className="w-12 h-12 rounded-full bg-primary text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                      <div className="w-12 h-12 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
                         <Play className="w-5 h-5 ml-0.5 fill-current" />
                       </div>
                     </div>
-                    <span className="absolute bottom-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded bg-black/80 text-white">
+                    <span className="absolute bottom-2 right-2 text-sm font-bold px-2 py-0.5 rounded bg-black/80 text-white">
                       {video.duration}
                     </span>
                   </div>
 
                   <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
                     <div className="space-y-1">
-                      <p className="text-[11px] font-semibold text-muted">{video.channel_name}</p>
-                      <h3 className="text-xs sm:text-sm font-bold text-heading line-clamp-2">
+                      <p className="text-sm font-semibold text-muted">{video.channel_name}</p>
+                      <h3 className="text-base font-bold text-heading line-clamp-2">
                         {video.title}
                       </h3>
-                      <p className="text-[11px] text-muted line-clamp-2">
+                      <p className="text-sm text-muted line-clamp-2">
                         {video.relevance_reason}
                       </p>
                     </div>
 
                     <button
                       onClick={() => setActiveVideoId(video.video_id)}
-                      className="w-full py-1.5 rounded-xl text-xs font-bold bg-subtle border border-line hover:border-primary text-heading transition mt-2"
+                      className="w-full py-1.5 rounded-xl text-sm font-bold bg-subtle border border-line hover:border-primary text-heading transition mt-2"
                     >
                       Watch Tutorial
                     </button>
@@ -874,38 +793,29 @@ export const LessonView: React.FC<LessonViewProps> = ({
             </div>
           )}
 
-          {/* Video Modal Player */}
           {activeVideoId && (
-            <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-              <div className="w-full max-w-4xl bg-surface rounded-3xl overflow-hidden border border-line shadow-2xl space-y-4 p-4">
-                <div className="flex items-center justify-between px-2">
-                  <h3 className="text-sm font-bold text-heading">Video Tutorial Player</h3>
-                  <button
-                    onClick={() => setActiveVideoId(null)}
-                    className="p-1.5 rounded-xl hover:bg-subtle text-muted hover:text-heading"
-                  >
-                    <XCircle className="w-5 h-5" />
-                  </button>
-                </div>
-                <div className="relative aspect-video rounded-2xl overflow-hidden bg-black">
-                  <iframe
-                    src={`https://www.youtube-nocookie.com/embed/${activeVideoId}?autoplay=1`}
-                    title="YouTube tutorial player"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                    className="w-full h-full border-0"
-                  />
-                </div>
+            <Dialog label="Video tutorial" onClose={() => setActiveVideoId(null)} className="max-w-4xl">
+              <div className="mb-3 flex justify-end">
+                <button type="button" className="btn-quiet" onClick={() => setActiveVideoId(null)}>Close</button>
               </div>
-            </div>
+              <div className="aspect-video overflow-hidden rounded bg-black">
+                <iframe
+                  src={`https://www.youtube-nocookie.com/embed/${activeVideoId}?autoplay=1`}
+                  title="YouTube tutorial player"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  className="h-full w-full border-0"
+                />
+              </div>
+            </Dialog>
           )}
         </div>
       )}
 
       {/* Tab 5: Practical Practice Exercises */}
-      {!loading && !generating && lesson && activeTab === "exercises" && (
+      {ready && lesson && panel === "exercises" && (
         <div className="space-y-4">
-          <p className="text-xs text-muted">
+          <p className="text-sm text-muted">
             Apply your knowledge with tailored practical exercises. Reveal progressive hints as needed.
           </p>
 
@@ -926,16 +836,16 @@ export const LessonView: React.FC<LessonViewProps> = ({
                       <h3 className="text-sm sm:text-base font-bold text-heading">
                         Exercise {idx + 1}: {exercise.exercise_type.toUpperCase()}
                       </h3>
-                      <span className="text-[10px] px-2 py-0.5 rounded font-semibold bg-codeblock text-body border border-line">
+                      <span className="text-sm px-2 py-0.5 rounded font-semibold bg-codeblock text-body border border-line">
                         {exercise.difficulty}
                       </span>
                     </div>
 
                     <button
                       onClick={() => handleMarkExerciseComplete(exercise.id)}
-                      className={`px-3 py-1 rounded-xl text-xs font-semibold border flex items-center gap-1.5 transition ${
+                      className={`px-3 py-1 rounded-xl text-sm font-semibold border flex items-center gap-1.5 transition ${
                         isAttempted
-                          ? "bg-accent-light text-accent border-accent/25"
+                          ? "bg-subtle text-secondary border-line"
                           : "bg-subtle text-body border-line hover:text-heading"
                       }`}
                     >
@@ -944,7 +854,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                     </button>
                   </div>
 
-                  <p className="text-xs sm:text-sm text-heading leading-relaxed font-medium">
+                  <p className="text-base text-heading leading-relaxed font-medium">
                     {exercise.prompt}
                   </p>
 
@@ -954,7 +864,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                       {currentHints < exercise.hints.length && (
                         <button
                           onClick={() => handleRevealHint(exercise.id, exercise.hints.length)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-primary-light border border-primary/25 text-primary hover:opacity-90 transition"
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-semibold bg-primary-light border border-primary/25 text-primary hover:opacity-90 transition"
                         >
                           <Lightbulb className="w-3.5 h-3.5" />
                           <span>Get Hint {currentHints + 1} of {exercise.hints.length}</span>
@@ -963,7 +873,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
 
                       <button
                         onClick={() => handleToggleSolution(exercise.id)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-subtle border border-line text-body hover:text-heading transition"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-semibold bg-subtle border border-line text-body hover:text-heading transition"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         <span>{showSolution ? "Hide Solution" : "Reveal Solution"}</span>
@@ -974,7 +884,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                     {exercise.hints.slice(0, currentHints).map((hint, hIdx) => (
                       <div
                         key={hIdx}
-                        className="p-3 rounded-xl bg-warning-light border border-warning/25 text-xs text-warning flex items-start gap-2"
+                        className="p-3 rounded-xl bg-warning-light border border-warning/25 text-sm text-warning flex items-start gap-2"
                       >
                         <Lightbulb className="w-4 h-4 text-warning shrink-0 mt-0.5" />
                         <div>
@@ -986,12 +896,12 @@ export const LessonView: React.FC<LessonViewProps> = ({
 
                     {/* Render Solution */}
                     {showSolution && (
-                      <div className="p-4 rounded-xl bg-accent-light border border-accent/25 space-y-2 text-xs text-accent">
+                      <div className="p-4 rounded-xl bg-subtle border border-line space-y-2 text-sm text-secondary">
                         <p className="font-bold">Official Solution:</p>
                         <pre className="font-mono bg-codeblock text-heading border border-line p-3 rounded-lg overflow-x-auto whitespace-pre-wrap">
                           {exercise.solution}
                         </pre>
-                        <p className="text-[11px] opacity-90">{exercise.explanation}</p>
+                        <p className="text-sm opacity-90">{exercise.explanation}</p>
                       </div>
                     )}
                   </div>
@@ -1002,276 +912,51 @@ export const LessonView: React.FC<LessonViewProps> = ({
         </div>
       )}
 
-      {/* Tab 6: Knowledge Check (Quiz) */}
-      {!loading && !generating && lesson && activeTab === "quiz" && (
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-bold text-heading">Lesson Knowledge Check</h2>
-              <p className="text-xs text-muted">
-                Answer these questions to assess your understanding of the lesson objectives.
-              </p>
-            </div>
-
-            {progress?.quiz_score !== null && progress?.quiz_score !== undefined && (
-              <div className="px-3 py-1 rounded-xl bg-primary-light border border-primary/25 text-xs font-bold text-primary">
-                Score: {Math.round(progress.quiz_score)}%
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-4">
-            {lesson.content.self_check_questions.map((q, idx) => {
-              const selected = quizAnswers[q.id];
-              const isCorrect = selected === q.answer;
-
-              return (
-                <div
-                  key={q.id || idx}
-                  className="bg-surface rounded-2xl p-6 border border-line space-y-4 shadow-sm"
-                >
-                  <p className="text-xs sm:text-sm font-semibold text-heading">
-                    {idx + 1}. {q.question}
-                  </p>
-
-                  <div className="grid grid-cols-1 gap-2">
-                    {q.options.map((opt, oIdx) => {
-                      const isOptionSelected = selected === opt;
-                      let optionStyle =
-                        "bg-subtle border-line hover:border-primary/40 text-body";
-
-                      if (quizSubmitted) {
-                        if (opt === q.answer) {
-                          optionStyle = "bg-accent-light border-accent text-heading font-semibold";
-                        } else if (isOptionSelected && !isCorrect) {
-                          optionStyle = "bg-error-light border-error text-heading font-semibold";
-                        }
-                      } else if (isOptionSelected) {
-                        optionStyle = "bg-primary-light border-primary text-heading font-semibold";
-                      }
-
-                      return (
-                        <button
-                          key={oIdx}
-                          onClick={() => handleSelectQuizOption(q.id, opt)}
-                          className={`text-left p-3 rounded-xl border text-xs font-medium transition flex items-center justify-between ${optionStyle}`}
-                        >
-                          <span>{opt}</span>
-                          {quizSubmitted && opt === q.answer && (
-                            <CheckCircle2 className="w-4 h-4 text-accent shrink-0" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Feedback on submit */}
-                  {quizSubmitted && (
-                    <div
-                      className={`p-3 rounded-xl text-xs border ${
-                        isCorrect
-                          ? "bg-accent-light border-accent/25 text-accent"
-                          : "bg-error-light border-error/25 text-error"
-                      }`}
-                    >
-                      <p className="font-bold">{isCorrect ? "Correct!" : "Not quite."}</p>
-                      <p className="text-[11px] mt-0.5 opacity-95">{q.explanation}</p>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {!quizSubmitted ? (
-            <button
-              onClick={handleSubmitQuiz}
-              disabled={Object.keys(quizAnswers).length === 0}
-              className="w-full py-3 rounded-xl font-bold text-xs bg-primary hover:bg-primary-hover text-white transition disabled:opacity-50"
-            >
-              Submit Knowledge Check
-            </button>
-          ) : (
-            <button
-              onClick={() => {
-                setQuizSubmitted(false);
-                setQuizAnswers({});
-              }}
-              className="w-full py-3 rounded-xl font-bold text-xs bg-subtle border border-line hover:bg-codeblock text-heading transition"
-            >
-              Retry Knowledge Check
-            </button>
-          )}
+      {ready && panel === "reflection" && (
+        <div className="space-y-3">
+          <h2 className="text-lg">Reflection</h2>
+          <label htmlFor="reflection" className="block">What was the most important idea you learned today?</label>
+          <textarea id="reflection" rows={5} value={reflectionText} onChange={(e) => setReflectionText(e.target.value)} className="field py-3" />
+          <button type="button" className="btn-primary" onClick={handleSaveReflection} disabled={savingReflection}>
+            {savingReflection ? "Saving..." : "Save Reflection"}
+          </button>
         </div>
       )}
-
-      {/* Tab 7: Ask Companion Tutor (Lesson Aware) */}
-      {!loading && !generating && lesson && activeTab === "tutor" && (
-        <div className="bg-surface rounded-3xl p-6 border border-line space-y-4 shadow-sm">
-          <div className="flex items-center gap-2 pb-3 border-b border-line">
-            <Sparkles className="w-4 h-4 text-primary" />
-            <div>
-              <h2 className="text-sm font-bold text-heading">Ask {MASCOT_NAME} for this Lesson</h2>
-              <p className="text-[11px] text-muted">
-                Grounded in your course documents, lesson notes, and current study goals.
-              </p>
-            </div>
           </div>
-
-          {/* Quick prompt chips */}
-          <div className="flex flex-wrap gap-2 pt-1">
-            {[
-              "Explain this like I'm a beginner",
-              "Give me a real-world example",
-              "Walk me through this step by step",
-              "What is the most common mistake here?",
-              "Summarize the key takeaway",
-            ].map((chip, idx) => (
-              <button
-                key={idx}
-                onClick={() => handleSendTutorChat(chip)}
-                className="text-[11px] px-3 py-1.5 rounded-xl bg-subtle border border-line text-body hover:text-heading hover:border-primary/40 transition"
-              >
-                {chip}
-              </button>
-            ))}
+        </main>
+        {!tutorOpen && (
+          // Full screen: she floats over the board's corner; tap her to bring the panel back.
+          <div className="absolute bottom-2 right-4 z-20">
+            <Tutor {...tutor} size="medium" announce beat={step} className="h-28 w-28 sm:h-40 sm:w-40" onTap={() => setTutorOpen(true)} ariaLabel="Show tutor" />
           </div>
+        )}
+        </div>
 
-          {/* Chat Messages Log */}
-          <div className="min-h-[240px] max-h-[380px] overflow-y-auto space-y-3 p-3 rounded-2xl bg-subtle border border-line">
-            {chatMessages.length === 0 ? (
-              <div className="h-48 flex flex-col items-center justify-center text-center text-xs text-muted space-y-1">
-                <MessageSquare className="w-8 h-8 text-muted/60 mb-1" />
-                <p className="font-semibold text-heading">Ready to help you understand {lesson.title}</p>
-                <p>Click a suggestion above or ask any question about this lesson.</p>
-              </div>
-            ) : (
-              chatMessages.map((msg, idx) => (
-                <div
-                  key={idx}
-                  className={`flex flex-col ${
-                    msg.role === "user" ? "items-end" : "items-start"
-                  }`}
-                >
-                  <div
-                    className={`max-w-[85%] p-3.5 rounded-2xl text-xs sm:text-sm leading-relaxed ${
-                      msg.role === "user"
-                        ? "bg-primary text-white rounded-br-none"
-                        : "bg-surface border border-line text-body rounded-bl-none shadow-sm"
-                    }`}
-                  >
-                    {msg.role === "user" ? (
-                      <p className="whitespace-pre-line">{msg.content}</p>
-                    ) : (
-                      renderMarkdownContent(msg.content)
-                    )}
-
-                    {msg.sources && msg.sources.length > 0 && (
-                      <div className="mt-2 pt-2 border-t border-line text-[10px] text-primary">
-                        <span>Grounded in: </span>
-                        {msg.sources.map((s, sIdx) => (
-                          <span key={sIdx} className="font-mono">
-                            [{s.document_name} p.{s.page}]
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))
-            )}
-
-            {chatLoading && (
-              <div className="flex items-center gap-2 text-xs text-muted p-2">
-                <div className="w-2 h-2 rounded-full bg-primary animate-ping" />
-                <span>{MASCOT_NAME} is thinking...</span>
-              </div>
-            )}
-          </div>
-
-          {/* Input Box */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSendTutorChat();
-            }}
-            className="flex items-center gap-2 pt-2"
-          >
-            <input
-              type="text"
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              placeholder={`Ask a question about ${lesson.title}...`}
-              disabled={chatLoading}
-              className="flex-1 px-4 py-2.5 rounded-xl bg-subtle border border-line text-xs sm:text-sm text-heading placeholder:text-muted focus:outline-none focus:border-primary focus:bg-surface transition"
-            />
-            <button
-              type="submit"
-              disabled={!chatInput.trim() || chatLoading}
-              className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white transition disabled:opacity-50"
-            >
-              <Send className="w-4 h-4" />
-            </button>
+      {ready && panel === "lesson" && (
+        <footer className="border-t border-line">
+          <VoiceStatus voice={voice} className="mx-auto max-w-3xl px-4 pt-1 md:px-8" />
+          <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2 px-4 py-2 md:px-8">
+          <form onSubmit={(e) => { e.preventDefault(); handleSendTutorChat(); }} className="ask-bar order-2 md:order-1 md:w-auto md:flex-1">
+            <label htmlFor="lesson-ask" className="sr-only">Ask about this lesson</label>
+            {/* Reading aloud stops first, so the microphone does not hear the tutor. */}
+            <MicButton voice={voice} disabled={chatLoading} onStart={stopReading} />
+            <input id="lesson-ask" value={chatInput} onChange={(e) => setChatInput(e.target.value)} disabled={chatLoading}
+              placeholder="Ask a question about this lesson" />
+            <button type="submit" className="btn" disabled={!chatInput.trim() || chatLoading} aria-label={`Ask ${MASCOT_NAME}`}><Send size={20} aria-hidden /></button>
           </form>
-        </div>
+          <div className="order-1 flex w-full gap-2 md:order-2 md:ml-auto md:w-auto">
+            <button type="button" className="btn-quiet" disabled={step === 0} onClick={() => goTo(step - 1)}>Back</button>
+            {step < last ? (
+              <button type="button" className="btn-primary flex-1" onClick={() => goTo(step + 1)}>Next step <ArrowRight size={20} aria-hidden /></button>
+            ) : (
+              !completed && <button type="button" className="btn-primary flex-1" onClick={finish} disabled={!progress}>Finish lesson <CheckCircle2 size={20} aria-hidden /></button>
+            )}
+          </div>
+          </div>
+        </footer>
       )}
-
-      {/* Tab 8: Reflection & Completion */}
-      {!loading && !generating && lesson && activeTab === "reflection" && (
-        <div className="bg-surface rounded-3xl p-6 sm:p-8 border border-line space-y-6 shadow-sm">
-          <div className="space-y-1">
-            <h2 className="text-base sm:text-lg font-bold text-heading">
-              Lesson Reflection & Self-Assessment
-            </h2>
-            <p className="text-xs text-muted">
-              Summarizing what you learned in your own words solidifies long-term memory retention.
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-body">
-              What was the most important concept or insight you learned today?
-            </label>
-            <textarea
-              rows={4}
-              value={reflectionText}
-              onChange={(e) => setReflectionText(e.target.value)}
-              placeholder="e.g., In-order traversal of a BST always yields sorted keys because left subtree is always smaller than the root..."
-              className="w-full p-4 rounded-2xl bg-subtle border border-line text-xs sm:text-sm text-heading placeholder:text-muted focus:outline-none focus:border-primary focus:bg-surface transition"
-            />
-            <div className="flex justify-end">
-              <button
-                onClick={handleSaveReflection}
-                disabled={savingReflection}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-subtle hover:bg-codeblock text-heading border border-line transition"
-              >
-                {savingReflection ? "Saving..." : "Save Reflection"}
-              </button>
-            </div>
-          </div>
-
-          <div className="p-5 rounded-2xl bg-subtle border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <h3 className="text-sm font-bold text-heading">Complete Lesson Milestone</h3>
-              <p className="text-xs text-muted">
-                Marking this lesson complete updates your course roadmap. Topic mastery comes from quizzes.
-              </p>
-            </div>
-
-            <button
-              onClick={handleToggleLessonComplete}
-              className={`px-5 py-2.5 rounded-xl text-xs font-bold transition border flex items-center justify-center gap-2 ${
-                progress?.completed
-                  ? "bg-accent-light text-accent border-accent/25"
-                  : "bg-primary text-white border-transparent hover:bg-primary-hover"
-              }`}
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>{progress?.completed ? "Completed! Mark Unfinished" : "Mark Lesson Complete"}</span>
-            </button>
-          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 };

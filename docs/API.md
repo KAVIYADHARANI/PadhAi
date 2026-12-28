@@ -112,7 +112,7 @@ When the backend runs locally, interactive docs are at `http://127.0.0.1:8000/do
 
 | Method | Path | What it does |
 |---|---|---|
-| POST | `/api/quizzes` | Get or generate questions: `course_id`, `topic_id`, `count` (1–20) |
+| POST | `/api/quizzes` | Get or generate questions: `course_id`, `topic_id`, `count` (1–20). Without `topic_id`: one question from every topic; `topics_without_question` names those that got none |
 | POST | `/api/attempts` | Submit `question_id`, `selected_answer`, `time_ms`. Graded by code; updates mastery → `201` with `correct` and `new_mastery_score`. |
 | GET | `/api/progress/{course_id}` | Mastery per topic and ranked `weak_topics` (below 0.60) |
 

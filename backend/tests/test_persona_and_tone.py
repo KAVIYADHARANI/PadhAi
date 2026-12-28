@@ -103,7 +103,7 @@ def test_seed_lines_bank_loaded():
     """Verify seed lines are loaded and conform to README 11.5 schema."""
     pack = load_persona_pack("tanglish")
     assert pack.name == "tanglish"
-    assert len(pack.lines) == 7
+    assert len(pack.lines) == 13
     assert len({line.id for line in pack.lines}) == len(pack.lines)
 
     for line in pack.lines:
@@ -116,8 +116,11 @@ def test_seed_lines_bank_loaded():
             "quiz_streak",
             "break_prompt",
             "fallback",
+            "left_frame",
+            "look_away",
+            "drowsiness",
         }
-        assert line.tone in {"patient", "hype", "friendly_checkin", "friendly"}
+        assert line.tone in {"patient", "hype", "friendly_checkin", "friendly", "strict"}
         assert line.reviewed_by == "pending"
         assert line.text
 

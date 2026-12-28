@@ -1,8 +1,10 @@
+import { signalManager } from "../buddy/signalManager";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QuizView } from "../components/QuizView";
 import { ProgressView } from "../components/ProgressView";
 import { CoursePage } from "../pages/CoursePage";
+import { useRoute } from "../router";
 import { api } from "../services/api";
 import { Course, CourseProgress, QuizResponse, Topic } from "../types";
 
@@ -13,6 +15,7 @@ vi.mock("../services/api", async (importOriginal) => {
     api: {
       ...actual.api,
       getCourseTopics: vi.fn(),
+      getCourseRoadmap: vi.fn().mockResolvedValue({ items: [] }),
       generateQuiz: vi.fn(),
       submitAttempt: vi.fn(),
       getCourseProgress: vi.fn(),
@@ -113,20 +116,46 @@ describe("Quiz and Progress Views", () => {
   });
 
   describe("QuizView Component", () => {
-    it("loads course topics and displays topic selection", async () => {
+    it("outside a lesson, asks from every topic of the subject and names topics without a question", async () => {
       vi.mocked(api.getCourseTopics).mockResolvedValueOnce(mockTopics);
-
-      render(<QuizView courseId={1} />);
-
-      expect(screen.getByText(/Loading course syllabus topics/i)).toBeInTheDocument();
-
-      await waitFor(() => {
-        expect(screen.getByText("Select Topic for Practice Quiz")).toBeInTheDocument();
+      vi.mocked(api.generateQuiz).mockResolvedValueOnce({
+        course_id: 1, topic_id: null, topics_without_question: ["Buses"],
+        questions: [mockQuiz.questions[0], { ...mockQuiz.questions[1], topic_id: 102 }],
       });
+      vi.mocked(api.submitAttempt).mockResolvedValueOnce({
+        id: 1, question_id: 1, selected_answer: "x", correct: true, answer: "When instructions depend on each other's data", explanation: "x",
+        source_chunk_ids: [], new_mastery_score: 1, time_ms: 1, created_at: new Date().toISOString(),
+      });
+      render(<QuizView courseId={1} />);
+      expect(await screen.findByRole("heading", { name: "Quiz on the whole subject" })).toBeInTheDocument();
+      expect(screen.getByText("One question from each of the 2 topics.")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Start quiz" }));
 
-      expect(screen.getByText("Pipelining & Hazards")).toBeInTheDocument();
-      expect(screen.getByText("Memory Hierarchy")).toBeInTheDocument();
-      expect(screen.getByText(/Start 5-Question Quiz/i)).toBeInTheDocument();
+      expect(await screen.findByText("Pipelining & Hazards")).toBeInTheDocument();
+      expect(api.generateQuiz).toHaveBeenLastCalledWith(1, null);
+      expect(screen.getByText("No question this time for: Buses.")).toBeInTheDocument();
+      fireEvent.click(screen.getByText("When instructions depend on each other's data"));
+      fireEvent.click(screen.getByText("Submit Answer"));
+      fireEvent.click(await screen.findByText("Next Question"));
+      expect(screen.getByText("Memory Hierarchy")).toBeInTheDocument(); // each question names its topic
+    });
+
+    it("for one topic, asks only about it and offers no other topic", async () => {
+      vi.mocked(api.getCourseTopics).mockResolvedValueOnce(mockTopics);
+      vi.mocked(api.generateQuiz).mockResolvedValueOnce(mockQuiz);
+      render(<QuizView courseId={1} topicId={101} />);
+      expect(await screen.findByRole("heading", { name: "Quiz on Pipelining & Hazards" })).toBeInTheDocument();
+      expect(screen.queryByText("Memory Hierarchy")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Start quiz" }));
+      await screen.findByText("Question 1 of 2");
+      expect(api.generateQuiz).toHaveBeenLastCalledWith(1, 101);
+    });
+
+    it("says so when the lesson's topic is no longer in the course", async () => {
+      vi.mocked(api.getCourseTopics).mockResolvedValueOnce(mockTopics);
+      render(<QuizView courseId={1} topicId={0} />);
+      expect(await screen.findByRole("alert")).toHaveTextContent(/no longer in your course/);
+      expect(screen.queryByRole("button", { name: "Start quiz" })).not.toBeInTheDocument();
     });
 
     it("starts quiz, renders question without persona banter, and submits answer", async () => {
@@ -145,14 +174,14 @@ describe("Quiz and Progress Views", () => {
         created_at: new Date().toISOString(),
       });
 
-      render(<QuizView courseId={1} initialTopicId={101} />);
+      render(<QuizView courseId={1} topicId={101} />);
 
       await waitFor(() => {
-        expect(screen.getByText("Start 5-Question Quiz")).toBeInTheDocument();
+        expect(screen.getByText("Start quiz")).toBeInTheDocument();
       });
 
       // Start quiz
-      fireEvent.click(screen.getByText("Start 5-Question Quiz"));
+      fireEvent.click(screen.getByText("Start quiz"));
 
       await waitFor(() => {
         expect(screen.getByText("Question 1 of 2")).toBeInTheDocument();
@@ -178,7 +207,10 @@ describe("Quiz and Progress Views", () => {
         screen.getByText(/Data hazards occur when dependent instructions/i)
       ).toBeInTheDocument();
       expect(screen.getByText(/New Topic Mastery: 85%/i)).toBeInTheDocument();
-      expect(screen.getByText("chunk #12")).toBeInTheDocument();
+      // The result has no page number, only an internal chunk number, which must not be shown.
+      expect(screen.queryByText(/chunk|grounded in/i)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /When instructions depend.*Correct answer/ })).toHaveClass("border-success");
+      expect(screen.queryByText("Your answer")).not.toBeInTheDocument();
       expect(screen.getByText("Next Question")).toBeInTheDocument();
     });
 
@@ -195,7 +227,7 @@ describe("Quiz and Progress Views", () => {
         mockTopics.map((t) => ({ ...t, grouping_method: "llm" as const }))
       );
       render(<QuizView courseId={1} />);
-      await waitFor(() => expect(screen.getByText("Select Topic for Practice Quiz")).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText("Quiz on the whole subject")).toBeInTheDocument());
       expect(screen.queryByTestId("heuristic-topics-notice")).not.toBeInTheDocument();
     });
 
@@ -216,9 +248,9 @@ describe("Quiz and Progress Views", () => {
       });
       const onQuizEvent = vi.fn();
 
-      render(<QuizView courseId={1} initialTopicId={101} onQuizEvent={onQuizEvent} />);
-      await waitFor(() => expect(screen.getByText("Start 5-Question Quiz")).toBeInTheDocument());
-      fireEvent.click(screen.getByText("Start 5-Question Quiz"));
+      render(<QuizView courseId={1} topicId={101} onQuizEvent={onQuizEvent} />);
+      await waitFor(() => expect(screen.getByText("Start quiz")).toBeInTheDocument());
+      fireEvent.click(screen.getByText("Start quiz"));
       await waitFor(() => expect(screen.getByText("Question 1 of 2")).toBeInTheDocument());
       expect(onQuizEvent).toHaveBeenCalledWith(expect.objectContaining({ type: "question_started" }));
 
@@ -230,6 +262,8 @@ describe("Quiz and Progress Views", () => {
         )
       );
       expect(onQuizEvent).toHaveBeenCalledWith(expect.objectContaining({ type: "answer_submitted" }));
+      expect(screen.getByRole("button", { name: /When cache lines are warm.*Your answer/ })).toHaveClass("border-error");
+      expect(screen.getByRole("button", { name: /When instructions depend.*Correct answer/ })).toHaveClass("border-success");
     });
   });
 
@@ -266,47 +300,78 @@ describe("Quiz and Progress Views", () => {
   });
 
   describe("CoursePage Navigation Tabs", () => {
-    it("switches tabs between Knowledge Base, Practice Quiz, and Mastery & Progress", async () => {
+    // Tabs are addresses now, so render the page from the address, as the app does.
+    const Routed = () => {
+      const route = useRoute();
+      return route.name === "course" || route.name === "lesson" ? <CoursePage course={mockCourse} route={route} /> : null;
+    };
+    beforeEach(() => {
+      window.location.hash = `#/course/${mockCourse.id}/materials`;
+    });
+
+    it("switches tabs between Notes, Practise and Progress", async () => {
       vi.mocked(api.getCourseTopics).mockResolvedValueOnce(mockTopics);
       vi.mocked(api.getCourseProgress).mockResolvedValueOnce(mockProgress);
 
-      render(<CoursePage course={mockCourse} onBack={vi.fn()} />);
+      render(<Routed />);
 
-      // Default active tab is Knowledge Base
-      expect(screen.getByText("Knowledge Base")).toBeInTheDocument();
-      expect(screen.getByText("Course Knowledge Base")).toBeInTheDocument();
+      expect(within(screen.getByRole("navigation", { name: "Course" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["Today", "Progress", "Practise", "Notes"]);
+      expect(screen.getByRole("button", { name: "Notes" })).toHaveAttribute("aria-current", "page");
+      expect(screen.getByText("Your notes")).toBeInTheDocument();
 
-      // Switch to Practice Quiz tab
-      fireEvent.click(screen.getByText("Practice Quiz"));
+      fireEvent.click(screen.getByRole("button", { name: "Practise" }));
       await waitFor(() => {
-        expect(screen.getByText("Select Topic for Practice Quiz")).toBeInTheDocument();
+        expect(screen.getByText("Quiz on the whole subject")).toBeInTheDocument();
       });
 
-      // Switch to Mastery & Progress tab
-      fireEvent.click(screen.getByText("Mastery & Progress"));
+      fireEvent.click(screen.getByRole("button", { name: "Progress" }));
       await waitFor(() => {
         expect(screen.getByText("Topic Mastery Breakdown")).toBeInTheDocument();
       });
     });
 
-    it("keeps the companion mounted across tabs so the study session is not restarted (I4)", async () => {
+    it("goes back to the whole subject after a quiz on one weak topic", async () => {
       vi.mocked(api.getCourseTopics).mockResolvedValue(mockTopics);
-      render(<CoursePage course={mockCourse} onBack={vi.fn()} />);
+      vi.mocked(api.getCourseProgress).mockResolvedValueOnce(mockProgress);
+      render(<Routed />);
+      fireEvent.click(screen.getByRole("button", { name: "Progress" }));
+      fireEvent.click((await screen.findAllByText("Quiz Me on This Topic"))[0]);
+      expect(await screen.findByRole("heading", { name: "Quiz on Pipelining & Hazards" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Whole subject quiz" }));
+      expect(await screen.findByRole("heading", { name: "Quiz on the whole subject" })).toBeInTheDocument();
+    });
 
-      const panel = screen.getByTestId("materials-panel");
+    it("turns the camera off when the student leaves the course", () => {
+      const stop = vi.spyOn(signalManager, "stop");
+      render(<Routed />).unmount();
+      expect(stop).toHaveBeenCalled();
+      stop.mockRestore();
+    });
+
+    it("keeps the companion mounted across tabs and lessons so the study session is not restarted (I4)", async () => {
+      vi.mocked(api.getCourseTopics).mockResolvedValue(mockTopics);
+      render(<Routed />);
+
+      const panel = screen.getByTestId("buddy-panel");
+      const timer = screen.getByText(/Study:/);
+
+      fireEvent.click(screen.getByRole("button", { name: "Practise" }));
+      await waitFor(() => expect(screen.getByText("Quiz on the whole subject")).toBeInTheDocument());
+      // Same nodes, still shown: the timer is on every course screen.
+      expect(screen.getByTestId("buddy-panel")).toBe(panel);
+      expect(screen.getByText(/Study:/)).toBe(timer);
       expect(panel).not.toHaveAttribute("hidden");
+      expect(panel).toContainElement(screen.getByText("Camera Off"));
 
-      fireEvent.click(screen.getByText("Practice Quiz"));
-      await waitFor(() => expect(screen.getByText("Select Topic for Practice Quiz")).toBeInTheDocument());
-      // Same element, only hidden: Buddy (and its session) stays mounted.
-      expect(screen.getByTestId("materials-panel")).toBe(panel);
-      expect(panel).toHaveAttribute("hidden");
-      // jsdom loads no Tailwind: a display class here would make the panel visible in a browser.
-      expect(panel.className.split(" ")).not.toContain("grid");
+      // One card at all times: nothing makes her small.
+      expect(screen.queryByRole("button", { name: "Minimize companion" })).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByText("Knowledge Base"));
-      expect(screen.getByTestId("materials-panel")).toBe(panel);
-      expect(panel).not.toHaveAttribute("hidden");
+      act(() => {
+        window.location.hash = `#/course/${mockCourse.id}/lesson/1/t1`;
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      });
+      await waitFor(() => expect(panel).toHaveAttribute("hidden"));
+      expect(screen.getByText(/Study:/)).toBe(timer);
     });
   });
 });

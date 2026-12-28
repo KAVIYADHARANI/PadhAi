@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { BookOpen, LogIn, UserPlus, AlertCircle, Sparkles } from "lucide-react";
+import { LogIn, UserPlus, AlertCircle, Sparkles } from "lucide-react";
 import { PRODUCT_NAME, TAGLINE, TAGLINE_TA } from "../brand";
 import { useAuth } from "../contexts/AuthContext";
 import { ThemeToggle } from "../components/ThemeToggle";
+import { Tutor } from "../components/tutor/Tutor";
 
 export const LoginPage: React.FC = () => {
   const { loginWithEmail, registerWithEmail, loginWithGoogle } = useAuth();
@@ -63,21 +64,17 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-app relative overflow-hidden transition-colors duration-150">
+    <div className="min-h-screen flex items-center justify-center p-4 bg-app transition-colors duration-150">
       {/* Top-right theme toggle */}
       <div className="fixed top-4 right-4 z-20">
         <ThemeToggle showLabel />
       </div>
 
-      {/* Background soft glow orbs */}
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/10 dark:bg-primary/20 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-accent/10 dark:bg-accent/15 rounded-full blur-3xl pointer-events-none" />
-
       <div className="w-full max-w-md relative z-10 animate-in fade-in duration-200">
         {/* Brand header */}
         <div className="text-center mb-8">
-          <div className="inline-flex w-16 h-16 rounded-2xl bg-primary-light border border-primary/20 items-center justify-center shadow-card mb-4">
-            <BookOpen className="w-8 h-8 text-primary" />
+          <div className="mx-auto mb-4 flex justify-center">
+            <Tutor state="idle" size="medium" className="h-36 w-36 rounded-full bg-tutor-stage overflow-hidden" />
           </div>
           <h1 className="text-3xl font-extrabold tracking-tight text-heading">
             {PRODUCT_NAME}
@@ -95,7 +92,7 @@ export const LoginPage: React.FC = () => {
                 setIsRegister(false);
                 setError(null);
               }}
-              className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all min-h-[36px] ${
+              className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all min-h-[44px] ${
                 !isRegister
                   ? "bg-surface text-primary shadow-sm"
                   : "text-muted hover:text-heading"
@@ -109,7 +106,7 @@ export const LoginPage: React.FC = () => {
                 setIsRegister(true);
                 setError(null);
               }}
-              className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all min-h-[36px] ${
+              className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all min-h-[44px] ${
                 isRegister
                   ? "bg-surface text-primary shadow-sm"
                   : "text-muted hover:text-heading"
@@ -120,7 +117,7 @@ export const LoginPage: React.FC = () => {
           </div>
 
           {error && (
-            <div className="mb-5 p-3 rounded-xl bg-error-light border border-error/25 text-error text-xs flex items-center gap-2">
+            <div role="alert" className="mb-5 p-3 rounded-xl bg-error-light border border-error/25 text-error text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -128,38 +125,42 @@ export const LoginPage: React.FC = () => {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-heading mb-1.5">
+              <label htmlFor="login-email" className="block text-xs font-semibold text-heading mb-1.5">
                 Email Address
               </label>
               <input
+                id="login-email"
                 type="email"
+                autoComplete={"email"}
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="student@example.com"
-                className="w-full px-3.5 py-2.5 rounded-btn bg-subtle border border-line text-heading placeholder:text-muted text-sm focus:outline-none focus:border-primary focus:bg-surface transition"
+                className="w-full px-3.5 py-2.5 rounded-btn bg-subtle border border-control-border text-heading placeholder:text-muted text-sm focus:outline-none focus:border-primary focus:bg-surface transition"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-heading mb-1.5">
+              <label htmlFor="login-password" className="block text-xs font-semibold text-heading mb-1.5">
                 Password
               </label>
               <input
+                id="login-password"
                 type="password"
+                autoComplete={isRegister ? "new-password" : "current-password"}
                 required
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 rounded-btn bg-subtle border border-line text-heading placeholder:text-muted text-sm focus:outline-none focus:border-primary focus:bg-surface transition"
+                className="w-full px-3.5 py-2.5 rounded-btn bg-subtle border border-control-border text-heading placeholder:text-muted text-sm focus:outline-none focus:border-primary focus:bg-surface transition"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 px-4 rounded-btn text-sm font-semibold text-white bg-primary hover:bg-primary-hover shadow-sm transition disabled:opacity-50 flex items-center justify-center gap-2 min-h-[44px]"
+              className="w-full py-2.5 px-4 rounded-btn text-sm font-semibold text-on-primary bg-primary hover:bg-primary-hover shadow-sm transition disabled:opacity-50 flex items-center justify-center gap-2 min-h-[44px]"
             >
               {isRegister ? (
                 <>

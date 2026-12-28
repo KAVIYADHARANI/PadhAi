@@ -2,10 +2,9 @@ import React, { useState } from "react";
 import { PRODUCT_NAME, MASCOT_NAME } from "../brand";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../services/api";
-import { ThemeToggle } from "../components/ThemeToggle";
+import { Dialog } from "../components/ui";
 import {
-  ShieldCheck,
-  Camera,
+    Camera,
   Server,
   Trash2,
   Lock,
@@ -38,31 +37,16 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onBack }) => {
   };
 
   return (
-    <div className="min-h-screen bg-app text-body pb-20 transition-colors duration-150">
-      {/* Header */}
-      <header className="bg-surface/95 backdrop-blur-md border-b border-line sticky top-0 z-10">
-        <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
-          <button
-            onClick={onBack}
-            className="inline-flex items-center gap-2 text-sm text-muted hover:text-heading transition-colors font-medium min-h-[44px] min-w-[44px]"
-          >
+    <div className="pb-20">
+      {/* Hero Banner */}
+      <div className="bg-primary-light/80 border-b border-line py-10 px-4 shadow-sm">
+        <div className="max-w-4xl mx-auto space-y-3">
+          <button onClick={onBack} className="btn btn-quiet">
             <ArrowLeft className="w-4 h-4" />
             Back to Dashboard
           </button>
-          <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-2 text-primary font-bold tracking-tight">
-              <ShieldCheck className="w-5 h-5 text-accent" />
-              <span>{PRODUCT_NAME} Privacy & Sovereignty</span>
-            </div>
-            <ThemeToggle showLabel />
-          </div>
-        </div>
-      </header>
-
-      {/* Hero Banner */}
-      <div className="bg-gradient-to-br from-primary-light/80 via-surface to-accent-light/60 border-b border-line py-10 px-4 shadow-sm">
-        <div className="max-w-4xl mx-auto space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent-light text-accent text-xs font-semibold border border-accent/25">
+          <br />
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-subtle text-secondary text-xs font-semibold border border-line">
             <Lock className="w-3.5 h-3.5" />
             Zero Raw Frame Telemetry & Local Processing
           </div>
@@ -74,12 +58,12 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onBack }) => {
       </div>
 
       {/* Main Content */}
-      <main className="max-w-4xl mx-auto px-4 mt-8 space-y-8">
+      <div className="max-w-4xl mx-auto px-4 mt-8 space-y-8">
         {/* Core Pillars */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Pillar 1: Camera */}
           <div className="bg-surface rounded-xl p-6 border border-line shadow-sm space-y-3">
-            <div className="w-10 h-10 rounded-lg bg-accent-light flex items-center justify-center text-accent">
+            <div className="w-10 h-10 rounded-lg bg-subtle flex items-center justify-center text-secondary">
               <Camera className="w-5 h-5" />
             </div>
             <h2 className="text-lg font-bold text-heading">Local Camera & 0 Raw Frames</h2>
@@ -122,6 +106,15 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onBack }) => {
           <hr className="border-line" />
 
           <div>
+            <h3 className="text-base font-bold text-heading">Microphone & Voice</h3>
+            <p className="text-sm text-body mt-1 leading-relaxed">
+              The microphone is optional and listens only after you press its button. Your browser turns your speech into text; some browsers send the sound to their own online service to do this. {PRODUCT_NAME} never receives or stores the sound. It gets the text only when you send your question. Reading answers aloud also uses your browser, and some of its voices work online.
+            </p>
+          </div>
+
+          <hr className="border-line" />
+
+          <div>
             <h3 className="text-base font-bold text-heading">Anonymous Observability & Security</h3>
             <p className="text-sm text-body mt-1 leading-relaxed">
               Our backend auditing systems strictly track numerical telemetry (latency, token count, guardrail layer triggered). It is architecturally impossible for conversation text or document notes to be stored in our monitoring sinks.
@@ -147,19 +140,27 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onBack }) => {
             <button
               id="open-delete-account-modal"
               onClick={() => setShowDeleteModal(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold shadow-sm transition-colors min-h-[44px]"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-error hover:bg-error text-surface text-sm font-semibold shadow-sm transition-colors min-h-[44px]"
             >
               <Trash2 className="w-4 h-4" />
               Delete My Account & All Data
             </button>
           </div>
         </section>
-      </main>
+      </div>
 
       {/* Confirmation Modal */}
       {showDeleteModal && (
-        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-surface rounded-2xl max-w-md w-full p-6 shadow-2xl border border-line space-y-4 animate-in fade-in zoom-in-95 duration-150">
+        <Dialog
+          label="Delete account confirmation"
+          onClose={() => {
+            if (isDeleting) return;
+            setShowDeleteModal(false);
+            setDeleteConfirmation("");
+            setDeleteError(null);
+          }}
+          className="max-w-md p-6 space-y-4"
+        >
             <div className="w-12 h-12 rounded-xl bg-error-light text-error flex items-center justify-center mx-auto">
               <AlertTriangle className="w-6 h-6" />
             </div>
@@ -172,7 +173,7 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onBack }) => {
             </div>
 
             {deleteError && (
-              <div className="p-3 rounded-lg bg-error-light text-error text-xs border border-error/25">
+              <div role="alert" className="p-3 rounded-lg bg-error-light text-error text-xs border border-error/25">
                 {deleteError}
               </div>
             )}
@@ -187,7 +188,7 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onBack }) => {
                 value={deleteConfirmation}
                 onChange={(e) => setDeleteConfirmation(e.target.value)}
                 placeholder="DELETE"
-                className="w-full px-3 py-2 bg-subtle border border-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500 font-mono text-heading"
+                className="w-full px-3 py-2 bg-subtle border border-control-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-error font-mono text-heading"
               />
             </div>
 
@@ -209,13 +210,12 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onBack }) => {
                 type="button"
                 disabled={deleteConfirmation !== "DELETE" || isDeleting}
                 onClick={handleDeleteAccount}
-                className="flex-1 py-2 px-3 bg-red-600 hover:bg-red-700 disabled:bg-red-400 text-white rounded-lg text-sm font-semibold transition-colors flex items-center justify-center gap-2 min-h-[44px]"
+                className="flex-1 py-2 px-3 bg-error hover:bg-error disabled:bg-error text-surface rounded-lg text-sm font-semibold transition-colors flex items-center justify-center gap-2 min-h-[44px]"
               >
                 {isDeleting ? "Deleting..." : "Permanently Delete"}
               </button>
             </div>
-          </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

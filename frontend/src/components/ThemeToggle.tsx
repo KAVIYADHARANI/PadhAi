@@ -27,7 +27,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
       } py-2 rounded-btn text-xs font-semibold bg-subtle/70 text-body hover:text-heading hover:bg-subtle border border-line transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${className}`}
     >
       {isDark ? (
-        <Sun className="w-4 h-4 text-amber-400 shrink-0" />
+        <Sun className="w-4 h-4 text-warning shrink-0" />
       ) : (
         <Moon className="w-4 h-4 text-primary shrink-0" />
       )}

@@ -6,7 +6,9 @@
  *    - Focused (gaze on screen)
  *    - Sustained Look-Away (head turned away for >= 8-12 seconds)
  *    - Possible Drowsiness (high PERCLOS / long closures)
- *    - Uncertain / Face Unavailable (missing face or low quality lighting; NEVER falsely diagnosed as distraction)
+ *    - Uncertain / Face Unavailable (missing face or low quality lighting; NEVER falsely diagnosed as distraction).
+ *      A face that was seen and is then missing for the sustained threshold also emits "left_frame";
+ *      the state stays uncertain and nothing is counted as looking away.
  *    - Paused (browser tab hidden)
  *    - Disabled (camera off)
  * 2. Temporal filtering: ignores brief glances (< sustainedThresholdS).
@@ -47,6 +49,7 @@ export const DEFAULT_FOCUS_CONFIG: FocusEvaluatorConfig = {
 export interface FocusEvent {
   type:
     | "sustained_look_away"
+    | "left_frame"
     | "focus_restored"
     | "possible_drowsiness"
     | "uncertain_state"
@@ -63,6 +66,8 @@ export class FocusEvaluator {
   private state: FocusState = "disabled";
   private lookAwayStartMs: number | null = null;
   private lastReminderMs: number | null = null;
+  private faceMissingSinceMs: number | null = null; // only set when a face was seen just before
+  private lastLeftMs: number | null = null;
   private hasEmittedSustainedEventForCurrentRun = false;
   private hasEmittedDrowsinessForCurrentRun = false;
   private yawnStartMs: number | null = null;
@@ -100,6 +105,8 @@ export class FocusEvaluator {
     this.state = "disabled";
     this.lookAwayStartMs = null;
     this.lastReminderMs = null;
+    this.faceMissingSinceMs = null;
+    this.lastLeftMs = null;
     this.hasEmittedSustainedEventForCurrentRun = false;
     this.hasEmittedDrowsinessForCurrentRun = false;
     this.yawnStartMs = null;
@@ -114,6 +121,25 @@ export class FocusEvaluator {
         timestamp: Date.now(),
       });
     }
+  }
+
+  /**
+   * A dark or covered camera can also lose the face, so this only counts a face that was seen just before.
+   * It waits for the look-away/tiredness pause but does not restart it, so those reminders keep their timing.
+   */
+  private checkLeftFrame(signal: FaceSignalsPayload | null, prevState: FocusState, nowMs: number): void {
+    if (!signal || signal.facePresent) {
+      this.faceMissingSinceMs = null;
+      return;
+    }
+    if (prevState === "focused" || prevState === "looking_away" || prevState === "drowsy") this.faceMissingSinceMs = nowMs;
+    if (this.faceMissingSinceMs === null) return;
+    const missingS = (nowMs - this.faceMissingSinceMs) / 1000;
+    const lastMs = Math.max(this.lastReminderMs ?? -Infinity, this.lastLeftMs ?? -Infinity);
+    if (missingS < this.config.sustainedThresholdS || nowMs - lastMs < this.config.cooldownS * 1000) return;
+    this.faceMissingSinceMs = null; // once per absence
+    this.lastLeftMs = nowMs;
+    this.emit({ type: "left_frame", state: "uncertain", lookAwayDurationS: 0, timestamp: nowMs });
   }
 
   /**
@@ -141,6 +167,7 @@ export class FocusEvaluator {
     // 1. Camera disabled
     if (!options.cameraEnabled || mode === "camera_off") {
       this.state = "disabled";
+      this.faceMissingSinceMs = null;
       this.lookAwayStartMs = null;
       this.hasEmittedSustainedEventForCurrentRun = false;
       this.hasEmittedDrowsinessForCurrentRun = false;
@@ -161,6 +188,7 @@ export class FocusEvaluator {
     // 2. Tab hidden / paused
     if (!options.tabVisible) {
       this.state = "paused";
+      this.faceMissingSinceMs = null;
       this.lookAwayStartMs = null;
       this.hasEmittedSustainedEventForCurrentRun = false;
       this.hasEmittedDrowsinessForCurrentRun = false;
@@ -196,8 +224,10 @@ export class FocusEvaluator {
           timestamp: nowMs,
         });
       }
+      this.checkLeftFrame(signal, prevState, nowMs);
       return this.state;
     }
+    this.faceMissingSinceMs = null;
 
     // 4. Check for possible drowsiness (Yawn, Prolonged Eye Closure, Repeated Slow Blinks, or High PERCLOS)
     if (signal.jawOpen >= yawnThreshold && mode !== "presence_only") {

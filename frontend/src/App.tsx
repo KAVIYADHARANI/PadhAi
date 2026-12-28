@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { Navbar } from "./components/Navbar";
@@ -7,68 +7,74 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { CoursePage } from "./pages/CoursePage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { Course } from "./types";
-import { Loader2 } from "lucide-react";
+import { api, ApiError } from "./services/api";
+import { navigate, Route, useRoute } from "./router";
+import { ErrorNote, OfflineBanner } from "./components/ui";
+import { Tutor } from "./components/tutor/Tutor";
 import { ScreenNotificationBanner } from "./components/buddy/ScreenNotificationBanner";
 
 // Paper 2 study page: only on the development server, never in a production build.
 const StudyPage = import.meta.env.DEV ? lazy(() => import("./pages/LookingAwayStudyPage")) : null;
 
+/** Loads the course named in the address, so direct links and refresh work. */
+const CourseRoute: React.FC<{ route: Extract<Route, { name: "course" | "lesson" }> }> = ({ route }) => {
+  const [courses, setCourses] = useState<Course[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const course = courses?.find((c) => c.id === route.courseId);
+
+  const load = useCallback(() => {
+    setError(null);
+    api.getCourses().then(setCourses, (err) => setError(err instanceof ApiError ? err.message : "The course could not be loaded."));
+  }, []);
+  useEffect(load, [load]);
+
+  if (course) return <CoursePage key={course.id} course={course} route={route} />;
+  return (
+    <div className="mx-auto max-w-xl space-y-4 p-6">
+      {error ? <ErrorNote message={error} onRetry={load} />
+        : courses ? <ErrorNote message="Course not found." />
+        : <p role="status" className="text-muted">Loading your course…</p>}
+      <button type="button" className="btn-quiet" onClick={() => navigate({ name: "dashboard" })}>Back to dashboard</button>
+    </div>
+  );
+};
+
 const MainContent: React.FC = () => {
   const { user, loading } = useAuth();
-  const isPreview = typeof window !== "undefined" && window.location.search.includes("preview=course");
-  const previewCourse: Course = {
-    id: 1,
-    user_id: 1,
-    name: "Data Warehousing & Analytics",
-    goal_days: 14,
-    hours_per_day: 2,
-    level: "intermediate",
-    created_at: "2026-11-01T10:00:00Z",
-  };
+  const route = useRoute();
 
-  const [selectedCourse, setSelectedCourse] = useState<Course | null>(isPreview ? previewCourse : null);
-  const [view, setView] = useState<"dashboard" | "privacy">("dashboard");
-
-  if (loading && !isPreview) {
+  if (loading) {
     return (
-      <div className="min-h-screen bg-app flex flex-col items-center justify-center">
-        <Loader2 className="w-10 h-10 text-primary animate-spin mb-4" />
-        <p className="text-sm text-muted font-medium">Initializing session...</p>
+      <div role="status" className="flex min-h-screen flex-col items-center justify-center bg-app">
+        <span className="h-32 w-32"><Tutor size="stage" /></span>
+        <p className="font-bold text-muted">Signing you in…</p>
       </div>
     );
   }
 
-  if (!user && !isPreview) {
+  if (!user) {
     return <LoginPage />;
   }
 
-  return (
-    <div className="min-h-screen bg-app flex flex-col text-body transition-colors duration-150">
-      <ScreenNotificationBanner />
-      <Navbar
-        onNavigateHome={() => {
-          setSelectedCourse(null);
-          setView("dashboard");
-        }}
-        onNavigatePrivacy={() => {
-          setSelectedCourse(null);
-          setView("privacy");
-        }}
-      />
+  const home = () => navigate({ name: "dashboard" });
+  const privacy = () => navigate({ name: "privacy" });
 
-      <main className="flex-1 pb-16">
-        {view === "privacy" ? (
-          <PrivacyPage onBack={() => setView("dashboard")} />
-        ) : selectedCourse ? (
-          <CoursePage
-            course={selectedCourse}
-            onBack={() => setSelectedCourse(null)}
+  return (
+    <div className="flex min-h-screen flex-col bg-app text-body">
+      <ScreenNotificationBanner />
+      <OfflineBanner />
+      <Navbar onNavigateHome={home} onNavigatePrivacy={privacy} />
+
+      <main className="flex-1">
+        {route.name === "privacy" ? (
+          <PrivacyPage onBack={home} />
+        ) : route.name === "dashboard" ? (
+          <DashboardPage
+            onSelectCourse={(course, tab = "roadmap") => navigate({ name: "course", courseId: course.id, tab })}
+            onNavigatePrivacy={privacy}
           />
         ) : (
-          <DashboardPage
-            onSelectCourse={(course) => setSelectedCourse(course)}
-            onNavigatePrivacy={() => setView("privacy")}
-          />
+          <CourseRoute route={route} />
         )}
       </main>
     </div>

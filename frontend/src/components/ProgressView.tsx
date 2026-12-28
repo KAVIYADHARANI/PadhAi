@@ -22,7 +22,6 @@ import {
 } from "recharts";
 import { api } from "../services/api";
 import { CourseProgress } from "../types";
-import { useTheme } from "../contexts/ThemeContext";
 import { WeeklyRecapCard } from "./WeeklyRecapCard";
 
 interface ProgressViewProps {
@@ -34,12 +33,10 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
   courseId,
   onPracticeTopic,
 }) => {
-  const { theme } = useTheme();
-  const isDark = theme === "dark";
-
   const [loading, setLoading] = useState(true);
   const [progress, setProgress] = useState<CourseProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let isMounted = true;
@@ -66,7 +63,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [courseId]);
+  }, [courseId, attempt]);
 
   if (loading) {
     return (
@@ -82,7 +79,10 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
       <div className="bg-surface border border-line shadow-card rounded-2xl p-8 text-center max-w-xl mx-auto space-y-4">
         <AlertTriangle className="w-10 h-10 text-error mx-auto" />
         <h3 className="text-lg font-bold text-heading">Progress Unavailable</h3>
-        <p className="text-xs text-muted">{error || "Unable to retrieve course progress."}</p>
+        <p role="alert" className="text-xs text-muted">{error || "Unable to retrieve course progress."}</p>
+        <button onClick={() => setAttempt((n) => n + 1)} className="btn btn-primary">
+          Try again
+        </button>
       </div>
     );
   }
@@ -129,9 +129,9 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
     .map((id) => topics.find((t) => t.topic_id === id))
     .filter((t): t is (typeof topics)[0] => t !== undefined);
 
-  const axisColor = isDark ? "#64748B" : "#94A3B8";
-  const tickFill = isDark ? "#94A3B8" : "#64748B";
-  const refLineColor = isDark ? "#FB7185" : "#E11D48";
+  const axisColor = "rgb(var(--color-control-border))";
+  const tickFill = "rgb(var(--color-muted))";
+  const refLineColor = "rgb(var(--color-error))";
 
   return (
     <div className="space-y-8 animate-in fade-in duration-200">
@@ -144,17 +144,17 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             <Target className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-[11px] font-semibold text-muted uppercase">Average Mastery</p>
+            <p className="text-xs font-semibold text-muted uppercase">Average Mastery</p>
             <p className="text-2xl font-black text-heading">{averageMastery}%</p>
           </div>
         </div>
 
         <div className="bg-surface rounded-2xl p-5 border border-line shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-accent-light border border-accent/20 text-accent flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-xl bg-subtle border border-line text-secondary flex items-center justify-center shrink-0">
             <Flame className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-[11px] font-semibold text-muted uppercase">Total Attempts</p>
+            <p className="text-xs font-semibold text-muted uppercase">Total Attempts</p>
             <p className="text-2xl font-black text-heading">{totalAttempts}</p>
           </div>
         </div>
@@ -164,7 +164,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             <AlertTriangle className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-[11px] font-semibold text-muted uppercase">Focus Areas</p>
+            <p className="text-xs font-semibold text-muted uppercase">Focus Areas</p>
             <p className="text-2xl font-black text-error">
               {weakCount} {weakCount === 1 ? "Topic" : "Topics"}
             </p>
@@ -191,7 +191,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
 
             <div className="flex items-center gap-3 text-xs font-semibold flex-wrap">
               <span className="flex items-center gap-1.5 text-muted">
-                <span className="w-2.5 h-2.5 rounded-sm bg-accent" /> &ge;80% Strong
+                <span className="w-2.5 h-2.5 rounded-sm bg-success" /> &ge;80% Strong
               </span>
               <span className="flex items-center gap-1.5 text-muted">
                 <span className="w-2.5 h-2.5 rounded-sm bg-warning" /> 60-79% Review
@@ -222,7 +222,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                   unit="%"
                 />
                 <Tooltip
-                  cursor={{ fill: isDark ? "rgba(30, 41, 59, 0.55)" : "rgba(241, 245, 249, 0.6)" }}
+                  cursor={{ fill: "rgb(var(--color-subtle) / 0.6)" }}
                   content={({ active, payload }) => {
                     if (active && payload && payload.length) {
                       const data = payload[0].payload;
@@ -250,9 +250,9 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                 />
                 <Bar dataKey="mastery" radius={[6, 6, 0, 0]}>
                   {chartData.map((entry, index) => {
-                    let fill = isDark ? "#FB7185" : "#E11D48"; // red <60
-                    if (entry.mastery >= 80) fill = isDark ? "#14B8A6" : "#0D9488"; // teal >=80
-                    else if (entry.mastery >= 60) fill = isDark ? "#FBBF24" : "#D97706"; // amber 60-79
+                    let fill = "rgb(var(--color-error))"; // <60
+                    if (entry.mastery >= 80) fill = "rgb(var(--color-success))"; // >=80
+                    else if (entry.mastery >= 60) fill = "rgb(var(--color-warning))"; // 60-79
                     return <Cell key={`cell-${index}`} fill={fill} />;
                   })}
                 </Bar>
@@ -274,8 +274,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
           </div>
 
           {weakTopicObjects.length === 0 ? (
-            <div className="p-6 text-center rounded-xl bg-accent-light border border-accent/25 space-y-2">
-              <CheckCircle2 className="w-8 h-8 text-accent mx-auto" />
+            <div className="p-6 text-center rounded-xl bg-subtle border border-line space-y-2">
+              <CheckCircle2 className="w-8 h-8 text-secondary mx-auto" />
               <p className="text-xs font-semibold text-heading">All Topics Above Threshold!</p>
               <p className="text-xs text-muted">
                 You have achieved &ge;60% mastery across your entire syllabus.
@@ -293,7 +293,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-2 mb-1">
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-error-light text-error border border-error/25">
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-pill bg-error-light text-error border border-error/25">
                             Priority #{idx + 1}
                           </span>
                         </div>
@@ -304,7 +304,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                         <span className="text-xs font-extrabold text-error">
                           {masteryPct}%
                         </span>
-                        <p className="text-[10px] text-muted">Mastery</p>
+                        <p className="text-xs text-muted">Mastery</p>
                       </div>
                     </div>
 

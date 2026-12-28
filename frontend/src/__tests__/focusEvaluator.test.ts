@@ -243,6 +243,53 @@ describe("FocusEvaluator State Machine", () => {
     expect(stateLowQuality).toBe("uncertain");
   });
 
+  describe("leaving the frame", () => {
+    const on = { cameraEnabled: true, tabVisible: true };
+    const gone = createSignal({ facePresent: false, qualityScore: 0 });
+    const left = (e: FocusEvent[]) => e.filter((x) => x.type === "left_frame");
+    let events: FocusEvent[];
+    beforeEach(() => {
+      events = [];
+      evaluator.subscribe((e) => events.push(e));
+    });
+
+    it("is reported once, after the face was seen and then missing for the threshold", () => {
+      evaluator.process(createSignal(), { ...on, nowMs: 0 });
+      evaluator.process(gone, { ...on, nowMs: 1000 });
+      evaluator.process(gone, { ...on, nowMs: 10_000 });
+      expect(left(events)).toHaveLength(0);
+      expect(evaluator.process(gone, { ...on, nowMs: 11_000 })).toBe("uncertain"); // still never "looking away"
+      evaluator.process(gone, { ...on, nowMs: 90_000 });
+      expect(left(events)).toHaveLength(1);
+      evaluator.process(createSignal(), { ...on, nowMs: 91_000 });
+      evaluator.process(gone, { ...on, nowMs: 92_000 });
+      evaluator.process(gone, { ...on, nowMs: 102_000 });
+      expect(left(events)).toHaveLength(2);
+    });
+
+    it("is not reported when no face was ever seen, or when the light went bad", () => {
+      evaluator.process(gone, { ...on, nowMs: 0 });
+      evaluator.process(gone, { ...on, nowMs: 60_000 });
+      evaluator.process(createSignal(), { ...on, nowMs: 61_000 });
+      evaluator.process(createSignal({ qualityScore: 20 }), { ...on, nowMs: 62_000 });
+      evaluator.process(createSignal({ qualityScore: 20 }), { ...on, nowMs: 100_000 });
+      expect(left(events)).toHaveLength(0);
+    });
+
+    it("waits out the pause after another reminder, and does not delay the next look-away", () => {
+      evaluator.process(createSignal({ yawDeg: 45 }), { ...on, nowMs: 0 });
+      evaluator.process(createSignal({ yawDeg: 45 }), { ...on, nowMs: 10_000 }); // look-away reminder
+      evaluator.process(gone, { ...on, nowMs: 11_000 });
+      evaluator.process(gone, { ...on, nowMs: 30_000 });
+      expect(left(events)).toHaveLength(0);
+      evaluator.process(gone, { ...on, nowMs: 70_000 });
+      expect(left(events)).toHaveLength(1);
+      evaluator.process(createSignal({ yawDeg: 45 }), { ...on, nowMs: 71_000 });
+      evaluator.process(createSignal({ yawDeg: 45 }), { ...on, nowMs: 81_000 });
+      expect(events.filter((e) => e.type === "sustained_look_away")).toHaveLength(2);
+    });
+  });
+
   it("pauses evaluation when the browser tab is hidden", () => {
     const events: FocusEvent[] = [];
     evaluator.subscribe((e) => events.push(e));

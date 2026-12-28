@@ -116,7 +116,7 @@ def get_chat_history(
     messages = (
         db.query(ChatMessageRecord)
         .filter(ChatMessageRecord.thread_id == thread.id)
-        .order_by(ChatMessageRecord.created_at.asc())
+        .order_by(ChatMessageRecord.created_at.asc(), ChatMessageRecord.id.asc())
         .all()
     )
 
@@ -202,7 +202,7 @@ async def chat_with_tutor(
         .filter(
             ChatMessageRecord.course_id == course_id, ChatMessageRecord.user_id == current_user.id
         )
-        .order_by(ChatMessageRecord.created_at.desc())
+        .order_by(ChatMessageRecord.created_at.desc(), ChatMessageRecord.id.desc())
         .limit(6)
         .all()
     )

@@ -54,5 +54,53 @@
     "text": "Padikka vaa, {{address_term}}!",
     "reviewed_by": "pending",
     "reviewed_on": "2026-12-12"
+  },
+  {
+    "id": "left_frame_01",
+    "trigger": "left_frame",
+    "tone": "strict",
+    "text": "{{address_term}}, enga poneenga? Paadam innum mudiyala. Seekiram vaanga!",
+    "reviewed_by": "pending",
+    "reviewed_on": "2026-12-27"
+  },
+  {
+    "id": "left_frame_02",
+    "trigger": "left_frame",
+    "tone": "strict",
+    "text": "Class nadakkumbodhu ezhundhu poradha? Vandhu ukkaarunga, {{address_term}}!",
+    "reviewed_by": "pending",
+    "reviewed_on": "2026-12-27"
+  },
+  {
+    "id": "look_away_01",
+    "trigger": "look_away",
+    "tone": "strict",
+    "text": "{{address_term}}, inga paarunga! Paadam anga illa, inga irukku.",
+    "reviewed_by": "pending",
+    "reviewed_on": "2026-12-27"
+  },
+  {
+    "id": "look_away_02",
+    "trigger": "look_away",
+    "tone": "strict",
+    "text": "Enna vedikkai, {{address_term}}? Screen-a paarunga, idha mudichidalaam!",
+    "reviewed_by": "pending",
+    "reviewed_on": "2026-12-27"
+  },
+  {
+    "id": "drowsiness_01",
+    "trigger": "drowsiness",
+    "tone": "friendly_checkin",
+    "text": "Konjam tired-ah irukalaam, {{address_term}}. Paravaala! Chinna break edunga, ungalaala mudiyum.",
+    "reviewed_by": "pending",
+    "reviewed_on": "2026-12-27"
+  },
+  {
+    "id": "drowsiness_02",
+    "trigger": "drowsiness",
+    "tone": "friendly_checkin",
+    "text": "Rest edukkaradhu thappu illa, {{address_term}}. Thanni kudichitu vaanga, naan inga dhaan iruppen.",
+    "reviewed_by": "pending",
+    "reviewed_on": "2026-12-27"
   }
 ]

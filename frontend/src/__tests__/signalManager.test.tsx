@@ -77,18 +77,14 @@ describe("SignalManager, SignalRecorder, and CameraMonitor", () => {
       expect(screen.getByText("Camera Off")).toBeInTheDocument();
     });
 
-    it("opens privacy modal when clicking the status badge", () => {
+    it("opens the camera panel when clicking the status badge", () => {
       render(<CameraMonitor />);
       const badge = screen.getByText("Camera Off");
       fireEvent.click(badge);
 
-      expect(screen.getByText("Focus & Drowsiness Sensor")).toBeInTheDocument();
-      expect(screen.getByText("Zero Image / Video Storage Guarantee")).toBeInTheDocument();
-      expect(
-        screen.getByText(/Raw camera frames are processed exclusively inside an isolated Web Worker/i)
-      ).toBeInTheDocument();
-      expect(screen.getByText("Enable Sensor")).toBeInTheDocument();
-      expect(screen.getByText("Screen Focus")).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Camera" })).toHaveTextContent("Video stays on this device.");
+      expect(screen.getByText("Enable camera")).toBeInTheDocument();
+      expect(screen.getByText("Screen")).toBeInTheDocument();
       expect(screen.getByText("Book / Notes")).toBeInTheDocument();
     });
   });

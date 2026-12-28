@@ -47,8 +47,8 @@ This example uses the test PDF from the browser run on 2026-12-12 (3 pages of st
 2. **Create a course.** They create a course called "E2E Test" and set a goal: number of days, hours per day and level (beginner, intermediate or advanced).
 3. **Upload notes.** They upload the PDF. The app reads the text of each page, cuts it into pieces ("chunks"), turns each chunk into a list of numbers that captures its meaning ("embedding"), and groups chunks into topics. The PDF was ready in 11.5 s.
 4. **Ask questions.** They ask "What is photosynthesis?". The app finds the most relevant chunks, sends them with the question to an AI model, checks that the page numbers in the answer are real, and shows the answer with its sources. They ask in Tanglish ("Photosynthesis na enna? Simple ah sollu") and get an answer too. They ask "Who won the 2011 cricket world cup?" and the app says the notes do not cover it.
-5. **Practice.** They take a 5-question quiz on a topic. Each answer updates their "mastery" score for that topic. Topics below 60% become "weak topics".
-6. **Review.** They make flashcards. A spaced-repetition rule (SM-2) decides when each card comes back.
+5. **Practice.** They take a 5-question quiz on a lesson's topic, or a quiz on the whole subject with one question from every topic. Each answer updates their "mastery" score for that topic. Topics below 60% become "weak topics".
+6. **Review.** They make flashcards, for the whole subject or for a lesson's topic. A spaced-repetition rule (SM-2) decides when each card comes back.
 7. **Plan.** They generate a day-by-day study plan. Weak topics come first. Each task can open a lesson with notes, exercises and web links.
 8. **Study with the buddy.** A Pomodoro timer and the mascot Parama-AI keep them company. If they turn on the camera, the browser estimates focus and tiredness and the buddy suggests a break. Only numbers (for example, average focus) are saved.
 9. **See progress.** The dashboard shows due cards, a 7-day focus trend, a streak and topic mastery. A weekly recap summarises their week.
@@ -73,7 +73,7 @@ Status words:
 | Topic grouping | Group chunks into syllabus topics | A fast AI model groups chunks; if it fails, a rule groups them by heading and the UI shows a notice. | Working (browser run used the AI path; fallback covered by unit tests) | `backend/app/ai/topics/topic_grouping.py` |
 | Tutor chat ("Ask Parama-AI") | Answer questions from the notes, with page citations | Hybrid search, sufficiency check, AI answer, citation check. See [4.4](#44-hybrid-search) to [4.6](#46-citation-checking). | Partly working. Answers and the off-notes decline worked in the browser run. The sufficiency check never blocks in practice ([4.5](#45-sufficiency-check)). Citations from a 17-page PDF and the source-free decline were seen in the [second browser run](EVALUATION.md#31-second-browser-run-2026-12-23). | `backend/app/ai/tutor/graph.py`, `backend/app/api/chat.py` |
 | Chat routing and actions | Send a chat message to the right helper; let chat create quizzes, flashcards or plans after the student confirms | Rules first, then a fast AI classifier. "Write" actions always ask for confirmation. | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23): flashcards made from chat after confirming, progress report; [third run](EVALUATION.md#32-third-browser-run-2026-12-24): quiz and plan). If a topic name does not match a course topic, the weakest topic is used and the reply says so. | `backend/app/ai/router/`, `backend/app/ai/tutor/graph.py` |
-| Quiz | Multiple-choice questions from the notes | A smart AI model writes questions from 10 of a topic's chunks; the next new questions use the chunks after those; code checks that each answer is one of the options and each question cites real chunks. | Working (browser run: 5 questions in 13.7 s, attempts saved) | `backend/app/ai/quiz/quiz_gen.py`, `backend/app/api/quizzes.py` |
+| Quiz | Multiple-choice questions from the notes | A smart AI model writes questions from 10 of a topic's chunks; the next new questions use the chunks after those. The whole-subject quiz takes one unanswered question per topic and writes the missing ones in calls of 5 topics with 2 chunks each; code checks that each answer is one of the options and each question cites real chunks. | Working (browser run: 5 questions in 13.7 s, attempts saved) | `backend/app/ai/quiz/quiz_gen.py`, `backend/app/api/quizzes.py` |
 | Mastery and weak topics | Score each topic and rank weak ones | Fixed formulas ([4.7](#47-mastery-score), [4.8](#48-weak-topics)). | Working in tests; scores were saved in the browser run | `backend/app/learning/mastery.py`, `weak_topics.py` |
 | Flashcards | Question/answer cards with review dates | AI writes cards; duplicates are removed; SM-2 schedules reviews ([4.9](#49-sm-2-spaced-repetition)). | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23)) | `backend/app/ai/flashcards/flashcard_gen.py`, `backend/app/learning/srs.py` |
 | Study plan (roadmap) | Day-by-day plan | A fixed planner decides days, topics and minutes ([4.10](#410-study-planner)); AI only writes titles and descriptions. | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23)) | `backend/app/learning/planner.py`, `backend/app/ai/roadmap/roadmap_gen.py` |
@@ -193,13 +193,13 @@ sufficient = (best RRF score >= RETRIEVAL_MIN_SCORE) OR (best dense similarity >
 - In the browser run, the off-notes cricket question passed this check. It was declined only because the AI model itself said the notes did not cover it.
 - Since commit `12cc0e5`, such a model decline is stored as "insufficient", with no citations ([4.6](#46-citation-checking)). The threshold itself has **not** been recalibrated; that needs an evaluation run first ([EVALUATION.md](EVALUATION.md#5-what-is-still-missing-for-a-paper)).
 
-**Optional labelled fallback** (`backend/app/ai/tutor/fallback.py`, off by default). With `FALLBACK_ENABLED=true`, when the check says "not sufficient":
+**Optional labelled fallback** (`backend/app/ai/tutor/fallback.py`, off by default). With `FALLBACK_ENABLED=true`, when the check says "not sufficient", or when the AI model itself says the notes do not cover the question:
 
 1. The question vector is compared with each course topic (name, description and learning objective).
 2. If the best similarity reaches `FALLBACK_SCOPE_THRESHOLD`, the smart model answers from general knowledge, without web search. It is told the course name and topic names, so that "pipelines" means the right thing. Code adds the label "Not from your notes:" and removes every citation. The reply is stored with `grounding_status` `fallback`.
-3. Otherwise the app sends the fixed refusal as before.
+3. Otherwise the app sends the refusal as before. It also does so for broad requests such as "summarise the course", and if the extra AI call after a model refusal fails.
 
-There is no default threshold: the app refuses to start if the fallback is on without one. Because the check above never blocks, turning the fallback on changes almost nothing until the check itself is recalibrated.
+There is no default threshold: the app refuses to start if the fallback is on without one. Because the check above never blocks, in practice the fallback runs after a model refusal, which costs one extra AI call. A small measurement points to 0.42 ([EVALUATION.md](EVALUATION.md#scope-threshold-for-the-labelled-fallback)).
 
 **Follow-up questions.** The last 3 questions and replies of the course chat (at most 600 characters each) go into the prompt as context, not as evidence. The search also runs a second time with the earlier questions added, and its best 2 new chunks take the last 2 of the 6 places. So "explain that more" finds the pages of the question before it ([check](EVALUATION.md#follow-up-search)). Blocked messages are left out. The chat inside a lesson is not stored, so the browser sends its last 6 messages; the server scans them like new messages and drops flagged ones.
 
@@ -366,7 +366,7 @@ score = EMA(raw, alpha = 0.15)
 |---|---|
 | disabled | camera off |
 | paused | browser tab hidden |
-| uncertain | no face, or quality < 35. This is **never** counted as distraction. |
+| uncertain | no face, or quality < 35. This is **never** counted as distraction. If a face was seen and is then missing for 8 s, a `left_frame` reminder is shown and, unless muted, spoken (at most one per absence, 60 s apart); the state stays uncertain and nothing is counted |
 | drowsy | any of: yawn ≥ 900 ms; eye closure ≥ 850 ms; 3 slow blinks (≥ 280 ms) within 12 s; drowsiness score ≥ 60 |
 | looking away | head turned past the limits for ≥ **8 s** |
 | focused | otherwise |
@@ -437,6 +437,7 @@ File: `backend/app/core/quota.py`.
 
 - Providers are tried in the order of `LLM_CHAIN`. The default order is `groq, openrouter, cerebras, google`; only providers with a key are used.
 - Failed calls are retried (`LLM_MAX_RETRIES=2`, with a short random back-off). An empty reply counts as a failed call.
+- The next provider is tried at once, without a retry, when a provider is over its limit or out of credit (HTTP 429, 402; other keys of that provider first) or refuses the request, for example because it is too long for the model (HTTP 400, 413, 422). Broken JSON from Groq (`json_validate_failed`) is retried.
 - Groq `gpt-oss` models think before they write, and that uses up the output limit. `GPT_OSS_REASONING_EFFORT` (default `low`) keeps it short.
 - OpenRouter sets credit aside for the longest possible reply and answers HTTP 402 if the balance is too small. `OPENROUTER_MAX_TOKENS` (default 4096) limits the reply.
 - When the smart model of every provider fails, the fast model answers (`LLM_SMART_FALLS_BACK_TO_FAST`, on by default). Groq counts its limits per model, so this often works when `gpt-oss-120b` is over its limit. The answer can be weaker. The Paper 1 script turns this off.

@@ -35,7 +35,7 @@ from typing import Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 from sqlalchemy.orm import Session
 
-from app.ai.actions.chat_actions import run_write_action
+from app.ai.actions.chat_actions import read_plan, run_write_action
 from app.ai.embedding.embedder import Embedder, get_embedder
 from app.ai.guardrails.input_guard import (
     GuardrailAuditRecord,
@@ -54,6 +54,7 @@ from app.ai.harness.exceptions import HarnessError
 from app.ai.harness.gateway import LLMGateway
 from app.ai.insights.insights_gen import generate_insights_summary
 from app.ai.router.router import format_confirmation_chip, route_message
+from app.ai.router.rules import asks_to_change_plan
 from app.ai.router.schemas import WRITE_AGENTS, RouteDecision
 from app.ai.tutor.fallback import (
     answer_from_general_knowledge,
@@ -120,7 +121,8 @@ class TutorState(TypedDict, total=False):
     confirm_action: dict[str, Any] | None  # {"agent", "topic_hint"} sent with intent="confirm"
     pending_action: dict[str, Any] | None  # write action awaiting confirmation
     follow_up_agent: str | None  # agent behind follow_up_chip (UI navigates to its tab)
-    action_result: dict[str, Any] | None  # result of a confirmed write action (links to tab)
+    action_result: dict[str, Any] | None  # result of a confirmed write or a plan view (links to tab)
+    plan_view: tuple[str, dict[str, Any]] | None  # saved plan to show instead of asking to write one
 
     # Intermediate / Output fields
     is_blocked: bool
@@ -233,12 +235,18 @@ async def router_node(state: TutorState) -> dict[str, Any]:
     )
     confirmation_chip = decision.confirmation_chip
     pending_action = None
-    if decision.agent in WRITE_AGENTS:
+    plan = None
+    if decision.agent == "roadmap" and not asks_to_change_plan(message):
+        plan = read_plan(state["db"], state["course_id"], state["user_id"])
+    if plan:
+        confirmation_chip = None
+    elif decision.agent in WRITE_AGENTS:
         confirmation_chip = confirmation_chip or format_confirmation_chip(
             decision.agent, decision.topic_hint
         )
         pending_action = {"agent": decision.agent, "topic_hint": decision.topic_hint}
     return {
+        "plan_view": plan,
         "route_decision": decision,
         "route_agent": decision.agent,
         "route_source": decision.source,
@@ -253,12 +261,28 @@ async def router_node(state: TutorState) -> dict[str, Any]:
 
 def route_after_router(state: TutorState) -> str:
     """Routes to chosen specialist agent or confirmation prompt."""
+    if state.get("plan_view"):
+        return "plan_view"
     if state.get("confirmation_chip"):
         return "confirm_chip"
     agent = state.get("route_agent", "tutor")
     if agent in ("tutor", "insights", "quiz_gen", "flashcards", "roadmap"):
         return agent
     return "tutor"
+
+
+def plan_view_node(state: TutorState) -> dict[str, Any]:
+    """Shows the saved study plan. Reads only."""
+    reply, action_result = state["plan_view"]
+    return {
+        "final_reply": reply,
+        "clean_answer": reply,
+        "citations": [],
+        "sources": [],
+        "is_sufficient": True,
+        "grounding_status": "grounded",
+        "action_result": action_result,
+    }
 
 
 async def insights_node(state: TutorState) -> dict[str, Any]:
@@ -658,6 +682,22 @@ async def tutor_node(state: TutorState) -> dict[str, Any]:
             "audit_records": records,
         }
 
+    # 7. The search found pages, but the model says they do not answer the question.
+    if settings.FALLBACK_ENABLED and not is_broad:
+        if is_model_decline(check_output_guardrails(answer, results).clean_answer):
+            try:
+                fallback = await _fallback_reply(state, gateway, q_vec, embedder)
+            except HarnessError as exc:  # the refusal is still a true answer
+                logger.warning("Labelled fallback failed: %s", type(exc).__name__)
+                fallback = None
+            if fallback is not None:
+                records.append(
+                    GuardrailAuditRecord(
+                        layer="output", rule="model_decline", action="labelled_fallback"
+                    )
+                )
+                return {**fallback, "retrieved_chunks": results, "audit_records": records}
+
     return {
         "is_sufficient": True,
         "grounding_status": "grounded",
@@ -747,6 +787,7 @@ def build_tutor_graph():
     workflow.add_node("flashcards", flashcards_node)
     workflow.add_node("roadmap", roadmap_node)
     workflow.add_node("confirm_chip", confirm_chip_node)
+    workflow.add_node("plan_view", plan_view_node)
     workflow.add_node("guard_out", guard_out_node)
 
     workflow.add_edge(START, "guard_in")
@@ -765,6 +806,7 @@ def build_tutor_graph():
             "flashcards": "flashcards",
             "roadmap": "roadmap",
             "confirm_chip": "confirm_chip",
+            "plan_view": "plan_view",
         },
     )
     workflow.add_edge("tutor", "guard_out")
@@ -773,6 +815,7 @@ def build_tutor_graph():
     workflow.add_edge("flashcards", "guard_out")
     workflow.add_edge("roadmap", "guard_out")
     workflow.add_edge("confirm_chip", "guard_out")
+    workflow.add_edge("plan_view", "guard_out")
     workflow.add_edge("guard_out", END)
 
     return workflow.compile()

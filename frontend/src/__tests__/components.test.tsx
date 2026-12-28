@@ -1,9 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
-import { MascotPlaceholder } from "../components/buddy/MascotPlaceholder";
 import { Navbar } from "../components/Navbar";
 import { CreateCourseModal } from "../components/CreateCourseModal";
-import { PRODUCT_NAME, MASCOT_NAME } from "../brand";
+import { PRODUCT_NAME } from "../brand";
 
 // Mock AuthContext for Navbar tests
 vi.mock("../contexts/AuthContext", () => ({
@@ -14,32 +13,16 @@ vi.mock("../contexts/AuthContext", () => ({
 }));
 
 describe("UI Components", () => {
-  describe("MascotPlaceholder", () => {
-    it("renders mascot name from brand configuration and study buddy badge", () => {
-      render(<MascotPlaceholder />);
-
-      expect(screen.getByText(MASCOT_NAME)).toBeInTheDocument();
-      expect(screen.getByText("Study Buddy")).toBeInTheDocument();
-      expect(screen.getByText("Grounded")).toBeInTheDocument();
-    });
-
-    it("renders compact mode without explanatory helper box", () => {
-      const { container } = render(<MascotPlaceholder compact={true} />);
-      expect(
-        screen.queryByText(/interactive quiz & pacing assistance/i)
-      ).not.toBeInTheDocument();
-      expect(container.firstChild).toBeInTheDocument();
-    });
-  });
-
   describe("Navbar", () => {
-    it("renders brand name, global camera monitor badge, and logged-in user profile", () => {
+    it("renders brand name and the account menu with sign out, without a camera control", () => {
       render(<Navbar />);
 
       expect(screen.getByText(PRODUCT_NAME)).toBeInTheDocument();
       expect(screen.getByText("student@example.com")).toBeInTheDocument();
+      expect(screen.queryByText("Sign Out")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
       expect(screen.getByText("Sign Out")).toBeInTheDocument();
-      expect(screen.getByText("Camera Off")).toBeInTheDocument();
+      expect(screen.queryByText("Camera Off")).not.toBeInTheDocument();
     });
   });
 

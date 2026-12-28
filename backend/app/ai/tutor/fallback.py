@@ -1,6 +1,7 @@
 """Labelled general-knowledge fallback for questions the notes do not cover.
 
-Used only when the sufficiency gate says the notes are insufficient and FALLBACK_ENABLED is true:
+Used only when FALLBACK_ENABLED is true and either the sufficiency gate or the model itself says the
+notes do not answer the question:
 
 1. Scope check (code decides): cosine similarity between the question embedding and each of the
    course's topic descriptions. The question is in scope if the best similarity reaches

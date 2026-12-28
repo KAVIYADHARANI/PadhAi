@@ -143,28 +143,10 @@ def validate_generated_quiz(
     return errors
 
 
-async def generate_quiz(
-    db: Session,
-    gateway: LLMGateway,
-    course_id: int,
-    topic_id: int,
-    user_id: int,
-    count: int = 5,
-) -> list[Question]:
-    """Return questions this student has not answered yet, generating the missing ones.
-
-    If generation fails, questions answered longest ago are repeated, when there are enough.
-    """
-    # Verify course ownership
-    course = db.query(Course).filter(Course.id == course_id, Course.user_id == user_id).first()
-    if not course:
-        raise ValueError(f"Course {course_id} not found or access denied.")
-
-    # Verify topic exists in course
-    topic = db.query(Topic).filter(Topic.id == topic_id, Topic.course_id == course_id).first()
-    if not topic:
-        raise ValueError(f"Topic {topic_id} not found in course {course_id}.")
-
+def _stored_questions(
+    db: Session, course_id: int, topic_id: int, user_id: int
+) -> tuple[list[Question], list[Question], list[Question]]:
+    """A topic's usable questions: all, not answered yet, and answered (longest ago first)."""
     stored = (
         db.query(Question)
         .filter(Question.course_id == course_id, Question.topic_id == topic_id)
@@ -189,40 +171,154 @@ async def generate_quiz(
         .group_by(Attempt.question_id)
     }
     unanswered = [q for q in existing if q.id not in last_answered]
+    answered = sorted(
+        (q for q in existing if q.id in last_answered), key=lambda q: last_answered[q.id]
+    )
+    return existing, unanswered, answered
+
+
+def _last_used_chunk(existing: list[Question]) -> int:
+    """Go on where the newest question stopped, so a big topic is covered bit by bit.
+
+    Not "unused chunks first": a title page never gives a question and would keep its place forever.
+    """
+    return max(existing[-1].source_chunk_ids) if existing else 0
+
+
+async def generate_quiz(
+    db: Session,
+    gateway: LLMGateway,
+    course_id: int,
+    topic_id: int,
+    user_id: int,
+    count: int = 5,
+) -> list[Question]:
+    """Return questions this student has not answered yet, generating the missing ones.
+
+    If generation fails, questions answered longest ago are repeated, when there are enough.
+    """
+    # Verify course ownership
+    course = db.query(Course).filter(Course.id == course_id, Course.user_id == user_id).first()
+    if not course:
+        raise ValueError(f"Course {course_id} not found or access denied.")
+
+    # Verify topic exists in course
+    topic = db.query(Topic).filter(Topic.id == topic_id, Topic.course_id == course_id).first()
+    if not topic:
+        raise ValueError(f"Topic {topic_id} not found in course {course_id}.")
+
+    existing, unanswered, answered = _stored_questions(db, course_id, topic_id, user_id)
     if len(unanswered) >= count:
         return unanswered[:count]
 
+    chunks = get_topic_chunks(db, course_id, topic_id, user_id, after=_last_used_chunk(existing))
+    if not chunks:
+        raise ValueError("No study materials available to generate questions for this topic.")
     try:
         new = await _generate_questions(
-            db, gateway, course_id, topic, user_id, count - len(unanswered), existing
+            db,
+            gateway,
+            course_id,
+            user_id,
+            topic.name,
+            count - len(unanswered),
+            existing,
+            chunks,
+            {c.id: topic_id for c in chunks},
         )
     except HarnessError as exc:
         if len(existing) < count:
             raise
         logger.warning("No new quiz questions, repeating old ones: %s", type(exc).__name__)
-        new = sorted(
-            (q for q in existing if q.id in last_answered), key=lambda q: last_answered[q.id]
-        )
+        new = answered
     return (unanswered + new)[:count]
+
+
+# Five topics with two chunks each: as much text for one AI call as a one-topic quiz.
+TOPICS_PER_CALL = 5
+CHUNKS_PER_TOPIC = 2
+
+
+async def generate_course_quiz(
+    db: Session, gateway: LLMGateway, course_id: int, user_id: int
+) -> tuple[list[Question], list[str]]:
+    """One question from every topic of the course, and the names of topics that have none.
+
+    Unanswered questions come first, then new ones, then (if generation fails) answered ones.
+    """
+    course = db.query(Course).filter(Course.id == course_id, Course.user_id == user_id).first()
+    if not course:
+        raise ValueError(f"Course {course_id} not found or access denied.")
+    topics = db.query(Topic).filter(Topic.course_id == course_id).order_by(Topic.id).all()
+
+    picked: dict[int, Question] = {}
+    repeats: dict[int, Question] = {}
+    to_generate: list[tuple[Topic, list[Question]]] = []
+    for topic in topics:
+        existing, unanswered, answered = _stored_questions(db, course_id, topic.id, user_id)
+        if unanswered:
+            picked[topic.id] = unanswered[0]
+            continue
+        to_generate.append((topic, existing))
+        if answered:
+            repeats[topic.id] = answered[0]
+
+    error: HarnessError | None = None
+    for start in range(0, len(to_generate), TOPICS_PER_CALL):
+        chunks: list[Chunk] = []
+        topic_of: dict[int, int] = {}
+        asked: list[Question] = []
+        labels: list[str] = []
+        for topic, existing in to_generate[start : start + TOPICS_PER_CALL]:
+            found = get_topic_chunks(
+                db, course_id, topic.id, user_id, after=_last_used_chunk(existing)
+            )
+            # A chunk can belong to two topics; it stands for only one of them here.
+            own = [c for c in found if c.id not in topic_of][:CHUNKS_PER_TOPIC]
+            if not own:
+                continue
+            chunks += own
+            topic_of.update({c.id: topic.id for c in own})
+            asked += existing
+            labels.append(f"{topic.name} (chunks {', '.join(str(c.id) for c in own)})")
+        if not chunks:
+            continue
+        label = "exactly one question for each of these topics: " + "; ".join(labels)
+        try:
+            new = await _generate_questions(
+                db, gateway, course_id, user_id, label, len(labels), asked, chunks, topic_of
+            )
+        except HarnessError as exc:
+            logger.warning("Course quiz generation stopped: %s", type(exc).__name__)
+            error = exc
+            break
+        for question in new:
+            picked.setdefault(question.topic_id, question)
+
+    picked = repeats | picked
+    if not picked:
+        raise error or ValueError("No study materials available to generate questions.")
+    return (
+        [picked[t.id] for t in topics if t.id in picked],
+        [t.name for t in topics if t.id not in picked],
+    )
 
 
 async def _generate_questions(
     db: Session,
     gateway: LLMGateway,
     course_id: int,
-    topic: Topic,
     user_id: int,
+    topic_label: str,
     needed_count: int,
     existing: list[Question],
+    chunks: list[Chunk],
+    topic_of: dict[int, int],
 ) -> list[Question]:
-    """Generate, validate and save new questions that do not repeat the existing ones."""
-    # Go on where the newest question stopped, so a big topic is covered bit by bit. Not "unused
-    # chunks first": a title page never gives a question and would keep its place forever.
-    after = max(existing[-1].source_chunk_ids) if existing else 0
-    chunks = get_topic_chunks(db, course_id, topic.id, user_id, after=after)
-    if not chunks:
-        raise ValueError("No study materials available to generate questions for this topic.")
+    """Generate, validate and save new questions that do not repeat the existing ones.
 
+    A question belongs to the topic of the first chunk it cites (``topic_of``: chunk ID to topic ID).
+    """
     valid_chunk_ids = {c.id for c in chunks}
     existing_stems = {q.stem.strip().lower() for q in existing}
 
@@ -256,7 +352,7 @@ async def _generate_questions(
         else ""
     )
     user_prompt = (
-        f"Topic: {topic.name}\n"
+        f"Topic: {topic_label}\n"
         f"Required questions: {needed_count}\n\n"
         f"STUDY CHUNKS:\n{context_text}\n\n"
         f"{avoid_text}"
@@ -298,7 +394,7 @@ async def _generate_questions(
             for gq in result.questions:
                 q_model = Question(
                     course_id=course_id,
-                    topic_id=topic.id,
+                    topic_id=topic_of[gq.source_chunk_ids[0]],
                     stem=gq.stem.strip(),
                     question_type="mcq",
                     options=gq.options,
