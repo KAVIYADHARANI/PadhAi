@@ -138,7 +138,7 @@ export function useBuddyEngine(options: UseBuddyEngineOptions = {}) {
   }, []);
 
   const resetCalibration = useCallback(() => {
-    engineRef.current.resetCalibration(Date.now());
+    engineRef.current.resetCalibration();
     setSnapshot(engineRef.current.getSnapshot());
   }, []);
 
