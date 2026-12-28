@@ -25,7 +25,7 @@ describe("trial order", () => {
   it("has the counts of the plan, in a random but repeatable order", () => {
     const a = buildOrder("A", seededRandom(1));
     const inGroup = (g: string) => a.filter((t) => t.group === g).length;
-    expect([a.length, inGroup("clear"), inGroup("hard"), inGroup("glance"), inGroup("normal")]).toEqual([17, 8, 3, 3, 3]);
+    expect([a.length, inGroup("clear"), inGroup("hard"), inGroup("glance"), inGroup("normal")]).toEqual([17, 6, 2, 3, 3]);
     const b = buildOrder("B", seededRandom(1)).map((t) => t.id).sort();
     expect(b).toEqual(["head_down", "head_left", "head_right", "head_up", "reading"]);
     expect(buildOrder("A", seededRandom(1))).toEqual(a);
@@ -72,9 +72,21 @@ describe("StudyRunner", () => {
     expect(runner.getView().notFollowed).toBe(true);
     // Trials: 14 of 15 s and 3 of 4 s, each followed by 6 s.
     seconds(14 * 15 + 3 * 4 + 17 * 6);
-    expect(runner.getView().phase).toBe("break");
+    expect(runner.getView().phase).toBe("ready_friends");
     expect(speak).toHaveBeenCalledTimes(17);
     expect(beep).toHaveBeenCalledTimes(17);
+
+    runner.startFriends();
+    seconds(3);
+    expect(runner.getView().phase).toBe("friends_look");
+    seconds(4);
+    expect(runner.getView().phase).toBe("friends");
+    seconds(82.9);
+    expect(runner.getView().phase).toBe("friends");
+    seconds(0.1);
+    expect(runner.getView().phase).toBe("break");
+    expect(speak).toHaveBeenCalledTimes(17 + 9);
+    expect(beep).toHaveBeenCalledTimes(17 + 9);
 
     runner.startPart("B");
     seconds(6 + 5 * (15 + 6));
@@ -96,6 +108,7 @@ describe("StudyRunner", () => {
     const file = checkStudyFile(JSON.parse(JSON.stringify(runner.getFile())), "file");
     expect(file.finished).toBe(true);
     expect(file.trials).toHaveLength(22);
+    expect(file.friends!.endMs - file.friends!.startMs).toBe(90_000);
     expect(file.trials.map((t) => t.followed).filter((f) => !f)).toHaveLength(1);
     const { startMs, endMs, away } = file.reading!;
     expect(endMs - startMs).toBe(300_000);
@@ -114,6 +127,17 @@ describe("StudyRunner", () => {
     expect(runner.getFile()).toMatchObject({ finished: false, reading: null });
     expect(runner.getFile().trials.map((t) => t.endMs)).toEqual([null]);
     expect(beep).not.toHaveBeenCalled();
+  });
+
+  it("does not count the friends part if the person stops in the middle", () => {
+    setUp();
+    runner.startPart("A");
+    seconds(6 + 14 * 15 + 3 * 4 + 17 * 6);
+    runner.startFriends();
+    seconds(20);
+    runner.stop();
+    expect(runner.getFile().friends).toBeNull();
+    expect(runner.getFile().trials).toHaveLength(17);
   });
 
   it("saves numbers and marks only", () => {
@@ -149,6 +173,13 @@ describe("study page", () => {
   });
 
   it("shows a picture of every task before the camera starts, and again during the task", async () => {
+    // jsdom has no sound: a stand-in for the parts that beep() uses.
+    const node = { frequency: { value: 0 }, gain: { value: 0 }, connect: () => node, start: vi.fn(), stop: vi.fn() };
+    vi.stubGlobal("AudioContext", class {
+      currentTime = 0;
+      createOscillator = () => node;
+      createGain = () => node;
+    });
     const camera = vi.spyOn(signalManager, "start").mockResolvedValue(true);
     let send: (s: ReturnType<typeof frame>) => void = () => undefined;
     vi.spyOn(signalManager, "subscribeSignals").mockImplementation((listener) => {
@@ -177,6 +208,17 @@ describe("study page", () => {
     const shown = screen.getByRole("img").getAttribute("aria-label");
     const task = TRIAL_TYPES.find((t) => t.name === shown)!;
     expect(screen.getByText(task.show)).toBeInTheDocument();
+
+    act(() => void vi.advanceTimersByTime(400_000)); // the rest of Part A
+    expect(screen.getByText(/imagine that friends talk beside you/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    act(() => void vi.advanceTimersByTime(4_000));
+    expect(screen.getByText("Look at your friend.")).toBeInTheDocument();
+    expect(screen.getByText("Some text to read.")).toBeInTheDocument();
+    act(() => void vi.advanceTimersByTime(4_000));
+    expect(screen.getByText("Read the text silently.")).toBeInTheDocument();
+    expect(node.start).toHaveBeenCalledTimes(17 + 1); // the beeps of Part A and of the first look
+    vi.unstubAllGlobals();
   });
 
   it("says why the set-up does not go on when the camera sees no face", async () => {

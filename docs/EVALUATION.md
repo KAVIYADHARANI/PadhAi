@@ -404,12 +404,13 @@ npm run score:paper2 -- --out D:/Paper2/report D:/Paper2/files
 
 It replays each file through the app's own detector code and writes `report.md`, `trials.csv` and `people.json`. Files from the authors' rehearsal or with made-up numbers need `--not-results`, and the report is then marked "NOT A RESULT". Keep all files outside the repository; names that start with `paper2_` are also ignored by git.
 
-Choices the plan leaves open, to agree on before the first person:
+Choices behind the numbers, to confirm before the first person:
 
 - The trial clock starts when the voice starts to speak, so a 4-second glance includes the short instruction.
 - V2 counts a lost face as away if the head was past the limits at most 1 second before the face was lost (`LOST_AFTER_TURN_MS` in `frontend/src/study/detectors.ts`). It ends when the face is seen again.
 - With two observers, observer 1 decides the false alarms while reading. Observer 2 is used only for the agreement.
 - A trial with a hidden browser tab or without any camera numbers is left out as "technical fault" and counted.
-- Normal light, dim light and both together are reported side by side. The plan does not say which one the target is for.
+- V4 counts many short looks to the side as looking away: at least 3 looks and 12 seconds in total within 60 seconds (`OFTEN` in `frontend/src/study/detectors.ts`). These numbers are a rule of thumb.
+- The target is for normal light. Dim light and both together are reported next to it. Looking down is reported on its own.
 
 The tests use made-up numbers with a known right answer (`frontend/src/__tests__/lookingAwayScore.test.ts`). They show that the script counts correctly, not how well the detector works.

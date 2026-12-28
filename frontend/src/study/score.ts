@@ -9,6 +9,7 @@ import {
   Interval, Purpose, seededRandom, StudyFile, TRIAL_TYPES, TrialGroup, TrialPart, TrialType,
 } from "./protocol";
 
+const PLANNED_PEOPLE = 18;
 const RESAMPLES = 10_000;
 const RESAMPLE_SEED = 2;
 const TYPE_BY_ID = new Map<string, TrialType>(TRIAL_TYPES.map((t) => [t.id, t]));
@@ -44,6 +45,8 @@ export interface PersonResult {
   /** Frames where the replay of V0 and the running app disagree. Should be 0. */
   replayMismatches: number;
   trials: TrialResult[];
+  /** Seconds until "looking away" in the "friends are talking" part, or null. Undefined if it was not done. */
+  friendsDelay?: Record<Version, number | null>;
   readingHours: number;
   readingFalseAlarms: Record<Version, number>;
   /** Cohen's kappa over time. Null with one observer, or if it is not defined. */
@@ -113,7 +116,7 @@ export function scorePerson(file: StudyFile): PersonResult {
     };
   });
 
-  const { reading, samples } = file;
+  const { friends, reading, samples } = file;
   // Observer 1 decides. A second observer is used for the agreement only.
   const keyUpAt = (t: number) => !reading!.away[0].some(([from, to]) => t >= from && t < to);
   const seconds = (samples[samples.length - 1].timestamp - samples[0].timestamp) / 1000;
@@ -127,6 +130,12 @@ export function scorePerson(file: StudyFile): PersonResult {
     largestGapS: samples.reduce((max, s, i) => (i ? Math.max(max, s.timestamp - samples[i - 1].timestamp) : 0), 0) / 1000,
     replayMismatches: samples.filter((s, i) => s.liveState !== states.V0[i]).length,
     trials,
+    friendsDelay: friends
+      ? perVersion((v) => {
+          const at = starts[v].find((t) => t >= friends.startMs && t < friends.endMs);
+          return at === undefined ? null : (at - friends.startMs) / 1000;
+        })
+      : undefined,
     readingHours: reading ? (reading.endMs - reading.startMs) / 3_600_000 : 0,
     readingFalseAlarms: perVersion((v) =>
       reading ? starts[v].filter((t) => t >= reading.startMs && t < reading.endMs && keyUpAt(t)).length : 0
@@ -176,6 +185,10 @@ function count(person: PersonResult, pick: Pick, hit: Pick): Count {
   return [used.filter(hit).length, used.length];
 }
 
+const SHOULD_SAY_AWAY: Record<TrialGroup, string> = {
+  clear: "yes", hard: "yes (hard)", down: "no: can be studying", glance: "no", normal: "no",
+};
+
 const saidAway = (version: Version): Pick => (t) => t.delay[version] !== null;
 
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
@@ -204,6 +217,12 @@ function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = sorted.length >> 1;
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function spread(values: number[]): string {
+  return values.length
+    ? `${median(values).toFixed(1)} (${Math.min(...values).toFixed(1)} to ${Math.max(...values).toFixed(1)})`
+    : "none";
 }
 
 export interface Report {
@@ -243,9 +262,7 @@ export function buildReport(files: StudyFile[], commit: string): Report {
 
   const delays = (pick: Pick): string => {
     const values = trials.filter((t) => t.leftOut === null && pick(t)).map((t) => t.delay.V0).filter((d): d is number => d !== null);
-    return values.length
-      ? `${median(values).toFixed(1)} (${Math.min(...values).toFixed(1)} to ${Math.max(...values).toFixed(1)})`
-      : "none";
+    return spread(values);
   };
 
   const parts: [TrialPart, string][] = [["A", "normal"], ["B", "dim"]];
@@ -256,7 +273,7 @@ export function buildReport(files: StudyFile[], commit: string): Report {
   const warnings = [
     purposes[0] === "synthetic" && "**NOT A RESULT.** These are made-up numbers, used only to test this script.",
     purposes[0] === "rehearsal" && "**NOT A RESULT.** The authors tested the tool on themselves.",
-    purposes[0] === "participant" && people.length < 12 && `Only ${people.length} of the 12 planned people.`,
+    purposes[0] === "participant" && people.length < PLANNED_PEOPLE && `Only ${people.length} of the ${PLANNED_PEOPLE} planned people.`,
     mismatches.length > 0 &&
       `**Check first:** the replay and the running app disagree for ${mismatches.map((p) => `${p.code} (${p.replayMismatches} of ${p.frames} frames)`).join(", ")}.`,
     early > 0 && `${early} trial(s) were noticed in under 8 s, so the person was already away when the trial began.`,
@@ -266,6 +283,7 @@ export function buildReport(files: StudyFile[], commit: string): Report {
     "# Looking away: scored study files",
     `Purpose: ${purposes[0]}. People: ${people.length}. Code: ${commit}.`,
     ...warnings,
+    "The target of 90% noticed and 5% false alarms is for normal light. Clear turns are left, right and up. Looking down is shown on its own, because it can also be studying.",
     `Brackets hold the count and a 95% range from resampling people (${RESAMPLES} times). If every person has the same result, the range has no width. That does not mean the result is certain.`,
     "## 1. People",
     table(
@@ -285,7 +303,7 @@ export function buildReport(files: StudyFile[], commit: string): Report {
         TRIAL_TYPES.filter((type) => type.times[part] > 0).map((type) => {
           const pick = inPart(part, (t) => t.type === type.id);
           return [
-            light, type.id, type.group === "clear" ? "yes" : type.group === "hard" ? "yes (hard)" : "no",
+            light, type.id, SHOULD_SAY_AWAY[type.group],
             showRatio(over(pick, saidAway("V0"))), showRatio(over(pick, (t) => t.couldNotSee)), delays(pick),
           ];
         })
@@ -304,7 +322,17 @@ export function buildReport(files: StudyFile[], commit: string): Report {
         ]);
       })
     ),
-    "## 4. Normal reading (Part C)",
+    "## 4. Friends are talking: many short looks to the side",
+    "No single look is as long as 8 seconds, so only V4 is made to notice this.",
+    table(
+      ["Version", "People for whom it said \"looking away\"", "Seconds until then: median (range)"],
+      VERSIONS.map((v) => {
+        const done = people.filter((p) => p.friendsDelay);
+        const values = done.map((p) => p.friendsDelay![v]).filter((d): d is number => d !== null);
+        return [v, showRatio(ratio(done.map((p): Count => [p.friendsDelay![v] === null ? 0 : 1, 1]))), spread(values)];
+      })
+    ),
+    "## 5. Normal reading (Part C)",
     table(
       ["Version", "False alarms per hour"],
       VERSIONS.map((v) => [v, showPerHour(hourly(v))])
@@ -312,7 +340,7 @@ export function buildReport(files: StudyFile[], commit: string): Report {
     `Agreement of the two observers (Cohen's kappa over time): ${
       people.filter((p) => p.observerKappa !== null).map((p) => `${p.code} ${p.observerKappa!.toFixed(2)}`).join(", ") || "[RESULT NEEDED]"
     }`,
-    "## 5. Each person, V0",
+    "## 6. Each person, V0",
     table(
       ["Code", "Clear turns noticed", "False alarms", "False alarms while reading"],
       people.map((p) => [
