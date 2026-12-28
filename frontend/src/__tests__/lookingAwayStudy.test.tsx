@@ -25,9 +25,9 @@ describe("trial order", () => {
   it("has the counts of the plan, in a random but repeatable order", () => {
     const a = buildOrder("A", seededRandom(1));
     const inGroup = (g: string) => a.filter((t) => t.group === g).length;
-    expect([a.length, inGroup("clear"), inGroup("hard"), inGroup("glance"), inGroup("normal")]).toEqual([30, 12, 6, 6, 6]);
+    expect([a.length, inGroup("clear"), inGroup("hard"), inGroup("glance"), inGroup("normal")]).toEqual([17, 8, 3, 3, 3]);
     const b = buildOrder("B", seededRandom(1)).map((t) => t.id).sort();
-    expect(b).toEqual(["head_down", "head_left", "head_right", "head_up", "reading"].flatMap((t) => [t, t]));
+    expect(b).toEqual(["head_down", "head_left", "head_right", "head_up", "reading"]);
     expect(buildOrder("A", seededRandom(1))).toEqual(a);
     expect(buildOrder("A", seededRandom(2))).not.toEqual(a);
   });
@@ -66,18 +66,18 @@ describe("StudyRunner", () => {
   it("runs all parts and saves every mark", () => {
     setUp();
     runner.startPart("A");
-    seconds(8);
-    expect(runner.getView()).toMatchObject({ phase: "trial", trialNumber: 1, trialCount: 30 });
+    seconds(6);
+    expect(runner.getView()).toMatchObject({ phase: "trial", trialNumber: 1, trialCount: 17 });
     runner.toggleNotFollowed();
     expect(runner.getView().notFollowed).toBe(true);
-    // Trials: 24 of 15 s and 6 of 4 s, each followed by 8 s.
-    seconds(24 * 15 + 6 * 4 + 30 * 8);
+    // Trials: 14 of 15 s and 3 of 4 s, each followed by 6 s.
+    seconds(14 * 15 + 3 * 4 + 17 * 6);
     expect(runner.getView().phase).toBe("break");
-    expect(speak).toHaveBeenCalledTimes(30);
-    expect(beep).toHaveBeenCalledTimes(30);
+    expect(speak).toHaveBeenCalledTimes(17);
+    expect(beep).toHaveBeenCalledTimes(17);
 
     runner.startPart("B");
-    seconds(8 + 10 * (15 + 8));
+    seconds(6 + 5 * (15 + 6));
     expect(runner.getView().phase).toBe("ready_C");
 
     runner.startReading();
@@ -88,19 +88,19 @@ describe("StudyRunner", () => {
     seconds(1);
     runner.setHidden(false);
     runner.awayKey(0, false);
-    seconds(490);
+    seconds(190);
     runner.awayKey(1, true); // still held at the end
     seconds(4);
     expect(runner.getView().phase).toBe("done");
 
     const file = checkStudyFile(JSON.parse(JSON.stringify(runner.getFile())), "file");
     expect(file.finished).toBe(true);
-    expect(file.trials).toHaveLength(40);
+    expect(file.trials).toHaveLength(22);
     expect(file.trials.map((t) => t.followed).filter((f) => !f)).toHaveLength(1);
     const { startMs, endMs, away } = file.reading!;
-    expect(endMs - startMs).toBe(600_000);
+    expect(endMs - startMs).toBe(300_000);
     expect(away.map((list) => list.map(([a, b]) => [a - startMs, b - startMs]))).toEqual([
-      [[100_000, 106_000]], [[596_000, 600_000]],
+      [[100_000, 106_000]], [[296_000, 300_000]],
     ]);
     expect(file.hidden).toEqual([[startMs + 105_000, startMs + 106_000]]);
   });
@@ -133,7 +133,7 @@ describe("study page", () => {
   const fillInRehearsal = () => {
     fireEvent.change(screen.getByLabelText(/Code, never a name/), { target: { value: "R01" } });
     fireEvent.click(screen.getByLabelText("No"));
-    fireEvent.change(screen.getByLabelText(/Text for the 10 minutes/), { target: { value: "Some text to read." } });
+    fireEvent.change(screen.getByLabelText(/Text for the 5 minutes/), { target: { value: "Some text to read." } });
     fireEvent.click(screen.getByLabelText(/easy to hear/));
     fireEvent.click(screen.getByLabelText(/one of the two authors/));
   };
@@ -209,7 +209,7 @@ describe("study page", () => {
     fireEvent.change(screen.getByLabelText(/Who sits here/), { target: { value: "participant" } });
     fireEvent.change(screen.getByLabelText(/Code, never a name/), { target: { value: "p01" } });
     fireEvent.click(screen.getByLabelText("No"));
-    fireEvent.change(screen.getByLabelText(/Text for the 10 minutes/), { target: { value: "Some text to read." } });
+    fireEvent.change(screen.getByLabelText(/Text for the 5 minutes/), { target: { value: "Some text to read." } });
     fireEvent.click(screen.getByLabelText(/easy to hear/));
     expect(start()).toBeDisabled();
     fireEvent.click(screen.getByLabelText(/written ethics answer/));

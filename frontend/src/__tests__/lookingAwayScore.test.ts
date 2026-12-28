@@ -54,8 +54,8 @@ describe("scores with a known right answer", () => {
 
   it("V0 notices clear turns, 9 s after the instruction", () => {
     for (const type of ["head_left", "head_right", "head_up", "head_down"]) {
-      expect(noticed(file, "V0", type)).toBe("3/3");
-      expect(noticed(file, "V0", type, "B")).toBe("2/2");
+      expect(noticed(file, "V0", type)).toBe("2/2");
+      expect(noticed(file, "V0", type, "B")).toBe("1/1");
     }
     const turn = scorePerson(file).trials.find((t) => t.type === "head_left")!;
     expect(turn.delay.V0).toBe(9);
@@ -63,34 +63,34 @@ describe("scores with a known right answer", () => {
 
   it("no version gives a false alarm for glances and normal behaviour", () => {
     const quiet = scorePerson(file).trials.filter((t) => t.group === "glance" || t.group === "normal");
-    expect(quiet).toHaveLength(14);
+    expect(quiet).toHaveLength(7);
     for (const t of quiet) for (const v of VERSIONS) expect(t.delay[v]).toBeNull();
   });
 
   it("a face lost after a turn is missed by V0 and V1, and noticed by V2 and Simple 1", () => {
-    expect(VERSIONS.map((v) => noticed(file, v, "far_shoulder"))).toEqual(["0/2", "0/2", "2/2", "2/2", "0/2"]);
+    expect(VERSIONS.map((v) => noticed(file, v, "far_shoulder"))).toEqual(["0/1", "0/1", "1/1", "1/1", "0/1"]);
     const trial = scorePerson(file).trials.find((t) => t.type === "far_shoulder")!;
     expect(trial.couldNotSee).toBe(true);
   });
 
   it("a face lost without a turn is not away in V2", () => {
     const vanish = syntheticFile({ act: (type, t) => (type === "reading" && t >= 1 ? NO_FACE : {}) });
-    expect(noticed(vanish, "V2", "reading")).toBe("0/2");
-    expect(noticed(vanish, "Simple 1", "reading")).toBe("2/2");
+    expect(noticed(vanish, "V2", "reading")).toBe("0/1");
+    expect(noticed(vanish, "Simple 1", "reading")).toBe("1/1");
   });
 
   it("eyes only is missed by every version", () => {
-    for (const v of VERSIONS) expect(noticed(file, v, "eyes_side")).toBe("0/2");
+    for (const v of VERSIONS) expect(noticed(file, v, "eyes_side")).toBe("0/1");
   });
 
   it("only Simple 2 ignores up and down", () => {
-    expect(VERSIONS.map((v) => noticed(file, v, "head_down"))).toEqual(["3/3", "3/3", "3/3", "0/3", "0/3"]);
+    expect(VERSIONS.map((v) => noticed(file, v, "head_down"))).toEqual(["2/2", "2/2", "2/2", "0/2", "0/2"]);
   });
 
   it("V1 corrects a camera placed to one side", () => {
     const side = syntheticFile({ restYaw: 20, act: (type, t) => (type === "head_left" && t >= 1 ? { yawDeg: -40 } : {}) });
-    expect(noticed(side, "V0", "head_left")).toBe("0/3"); // -40 + 20 is inside the limit of 28
-    expect(noticed(side, "V1", "head_left")).toBe("3/3");
+    expect(noticed(side, "V0", "head_left")).toBe("0/2"); // -40 + 20 is inside the limit of 28
+    expect(noticed(side, "V1", "head_left")).toBe("2/2");
   });
 
   it("leaves out trials that were not followed, stopped or hidden, and says why", () => {
@@ -131,10 +131,10 @@ describe("report", () => {
   it("shows the known numbers and says that made-up numbers are not a result", () => {
     const { markdown, trialsCsv } = buildReport([syntheticFile({ code: "S02" }), syntheticFile()], "test");
     expect(markdown).toContain("NOT A RESULT");
-    expect(markdown).toContain("| normal | V0 | 100.0% (24/24; 100.0% to 100.0%) |");
-    expect(markdown).toContain("| both | V0 | 100.0% (40/40;");
+    expect(markdown).toContain("| normal | V0 | 100.0% (16/16; 100.0% to 100.0%) |");
+    expect(markdown).toContain("| both | V0 | 100.0% (24/24;");
     expect(markdown).toContain("| V0 | 0.00 (0 in 0.03 h; could be up to 89.9) |");
-    expect(trialsCsv.trim().split("\n")).toHaveLength(1 + 2 * 40);
+    expect(trialsCsv.trim().split("\n")).toHaveLength(1 + 2 * 22);
   });
 
   it("warns if the replay and the running app disagree", () => {

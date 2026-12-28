@@ -10,12 +10,14 @@ import { focusEvaluator } from "../buddy/focusEvaluator";
 import { reminderManager } from "../buddy/reminderManager";
 import { signalManager } from "../buddy/signalManager";
 import { speechService, useMuted } from "../services/voice";
-import { codeIsValid, Purpose, TRIAL_TYPES } from "../study/protocol";
+import { codeIsValid, Purpose, READING_SECONDS, TRIAL_TYPES } from "../study/protocol";
 import { RunnerView, StudyRunner } from "../study/runner";
 import { TaskPicture } from "../study/TaskPicture";
 
 const TEXT_KEY = "study_reading_text";
 const NO_FRAMES_MS = 3000;
+const READING_MINUTES = READING_SECONDS / 60;
+const PART_A_TASKS = TRIAL_TYPES.reduce((sum, type) => sum + type.times.A, 0);
 const button = "btn-primary";
 const plainButton = "btn-quiet";
 
@@ -220,7 +222,7 @@ export const LookingAwayStudyPage: React.FC = () => {
           </select>
         </label>
         <label className="block">
-          Text for the 10 minutes of reading ({countWords(text)} words). Use the same text for everybody.
+          Text for the {READING_MINUTES} minutes of reading ({countWords(text)} words). Use the same text for everybody.
           <textarea
             className="mt-1 h-40 w-full border border-line bg-surface p-2"
             value={text}
@@ -297,7 +299,7 @@ export const LookingAwayStudyPage: React.FC = () => {
         {view.phase === "setup" && <p>The face model is ready. Sit normally and look at the screen for 15 seconds.</p>}
         {view.phase === "ready_A" && (
           <>
-            <p>Set-up is done. Part A has 30 short tasks. A voice tells you what to do. Come back at the beep.</p>
+            <p>Set-up is done. Part A has {PART_A_TASKS} short tasks. A voice tells you what to do. Come back at the beep.</p>
             <button className={button} onClick={() => active.startPart("A")}>Start Part A (normal light)</button>
           </>
         )}
@@ -323,7 +325,7 @@ export const LookingAwayStudyPage: React.FC = () => {
         )}
         {view.phase === "ready_C" && (
           <>
-            <p>Observer: put the normal light back on. Next, read a text silently for 10 minutes, as you normally
+            <p>Observer: put the normal light back on. Next, read a text silently for {READING_MINUTES} minutes, as you normally
               do. You do not have to finish it. Please do not talk.</p>
             <button className={button} onClick={() => active.startReading()}>Start reading</button>
           </>

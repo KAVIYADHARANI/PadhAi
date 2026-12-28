@@ -50,27 +50,30 @@ From `frontend/src/workers/face-signals.worker.ts`, `frontend/src/buddy/signalMa
 - Nobody whose neck hurts when they turn their head.
 - One laptop, one camera, one room for everybody.
 
-**Why 12.** Each person does 12 clear head-turn trials, so 144 in total. If the app noticed 90% of them, the uncertainty would be about 84% to 94% if all trials were independent. Trials of one person are alike, so the real range is wider. This is enough to see large problems, not to compare small differences. If fewer than 12 people come, report the number and do not claim more.
+**Why 12.** Each person does 8 clear head-turn trials in normal light, so 96 in total. If the app noticed 90% of them, the uncertainty would be about 82% to 95% if all trials were independent. Trials of one person are alike, so the real range is wider. This is enough to see large problems, not to compare small differences. If fewer than 12 people come, report the number and do not claim more.
 
-## 4. What each person does (about 35 minutes)
+**Shortened on 2026-12-28, to be confirmed by both authors.** The first rehearsal showed that the longer version (40 trials and 10 minutes of reading) was too long to stay focused. 18 people instead of 12 would give the 144 trials of the longer version again (84% to 94%).
+
+## 4. What each person does (about 20 minutes)
 
 | Part | Minutes | What happens |
 |---|---|---|
-| Welcome | 5 | Explain, answer questions, sign the consent form |
-| Set-up | 2 | Sit normally, look at the screen for 15 seconds (the app's own calibration). The page must show that the MediaPipe model is ready |
-| Part A: instructed trials, normal light | 11 | 30 trials in random order |
-| Break | 2 | |
-| Part B: dim light | 4 | 10 trials: the four clear turns twice, and normal reading twice |
-| Part C: normal reading | 10 | Read a text on the screen as usual. No instructions |
+| Welcome | 3 | Explain, answer questions, sign the consent form |
+| Learn the tasks | 2 | The camera is off. The page shows a picture of every task, and the person tries each one |
+| Set-up | 0.5 | Sit normally, look at the screen for 15 seconds (the app's own calibration). The page must show that the MediaPipe model is ready |
+| Part A: instructed trials, normal light | 5.5 | 17 trials in random order |
+| Break | 1 | |
+| Part B: dim light | 2 | 5 trials: the four clear turns and normal reading, once each |
+| Part C: normal reading | 5 | Read a text on the screen as usual, silently. No instructions |
 
-**Part A.** The page shows and speaks the instruction. A beep tells the person to come back, because they cannot see the screen. There are 8 seconds of looking at the screen after each trial.
+**Part A.** The page shows a picture and speaks the instruction. A beep tells the person to come back, because they cannot see the screen. There are 6 seconds of looking at the screen after each trial.
 
 | Group | Trials | Length | Times each | Total | App should say "looking away"? |
 |---|---|---|---|---|---|
-| Clear turn | head left, head right, head up, head down to the desk | 15 s | 3 | 12 | Yes |
-| Hard case | far over the shoulder; eyes only to the side; eyes only down | 15 s | 2 | 6 | Yes in truth, but we expect it to fail |
-| Quick glance | left, right, down | 4 s | 2 | 6 | No |
-| Normal behaviour | reading; leaning closer; chin on hand | 15 s | 2 | 6 | No |
+| Clear turn | head left, head right, head up, head down to the desk | 15 s | 2 | 8 | Yes |
+| Hard case | far over the shoulder; eyes only to the side; eyes only down | 15 s | 1 | 3 | Yes in truth, but we expect it to fail |
+| Quick glance | left, right, down | 4 s | 1 | 3 | No |
+| Normal behaviour | reading; leaning closer; chin on hand | 15 s | 1 | 3 | No |
 
 **During all parts:**
 
@@ -90,7 +93,7 @@ From `frontend/src/workers/face-signals.worker.ts`, `frontend/src/buddy/signalMa
 | Could not see (%) | Trials where the state was `uncertain` for more than half the time |
 | False alarms per hour | Part C: times the app said `looking_away` while the observer's key was up |
 
-Part C gives only 2 hours in total. Even with zero false alarms, the true rate could be up to about 1.5 an hour.
+Part C gives only 1 hour in total. Even with zero false alarms, the true rate could be up to about 3 an hour.
 
 **Statistics.** Report every percentage with its count and a 95% range made by resampling **people**, not trials. Show each person's result as well. Compare versions of the detector on the same trials. Results for glasses are described only: the groups are too small for a test.
 
@@ -137,7 +140,7 @@ The app can already save the needed numbers without any picture (`frontend/src/b
 
 **Draft consent text (the guide must check it):**
 
-> We are testing whether our study app notices when a student looks away from the screen. You will sit at a laptop for about 35 minutes, follow short instructions such as "turn your head left", and read a text. The webcam is on. The laptop turns each picture into numbers, such as the angle of your head, and then throws the picture away. No video, photo or sound is saved. An observer sits beside you and makes notes.
+> We are testing whether our study app notices when a student looks away from the screen. You will sit at a laptop for about 20 minutes, follow short instructions such as "turn your head left", and read a text. The webcam is on. The laptop turns each picture into numbers, such as the angle of your head, and then throws the picture away. No video, photo or sound is saved. An observer sits beside you and makes notes.
 >
 > Your file has a code, not your name. You can stop at any time without giving a reason, and you can ask us to delete your file until [date]. Taking part has no effect on your marks.
 >
@@ -159,7 +162,7 @@ Found with a quick web search. **Only search summaries were read, not the papers
 
 ## 10. Limits to state in the paper
 
-- Instructed head turns are clearer than real ones. Part C covers real behaviour, but only for 10 minutes each.
+- Instructed head turns are clearer than real ones. Part C covers real behaviour, but only for 5 minutes each.
 - One laptop, one camera, one room, 12 people from one college.
 - The authors built the app and also observe. Hiding the app's decision reduces this problem but does not remove it.
 - Looking away is not the same as being distracted.
