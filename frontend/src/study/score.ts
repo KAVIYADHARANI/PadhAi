@@ -9,6 +9,7 @@ import {
   Interval, Purpose, seededRandom, StudyFile, TRIAL_TYPES, TrialGroup, TrialPart, TrialType,
 } from "./protocol";
 
+const PLANNED_PEOPLE = 18;
 const RESAMPLES = 10_000;
 const RESAMPLE_SEED = 2;
 const TYPE_BY_ID = new Map<string, TrialType>(TRIAL_TYPES.map((t) => [t.id, t]));
@@ -185,7 +186,7 @@ function count(person: PersonResult, pick: Pick, hit: Pick): Count {
 }
 
 const SHOULD_SAY_AWAY: Record<TrialGroup, string> = {
-  clear: "yes", hard: "yes (hard)", down: "open: can be studying", glance: "no", normal: "no",
+  clear: "yes", hard: "yes (hard)", down: "no: can be studying", glance: "no", normal: "no",
 };
 
 const saidAway = (version: Version): Pick => (t) => t.delay[version] !== null;
@@ -272,7 +273,7 @@ export function buildReport(files: StudyFile[], commit: string): Report {
   const warnings = [
     purposes[0] === "synthetic" && "**NOT A RESULT.** These are made-up numbers, used only to test this script.",
     purposes[0] === "rehearsal" && "**NOT A RESULT.** The authors tested the tool on themselves.",
-    purposes[0] === "participant" && people.length < 12 && `Only ${people.length} of the 12 planned people.`,
+    purposes[0] === "participant" && people.length < PLANNED_PEOPLE && `Only ${people.length} of the ${PLANNED_PEOPLE} planned people.`,
     mismatches.length > 0 &&
       `**Check first:** the replay and the running app disagree for ${mismatches.map((p) => `${p.code} (${p.replayMismatches} of ${p.frames} frames)`).join(", ")}.`,
     early > 0 && `${early} trial(s) were noticed in under 8 s, so the person was already away when the trial began.`,

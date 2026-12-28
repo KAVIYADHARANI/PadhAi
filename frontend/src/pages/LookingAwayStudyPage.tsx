@@ -194,7 +194,7 @@ export const LookingAwayStudyPage: React.FC = () => {
             }}
           >
             <option value="rehearsal">An author, rehearsal (R01, R02)</option>
-            <option value="participant">A participant (P01 to P12)</option>
+            <option value="participant">A participant (P01 to P18)</option>
           </select>
         </label>
         <label className="block">

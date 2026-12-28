@@ -1,6 +1,6 @@
 # Paper 2 test plan: does the app notice when a student looks away?
 
-**Status:** draft, 2026-12-24. Nothing has been measured. No one has been recorded.
+**Status:** final version for approval, 2026-12-28. No participant has been recorded. One author did two rehearsals on themselves; they are not results. After the approval nothing in sections 3 to 6 changes. If something must change, ask for approval again.
 **Nobody is recorded, not even for a trial with a classmate, until section 8 (ethics) is settled.** The two authors may test the tool on themselves.
 
 Words used here:
@@ -9,7 +9,7 @@ Words used here:
 - **Head turn (yaw):** left or right, in degrees. **Head tilt (pitch):** up or down, in degrees.
 - **False alarm:** the app says "looking away" when it should not.
 
-**Decided on 2026-12-28 by Nandavelan, as reported by Kaviya:** the 20-minute session; the target is for normal light; looking down can also be studying, so it is reported on its own; version V3; many short looks to the side should also count (version V4 and the "friends" part); the trial clock starts with the voice. **Still open:** 12 or 18 people, and whether head down should count as looking away.
+**Decided on 2026-12-28 by Nandavelan, as reported by Kaviya:** the 20-minute session; the target is for normal light; looking down can also be studying, so it is reported on its own; version V3; many short looks to the side should also count (version V4 and the "friends" part); the trial clock starts with the voice; 18 people; head down does not count as looking away.
 
 ## 1. Question and claim
 
@@ -48,14 +48,14 @@ From `frontend/src/workers/face-signals.worker.ts`, `frontend/src/buddy/signalMa
 
 ## 3. People
 
-- **12 adults, 18 or older.** The two authors do not count.
+- **18 adults, each 18 years or older.** The two authors do not count.
 - At least 4 who wear glasses during the test.
 - Nobody whose neck hurts when they turn their head.
 - One laptop, one camera, one room for everybody.
 
-**Why 12.** Each person does 6 clear head-turn trials in normal light, so 72 in total. If the app noticed 90% of them, the uncertainty would be about 81% to 95% if all trials were independent. Trials of one person are alike, so the real range is wider. This is enough to see large problems, not to compare small differences. If fewer than 12 people come, report the number and do not claim more.
+**Why 18.** Each person does 6 clear head-turn trials in normal light, so 108 in total. If the app noticed 90% of them, the uncertainty would be about 83% to 94% if all trials were independent. Trials of one person are alike, so the real range is wider. This is enough to see large problems, not to compare small differences. If fewer than 18 people come, report the number and do not claim more.
 
-**Shortened on 2026-12-28, to be confirmed by both authors.** The first rehearsal showed that the longer version (40 trials and 10 minutes of reading) was too long to stay focused. 18 people instead of 12 would give 108 trials (83% to 94%).
+**Shortened on 2026-12-28.** The first rehearsal showed that the longer version (40 trials and 10 minutes of reading) was too long to stay focused.
 
 ## 4. What each person does (about 20 minutes)
 
@@ -76,7 +76,7 @@ From `frontend/src/workers/face-signals.worker.ts`, `frontend/src/buddy/signalMa
 |---|---|---|---|---|---|
 | Clear turn | head left, head right, head up | 15 s | 2 | 6 | Yes |
 | Hard case | far over the shoulder; eyes only to the side | 15 s | 1 | 2 | Yes in truth, but we expect it to fail |
-| Looking down | head down to the desk (twice); eyes only down (once) | 15 s | | 3 | Open: a student also looks down to read or write. Reported on its own |
+| Looking down | head down to the desk (twice); eyes only down (once) | 15 s | | 3 | Does not count as looking away: a student also looks down to read or write. Reported on its own |
 | Quick glance | left, right, down | 4 s | 1 | 3 | No |
 | Normal behaviour | reading; leaning closer; chin on hand | 15 s | 1 | 3 | No |
 
@@ -100,7 +100,7 @@ From `frontend/src/workers/face-signals.worker.ts`, `frontend/src/buddy/signalMa
 | Could not see (%) | Trials where the state was `uncertain` for more than half the time |
 | False alarms per hour | Part C: times the app said `looking_away` while the observer's key was up |
 
-Part C gives only 1 hour in total. Even with zero false alarms, the true rate could be up to about 3 an hour.
+Part C gives only 1.5 hours in total. Even with zero false alarms, the true rate could be up to about 2 an hour.
 
 **Statistics.** Report every percentage with its count and a 95% range made by resampling **people**, not trials. Show each person's result as well. Compare versions of the detector on the same trials. Results for glasses are described only: the groups are too small for a test.
 
@@ -122,7 +122,7 @@ All versions run later on the **same saved numbers**, so nobody has to come twic
 
 **The numbers in V4 are a rule of thumb, chosen before any participant was recorded:** two quick looks a minute are normal, a fifth of the time is not. The rule is tested only in the "friends" part and while reading. In Parts A and B the instructions make the person turn all the time, so it would always say "away" there.
 
-No other version is added after the first person is recorded. If a limit such as 28° is tuned, it is tuned on 11 people and tested on the twelfth, once for each person.
+No other version is added after the first person is recorded. If a limit such as 28° is tuned, it is tuned on 17 people and tested on the eighteenth, once for each person.
 
 ## 7. What must be built first
 
@@ -138,13 +138,13 @@ The app can already save the needed numbers without any picture (`frontend/src/b
 
 ## 8. Ethics and privacy (first step)
 
-**Ask your guide:** "We want to test our app with 12 adult classmates. A webcam measures head angles, and no video is saved. Do we need approval from an ethics committee, and who gives us the written answer?" Keep the answer. The ICMR guidelines describe exempted, expedited and full review, and leave the choice to the ethics committee [1]. The authors do not decide this themselves.
+**Ask your guide:** "We want to test our app with 18 adult classmates. A webcam measures head angles, and no video is saved. Do we need approval from an ethics committee, and who gives us the written answer?" Keep the answer. The ICMR guidelines describe exempted, expedited and full review, and leave the choice to the ethics committee [1]. The authors do not decide this themselves.
 
 **Rules for this study:**
 
 - Adults only. Taking part is voluntary, and has nothing to do with marks. Nobody is asked by someone who grades them.
 - **No video, photo or sound is saved.** Saved: head angles, eye and mouth values, face visible or not, quality score, times, trial marks.
-- Files are named P01 to P12. The list that links names to codes is on paper and kept apart. It is destroyed after the analysis.
+- Files are named P01 to P18. The list that links names to codes is on paper and kept apart. It is destroyed after the analysis.
 - **The files stay off GitHub.** Both project repositories are public. Sharing them needs the separate tick in the consent form and the ethics answer.
 - Anyone can stop at any time, and can have their file deleted until the list is destroyed.
 - Numbers about a person's face are still personal data. Ask the guide what India's data protection law (DPDP Act 2023 and Rules 2025) requires here. This plan is not legal advice.
@@ -174,7 +174,7 @@ Found with a quick web search. **Only search summaries were read, not the papers
 ## 10. Limits to state in the paper
 
 - Instructed head turns are clearer than real ones. Part C covers real behaviour, but only for 5 minutes each.
-- One laptop, one camera, one room, 12 people from one college.
+- One laptop, one camera, one room, 18 people from one college.
 - The authors built the app and also observe. Hiding the app's decision reduces this problem but does not remove it.
 - Looking away is not the same as being distracted. This is also true for V4: it counts looks to the side and does not know the reason.
 - In the "friends" part nobody really talks. The looks are instructed and regular, and there is only one such part for each person.
@@ -195,7 +195,7 @@ All are empty until the study is done: **[RESULT NEEDED]**
 2. Agree on the target in section 5, and freeze this plan with a date.
 3. Build and test the study page and the scoring script.
 4. Rehearse with the two authors.
-5. After the written ethics answer: record 12 people.
+5. After the written ethics answer: record 18 people.
 6. Run the script once, fill the tables, write the paper.
 
 ## Sources

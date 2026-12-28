@@ -135,7 +135,7 @@ describe("scores with a known right answer", () => {
   it("looking down is not part of the main result", () => {
     const down = scorePerson(file).trials.filter((t) => t.group === "down").map((t) => t.type);
     expect(new Set(down)).toEqual(new Set(["head_down", "eyes_down"]));
-    expect(buildReport([file], "test").markdown).toContain("| normal | head_down | open: can be studying |");
+    expect(buildReport([file], "test").markdown).toContain("| normal | head_down | no: can be studying |");
   });
 
   it("leaves out trials that were not followed, stopped or hidden, and says why", () => {
