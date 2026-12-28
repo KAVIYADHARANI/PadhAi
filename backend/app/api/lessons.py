@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.ai.guardrails.input_guard import check_input_guardrails
+from app.ai.guardrails.output_guard import CITATION_PATTERN
 from app.ai.lesson.lesson_gen import generate_lesson_for_task
 from app.ai.tutor.graph import tutor_app
 from app.api.schemas import (
@@ -35,6 +36,8 @@ from app.db.models import Lesson, LessonProgress, RoadmapItem, User
 from app.db.session import get_db
 
 logger = logging.getLogger(__name__)
+
+LESSON_TEXT_MAX_CHARS = 1000  # of the open section, for the tutor's search and prompt
 
 router = APIRouter(
     prefix="/api/courses/{course_id}/roadmap/{item_id}/tasks/{task_id}/lesson",
@@ -303,6 +306,24 @@ def update_lesson_progress(
     return LessonProgressResponse.model_validate(progress)
 
 
+def _open_lesson_text(lesson: Lesson, section_title: str | None) -> str | None:
+    """What the student sees, so the tutor knows what "explain this" means. None if it looks unsafe."""
+    content = lesson.content or {}
+    section = next(
+        (s for s in content.get("sections") or [] if section_title and s.get("title") == section_title),
+        None,
+    )
+    title, body = (
+        (section["title"], section.get("content"))
+        if section
+        else (lesson.title, content.get("introduction"))
+    )
+    # The page tags belong to the lesson's own sources, so the tutor must not copy them.
+    text = CITATION_PATTERN.sub("", f"{title}\n{body or ''}").strip()[:LESSON_TEXT_MAX_CHARS]
+    checked = check_input_guardrails(text)
+    return None if checked.is_blocked or checked.injection_flag else text
+
+
 @router.post("/chat", response_model=LessonChatResponse)
 async def lesson_chat_tutor(
     course_id: int,
@@ -360,9 +381,11 @@ async def lesson_chat_tutor(
             "user_id": current_user.id,
             "course_id": course_id,
             "message": enriched_query,
+            "student_words": payload.message,
             # Fixed, because a section title such as "Practice Questions" would pick the quiz.
             "intent": "tutor",
             "history": history,
+            "lesson_text": _open_lesson_text(lesson, payload.current_section_title),
             "tone_context": tone_ctx,
         }
     )
