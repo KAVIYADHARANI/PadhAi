@@ -49,6 +49,47 @@ describe("Study Buddy Phase 7B - Scoring, Calibration, Quality Gate, and Replay 
       expect(baseline.closedThreshold).toBeGreaterThan(0.2);
       expect(baseline.nodPitchThreshold).toBeLessThan(-20);
     });
+
+    /** Sends 8 frames a second and returns the time after them. */
+    const watch = (calibrator: SessionCalibrator, from: number, seconds: number, face: boolean) => {
+      for (let ms = 0; ms < seconds * 1000; ms += 125) {
+        const pose = face ? {} : { facePresent: false, qualityScore: 0 };
+        calibrator.addSample(createSample({ timestamp: from + ms, ...pose }), from + ms);
+      }
+      return from + seconds * 1000;
+    };
+
+    it("counts only from the moment the face is seen", () => {
+      const calibrator = new SessionCalibrator(15_000);
+      let now = watch(calibrator, 1_700_000_000_000, 90, false);
+      now = watch(calibrator, now, 14, true);
+      expect(calibrator.isComplete()).toBe(false);
+      watch(calibrator, now, 2, true);
+      expect(calibrator.isComplete()).toBe(true);
+      expect(calibrator.getBaseline().samplesCount).toBeGreaterThan(100);
+    });
+
+    it("starts again when the face is lost for more than a second, but not for a moment", () => {
+      const calibrator = new SessionCalibrator(15_000);
+      let now = watch(calibrator, 1_700_000_000_000, 10, true);
+      now = watch(calibrator, now, 3, false);
+      now = watch(calibrator, now, 10, true);
+      expect(calibrator.isComplete()).toBe(false);
+      now = watch(calibrator, now, 0.5, false);
+      watch(calibrator, now, 5, true);
+      expect(calibrator.isComplete()).toBe(true);
+    });
+
+    it("needs the full time again after the camera was off", () => {
+      const calibrator = new SessionCalibrator(15_000);
+      let now = watch(calibrator, Date.now() - 100_000, 20, true);
+      expect(calibrator.isComplete()).toBe(true);
+      calibrator.reset();
+      now = watch(calibrator, now + 300_000, 10, true);
+      expect(calibrator.isComplete()).toBe(false);
+      watch(calibrator, now, 6, true);
+      expect(calibrator.isComplete()).toBe(true);
+    });
   });
 
   describe("Quality Gate", () => {

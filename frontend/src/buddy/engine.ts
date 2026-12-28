@@ -119,8 +119,8 @@ export class BuddyEngine {
     this.sensitivity = sensitivity;
   }
 
-  public resetCalibration(nowMs: number = Date.now()): void {
-    this.calibrator.reset(nowMs);
+  public resetCalibration(): void {
+    this.calibrator.reset();
   }
 
   /**
