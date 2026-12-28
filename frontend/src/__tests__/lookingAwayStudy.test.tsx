@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
+import { focusEvaluator } from "../buddy/focusEvaluator";
 import { signalManager } from "../buddy/signalManager";
 import { LookingAwayStudyPage } from "../pages/LookingAwayStudyPage";
+import { speechService } from "../services/voice";
 import { buildOrder, checkStudyFile, seededRandom } from "../study/protocol";
 import { RunnerInfo, RunnerView, StudyRunner } from "../study/runner";
 import { frame } from "./helpers/syntheticStudy";
@@ -15,6 +17,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   window.history.replaceState({}, "", "/");
+  speechService.setMuted(false);
 });
 
 describe("trial order", () => {
@@ -122,6 +125,41 @@ describe("StudyRunner", () => {
 
 describe("study page", () => {
   const start = () => screen.getByRole("button", { name: "Turn on the camera" });
+  const fillInRehearsal = () => {
+    fireEvent.change(screen.getByLabelText(/Code, never a name/), { target: { value: "R01" } });
+    fireEvent.click(screen.getByLabelText("No"));
+    fireEvent.change(screen.getByLabelText(/Text for the 10 minutes/), { target: { value: "Some text to read." } });
+    fireEvent.click(screen.getByLabelText(/easy to hear/));
+    fireEvent.click(screen.getByLabelText(/one of the two authors/));
+  };
+
+  it("does not start while the app's voice is muted, because the instructions would be silent", () => {
+    speechService.setMuted(true); // the app remembers this from an earlier day
+    render(<LookingAwayStudyPage />);
+    fillInRehearsal();
+    expect(start()).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Turn the voice on" }));
+    expect(start()).toBeEnabled();
+    expect(speechService.getMuted()).toBe(false);
+  });
+
+  it("never speaks a reminder, not even when the face is lost", async () => {
+    vi.spyOn(signalManager, "start").mockResolvedValue(true);
+    render(<LookingAwayStudyPage />);
+    fillInRehearsal();
+    await act(async () => void fireEvent.click(start()));
+    const speak = vi.spyOn(speechService, "speak");
+    const events: string[] = [];
+    const stop = focusEvaluator.subscribe((e) => events.push(e.type));
+    for (let s = 0; s <= 12; s++) {
+      focusEvaluator.process(frame(s * 1000, s > 1 ? { facePresent: false, qualityScore: 0 } : {}), {
+        cameraEnabled: true, tabVisible: true, nowMs: s * 1000,
+      });
+    }
+    stop();
+    expect(events).toContain("left_frame");
+    expect(speak).not.toHaveBeenCalled();
+  });
 
   it("opens only at its own address", async () => {
     window.history.replaceState({}, "", "/?study=looking-away");

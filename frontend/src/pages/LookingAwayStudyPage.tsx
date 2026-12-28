@@ -9,14 +9,14 @@ import React, { useEffect, useRef, useState } from "react";
 import { focusEvaluator } from "../buddy/focusEvaluator";
 import { reminderManager } from "../buddy/reminderManager";
 import { signalManager } from "../buddy/signalManager";
-import { speechService } from "../services/voice";
+import { speechService, useMuted } from "../services/voice";
 import { codeIsValid, Purpose } from "../study/protocol";
 import { RunnerView, StudyRunner } from "../study/runner";
 
 const TEXT_KEY = "study_reading_text";
 const NO_FRAMES_MS = 3000;
-const button = "rounded-card bg-primary px-5 py-3 font-semibold text-white disabled:opacity-40";
-const plainButton = "rounded-card border border-line px-4 py-2 text-sm";
+const button = "btn-primary";
+const plainButton = "btn-quiet";
 
 const TICKS: Record<"participant" | "rehearsal", string[]> = {
   participant: [
@@ -64,6 +64,7 @@ export const LookingAwayStudyPage: React.FC = () => {
   const [view, setView] = useState<RunnerView | null>(null);
   const [now, setNow] = useState(Date.now());
   const [ending, setEnding] = useState<"saved" | "deleted" | null>(null);
+  const muted = useMuted();
   const runner = useRef<StudyRunner | null>(null);
   const unsubscribe = useRef<(() => void) | null>(null);
 
@@ -145,7 +146,7 @@ export const LookingAwayStudyPage: React.FC = () => {
 
   if (view === null) {
     const ready =
-      codeIsValid(purpose, code) && glasses !== null && countWords(text) > 0 && soundOk &&
+      codeIsValid(purpose, code) && glasses !== null && countWords(text) > 0 && soundOk && !muted &&
       TICKS[purpose].every((_, i) => ticks[i]);
     return (
       <main className="mx-auto min-h-screen max-w-2xl space-y-5 bg-app p-8 text-body">
@@ -198,6 +199,12 @@ export const LookingAwayStudyPage: React.FC = () => {
             onChange={(e) => setText(e.target.value)}
           />
         </label>
+        {muted && (
+          <div role="alert" className="space-x-3 text-error">
+            <span>The app's voice is muted, so nobody would hear the instructions.</span>
+            <button className={plainButton} onClick={() => speechService.setMuted(false)}>Turn the voice on</button>
+          </div>
+        )}
         <div className="space-x-3">
           <button
             className={plainButton}
@@ -245,14 +252,14 @@ export const LookingAwayStudyPage: React.FC = () => {
   return (
     <main className="flex min-h-screen flex-col bg-app p-8 text-body">
       <div className="mx-auto w-full max-w-3xl flex-1 space-y-6 text-center text-2xl">
-        {error && <p role="alert" className="text-lg text-red-600">{error}</p>}
+        {error && <p role="alert" className="text-lg text-error">{error}</p>}
         {modelFailed && (
-          <p role="alert" className="text-lg text-red-600">
+          <p role="alert" className="text-lg text-error">
             The face model did not load, so nothing can be measured. Stop, delete, and reload the page.
           </p>
         )}
         {noFrames && (
-          <p role="alert" className="text-lg text-red-600">No numbers are coming from the camera. Observer: please check.</p>
+          <p role="alert" className="text-lg text-error">No numbers are coming from the camera. Observer: please check.</p>
         )}
 
         {view.phase === "waiting_for_model" && !modelFailed && <p>Loading the face model. Please wait.</p>}
