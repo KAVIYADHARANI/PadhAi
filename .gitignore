@@ -71,6 +71,7 @@ desktop.ini
 
 # MediaPipe / Temp recordings / data
 eval/buddy_recordings/
+paper2_*
 eval/results/
 storage/
 
