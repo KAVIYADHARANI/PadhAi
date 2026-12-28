@@ -10,7 +10,7 @@ import { focusEvaluator } from "../buddy/focusEvaluator";
 import { reminderManager } from "../buddy/reminderManager";
 import { signalManager } from "../buddy/signalManager";
 import { speechService, useMuted } from "../services/voice";
-import { codeIsValid, Purpose, READING_SECONDS, TRIAL_TYPES } from "../study/protocol";
+import { codeIsValid, FRIENDS_SECONDS, Purpose, READING_SECONDS, TRIAL_TYPES } from "../study/protocol";
 import { RunnerView, StudyRunner } from "../study/runner";
 import { TaskPicture } from "../study/TaskPicture";
 
@@ -280,7 +280,7 @@ export const LookingAwayStudyPage: React.FC = () => {
   const noFrames =
     running && view.phase !== "waiting_for_model" && lastSample !== null && now - lastSample > NO_FRAMES_MS;
   const modelFailed = running && signalManager.getState().modelStatus === "fallback";
-  const showText = view.phase === "reading" || view.trial?.group === "normal";
+  const showText = ["reading", "friends", "friends_look"].includes(view.phase) || view.trial?.group === "normal";
 
   return (
     <main className="flex min-h-screen flex-col bg-app p-8 text-body">
@@ -320,6 +320,19 @@ export const LookingAwayStudyPage: React.FC = () => {
             />
           </>
         )}
+        {view.phase === "ready_friends" && (
+          <>
+            <p>
+              Now imagine that friends talk beside you. Read the text silently for {FRIENDS_SECONDS} seconds. When the
+              voice says "Look at your friend", turn your head to one side, always the same side. Go on reading at the
+              beep.
+            </p>
+            <TaskPicture type="glance_left" label="Look at your friend" className="mx-auto w-full max-w-md" />
+            <button className={button} onClick={() => active.startFriends()}>Start</button>
+          </>
+        )}
+        {view.phase === "friends" && <p>Read the text silently.</p>}
+        {view.phase === "friends_look" && <p>Look at your friend.</p>}
         {view.phase === "break" && (
           <>
             <p>Break: {clock}</p>

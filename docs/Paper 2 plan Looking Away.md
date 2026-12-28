@@ -9,16 +9,19 @@ Words used here:
 - **Head turn (yaw):** left or right, in degrees. **Head tilt (pitch):** up or down, in degrees.
 - **False alarm:** the app says "looking away" when it should not.
 
+**Decided on 2026-12-28 by Nandavelan, as reported by Kaviya:** the 20-minute session; the target is for normal light; looking down can also be studying, so it is reported on its own; version V3; many short looks to the side should also count (version V4 and the "friends" part); the trial clock starts with the voice. **Still open:** 12 or 18 people, and whether head down should count as looking away.
+
 ## 1. Question and claim
 
 **Main question.** When a student turns away from the screen for longer than the app's 8-second limit, how often does the app notice, and how often does it say so when it should not?
 
 | | Smaller question |
 |---|---|
-| Q1 | How often does it notice each kind of clear head turn: left, right, up, down? How late? |
+| Q1 | How often does it notice each kind of clear head turn: left, right, up? How late? What does it say when the person looks down? |
 | Q2 | How often is it wrong during quick glances, normal reading and small movements? |
 | Q3 | Where does it fail: eyes only, very large turns, glasses, dim light? |
-| Q4 | Do two simple changes (section 6) make it better? |
+| Q4 | Do simple changes (section 6) make it better? |
+| Q5 | Does it notice many short looks to the side, for example at friends who talk? |
 
 **What the paper may claim:** how well the app detects *looking away*.
 **What it may not claim:** that it detects distraction, attention or learning. A student can look away and think, or look at the screen and daydream.
@@ -50,9 +53,9 @@ From `frontend/src/workers/face-signals.worker.ts`, `frontend/src/buddy/signalMa
 - Nobody whose neck hurts when they turn their head.
 - One laptop, one camera, one room for everybody.
 
-**Why 12.** Each person does 8 clear head-turn trials in normal light, so 96 in total. If the app noticed 90% of them, the uncertainty would be about 82% to 95% if all trials were independent. Trials of one person are alike, so the real range is wider. This is enough to see large problems, not to compare small differences. If fewer than 12 people come, report the number and do not claim more.
+**Why 12.** Each person does 6 clear head-turn trials in normal light, so 72 in total. If the app noticed 90% of them, the uncertainty would be about 81% to 95% if all trials were independent. Trials of one person are alike, so the real range is wider. This is enough to see large problems, not to compare small differences. If fewer than 12 people come, report the number and do not claim more.
 
-**Shortened on 2026-12-28, to be confirmed by both authors.** The first rehearsal showed that the longer version (40 trials and 10 minutes of reading) was too long to stay focused. 18 people instead of 12 would give the 144 trials of the longer version again (84% to 94%).
+**Shortened on 2026-12-28, to be confirmed by both authors.** The first rehearsal showed that the longer version (40 trials and 10 minutes of reading) was too long to stay focused. 18 people instead of 12 would give 108 trials (83% to 94%).
 
 ## 4. What each person does (about 20 minutes)
 
@@ -62,16 +65,18 @@ From `frontend/src/workers/face-signals.worker.ts`, `frontend/src/buddy/signalMa
 | Learn the tasks | 2 | The camera is off. The page shows a picture of every task, and the person tries each one |
 | Set-up | 0.5 | Sit normally, look at the screen for 15 seconds (the app's own calibration). The page must show that the MediaPipe model is ready |
 | Part A: instructed trials, normal light | 5.5 | 17 trials in random order |
+| Friends are talking, normal light | 1.5 | Read the text. Nine times the voice says "Look at your friend"; the person turns to the side for 4 seconds and reads on at the beep |
 | Break | 1 | |
-| Part B: dim light | 2 | 5 trials: the four clear turns and normal reading, once each |
+| Part B: dim light | 2 | 5 trials: head left, right, up, down and normal reading, once each |
 | Part C: normal reading | 5 | Read a text on the screen as usual, silently. No instructions |
 
 **Part A.** The page shows a picture and speaks the instruction. A beep tells the person to come back, because they cannot see the screen. There are 6 seconds of looking at the screen after each trial.
 
 | Group | Trials | Length | Times each | Total | App should say "looking away"? |
 |---|---|---|---|---|---|
-| Clear turn | head left, head right, head up, head down to the desk | 15 s | 2 | 8 | Yes |
-| Hard case | far over the shoulder; eyes only to the side; eyes only down | 15 s | 1 | 3 | Yes in truth, but we expect it to fail |
+| Clear turn | head left, head right, head up | 15 s | 2 | 6 | Yes |
+| Hard case | far over the shoulder; eyes only to the side | 15 s | 1 | 2 | Yes in truth, but we expect it to fail |
+| Looking down | head down to the desk (twice); eyes only down (once) | 15 s | | 3 | Open: a student also looks down to read or write. Reported on its own |
 | Quick glance | left, right, down | 4 s | 1 | 3 | No |
 | Normal behaviour | reading; leaning closer; chin on hand | 15 s | 1 | 3 | No |
 
@@ -90,6 +95,8 @@ From `frontend/src/workers/face-signals.worker.ts`, `frontend/src/buddy/signalMa
 | Noticed (%) | Noticed clear turns ÷ all clear turns that were followed. Also per direction |
 | False alarms (%) | Quick-glance and normal-behaviour trials with `looking_away` ÷ all of them |
 | Delay (s) | Time from the instruction to `looking_away`. At least 8 s by design, plus the time the person needs to turn |
+| Looking down (%) | Trials with the head or only the eyes down where the app said `looking_away`. Not part of the target |
+| Many short looks (%) | People for whom the app said `looking_away` in the "friends" part, and after how many seconds |
 | Could not see (%) | Trials where the state was `uncertain` for more than half the time |
 | False alarms per hour | Part C: times the app said `looking_away` while the observer's key was up |
 
@@ -97,7 +104,7 @@ Part C gives only 1 hour in total. Even with zero false alarms, the true rate co
 
 **Statistics.** Report every percentage with its count and a 95% range made by resampling **people**, not trials. Show each person's result as well. Compare versions of the detector on the same trials. Results for glasses are described only: the groups are too small for a test.
 
-**Target, to agree on before the first person:** at least 90% of clear turns noticed, and at most 5% false alarms. This is a suggestion. The result is published whether or not the target is met.
+**Target, for normal light:** at least 90% of clear turns noticed, and at most 5% false alarms. Dim light is reported next to it. The result is published whether or not the target is met.
 
 ## 6. Versions to compare
 
@@ -108,8 +115,12 @@ All versions run later on the **same saved numbers**, so nobody has to come twic
 | V0 | The app as it is today. This is the main result |
 | V1 | V0, but angles are measured from the person's own normal position in the 15-second set-up |
 | V2 | V1, and a face lost right after a turn still counts as away |
+| V3 | V2, but looking away is checked before tiredness. In the rehearsals the "tired" state hid clear head turns |
+| V4 | V3, and many short looks to the side also count: at least 3 looks and 12 seconds in total within the last 60 seconds. Only left and right count, because looking down can be studying |
 | Simple 1 | Away only when no face is visible for 8 seconds |
 | Simple 2 | Head turn left or right only, no up or down |
+
+**The numbers in V4 are a rule of thumb, chosen before any participant was recorded:** two quick looks a minute are normal, a fifth of the time is not. The rule is tested only in the "friends" part and while reading. In Parts A and B the instructions make the person turn all the time, so it would always say "away" there.
 
 No other version is added after the first person is recorded. If a limit such as 28° is tuned, it is tuned on 11 people and tested on the twelfth, once for each person.
 
@@ -165,7 +176,8 @@ Found with a quick web search. **Only search summaries were read, not the papers
 - Instructed head turns are clearer than real ones. Part C covers real behaviour, but only for 5 minutes each.
 - One laptop, one camera, one room, 12 people from one college.
 - The authors built the app and also observe. Hiding the app's decision reduces this problem but does not remove it.
-- Looking away is not the same as being distracted.
+- Looking away is not the same as being distracted. This is also true for V4: it counts looks to the side and does not know the reason.
+- In the "friends" part nobody really talks. The looks are instructed and regular, and there is only one such part for each person.
 
 ## 11. Tables the paper needs
 

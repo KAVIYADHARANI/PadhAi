@@ -1,7 +1,7 @@
 /** Made-up study files whose right answer is known. They only test the script; they are never results. */
 
 import {
-  buildOrder, FILE_FORMAT, FILE_VERSION, Interval, REST_SECONDS, seededRandom, StudyFile, StudySample, TrialRecord,
+  buildOrder, FILE_FORMAT, FILE_VERSION, FRIENDS_SECONDS, Interval, REST_SECONDS, seededRandom, StudyFile, StudySample, TrialRecord,
 } from "../../study/protocol";
 
 export type Pose = Partial<StudySample>;
@@ -30,6 +30,8 @@ export function obedient(type: string, t: number): Pose {
 export interface SyntheticOptions {
   code?: string;
   act?: (type: string, t: number) => Pose;
+  /** Looks to the side in the "friends are talking" part, in seconds from its start. */
+  friendLooks?: Interval[];
   /** Turned away in Part C, in seconds from its start. */
   readingTurns?: Interval[];
   /** Times when the observers hold their key, in seconds from the start of Part C. */
@@ -40,7 +42,7 @@ export interface SyntheticOptions {
 }
 
 export function syntheticFile(options: SyntheticOptions = {}): StudyFile {
-  const { code = "S01", act = obedient, readingTurns = [], keys = [[]], readingSeconds = 60, restYaw = 0 } = options;
+  const { code = "S01", act = obedient, friendLooks = [], readingTurns = [], keys = [[]], readingSeconds = 60, restYaw = 0 } = options;
   const begin = 1_700_000_000_000;
   const samples: StudySample[] = [];
   const trials: TrialRecord[] = [];
@@ -62,13 +64,16 @@ export function syntheticFile(options: SyntheticOptions = {}): StudyFile {
       run(REST_SECONDS, () => ({}));
     }
   }
+  const friendsStart = now;
+  run(FRIENDS_SECONDS, (t) => (friendLooks.some(([a, b]) => t >= a && t < b) ? { yawDeg: 40 } : {}));
+  const friends = { startMs: friendsStart, endMs: now };
   const startMs = now;
   run(readingSeconds, (t) => (readingTurns.some(([a, b]) => t >= a && t < b) ? { yawDeg: 45 } : {}));
 
   return {
     format: FILE_FORMAT, version: FILE_VERSION, purpose: "synthetic", code, glasses: false,
     startedAt: new Date(begin).toISOString(), studyMode: "screen", orderSeed: 7,
-    observers: keys.length as 1 | 2, readingTextWords: 100, finished: true, trials,
+    observers: keys.length as 1 | 2, readingTextWords: 100, finished: true, trials, friends,
     reading: {
       startMs, endMs: now,
       away: keys.map((list) => list.map(([a, b]): Interval => [startMs + a * 1000, startMs + b * 1000])),

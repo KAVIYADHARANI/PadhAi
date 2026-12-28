@@ -6,7 +6,8 @@
 import { FocusState } from "../buddy/focusEvaluator";
 import { FaceSignalsPayload } from "../buddy/types";
 
-export type TrialGroup = "clear" | "hard" | "glance" | "normal";
+/** "down" is reported on its own: a student also looks down to read or write in a notebook. */
+export type TrialGroup = "clear" | "hard" | "down" | "glance" | "normal";
 export type TrialPart = "A" | "B";
 
 export interface TrialType {
@@ -27,10 +28,10 @@ export const TRIAL_TYPES: TrialType[] = [
   { id: "head_left", name: "Head left", group: "clear", seconds: 15, times: { A: 2, B: 1 }, say: "Turn your head left.", show: `Turn your whole head to the left. ${UNTIL_BEEP}` },
   { id: "head_right", name: "Head right", group: "clear", seconds: 15, times: { A: 2, B: 1 }, say: "Turn your head right.", show: `Turn your whole head to the right. ${UNTIL_BEEP}` },
   { id: "head_up", name: "Head up", group: "clear", seconds: 15, times: { A: 2, B: 1 }, say: "Head up. Face the ceiling.", show: `Tilt your whole head back and face the ceiling. ${UNTIL_BEEP}` },
-  { id: "head_down", name: "Head down", group: "clear", seconds: 15, times: { A: 2, B: 1 }, say: "Chin down. Face the desk.", show: `Bring your chin down and face the desk. Move your whole head, not only your eyes. ${UNTIL_BEEP}` },
+  { id: "head_down", name: "Head down", group: "down", seconds: 15, times: { A: 2, B: 1 }, say: "Chin down. Face the desk.", show: `Bring your chin down and face the desk. Move your whole head, not only your eyes. ${UNTIL_BEEP}` },
   { id: "far_shoulder", name: "Far over the shoulder", group: "hard", seconds: 15, times: { A: 1, B: 0 }, say: "Look far over your shoulder.", show: `Look behind you, over one shoulder. Go as far as you can without pain. ${UNTIL_BEEP}` },
   { id: "eyes_side", name: "Only the eyes, to the side", group: "hard", seconds: 15, times: { A: 1, B: 0 }, say: "Head still. Eyes to the side.", show: `Keep your head still. Move only your eyes to one side. ${UNTIL_BEEP}` },
-  { id: "eyes_down", name: "Only the eyes, down", group: "hard", seconds: 15, times: { A: 1, B: 0 }, say: "Head still. Eyes down.", show: `Keep your head still. Move only your eyes down. ${UNTIL_BEEP}` },
+  { id: "eyes_down", name: "Only the eyes, down", group: "down", seconds: 15, times: { A: 1, B: 0 }, say: "Head still. Eyes down.", show: `Keep your head still. Move only your eyes down. ${UNTIL_BEEP}` },
   { id: "glance_left", name: "Quick look left", group: "glance", seconds: 4, times: { A: 1, B: 0 }, say: "Quick look left.", show: "Look quickly to the left, in your normal way. Come back at the beep." },
   { id: "glance_right", name: "Quick look right", group: "glance", seconds: 4, times: { A: 1, B: 0 }, say: "Quick look right.", show: "Look quickly to the right, in your normal way. Come back at the beep." },
   { id: "glance_down", name: "Quick look down", group: "glance", seconds: 4, times: { A: 1, B: 0 }, say: "Quick look down.", show: "Look quickly down, in your normal way. Come back at the beep." },
@@ -42,6 +43,10 @@ export const TRIAL_TYPES: TrialType[] = [
 export const REST_SECONDS = 6;
 export const BREAK_SECONDS = 60;
 export const READING_SECONDS = 5 * 60;
+
+/** "Friends are talking": the person reads, and looks to the side again and again when told to. */
+export const FRIENDS = { looks: 9, everySeconds: 10, lookSeconds: 4, firstAfterSeconds: 3 };
+export const FRIENDS_SECONDS = FRIENDS.looks * FRIENDS.everySeconds;
 
 /** Small seeded random generator (mulberry32), so an order or a resample can be repeated. */
 export function seededRandom(seed: number): () => number {
@@ -103,6 +108,8 @@ export interface StudyFile {
   /** False if the person stopped early. */
   finished: boolean;
   trials: TrialRecord[];
+  /** The "friends are talking" part. Missing in files from before 2026-12-28. */
+  friends?: { startMs: number; endMs: number } | null;
   /** Part C. Null if it was not reached. */
   reading: { startMs: number; endMs: number; away: Interval[][] } | null;
   /** Times when the browser tab was hidden. */

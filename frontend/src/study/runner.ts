@@ -5,12 +5,13 @@
 
 import { SessionCalibrator } from "../buddy/calibration";
 import {
-  BREAK_SECONDS, buildOrder, FILE_FORMAT, FILE_VERSION, Interval, Purpose, READING_SECONDS,
+  BREAK_SECONDS, buildOrder, FILE_FORMAT, FILE_VERSION, FRIENDS, Interval, Purpose, READING_SECONDS,
   REST_SECONDS, seededRandom, StudyFile, StudySample, TrialPart, TrialRecord, TrialType,
 } from "./protocol";
 
 export type Phase =
-  | "waiting_for_model" | "setup" | "ready_A" | "trial" | "rest" | "break" | "ready_C" | "reading" | "done";
+  | "waiting_for_model" | "setup" | "ready_A" | "trial" | "rest" | "ready_friends" | "friends" | "friends_look"
+  | "break" | "ready_C" | "reading" | "done";
 
 export interface RunnerInfo {
   purpose: Purpose;
@@ -47,6 +48,7 @@ export class StudyRunner {
   private readonly samples: StudySample[] = [];
   private readonly trials: TrialRecord[] = [];
   private readonly hidden: Interval[] = [];
+  private friends: StudyFile["friends"] = null;
   private reading: StudyFile["reading"] = null;
   private hiddenSince: number | null = null;
   private keyDownAt: (number | null)[] = [null, null];
@@ -116,10 +118,33 @@ export class StudyRunner {
       this.show({ phase: "rest", trial: null });
       this.after(REST_SECONDS, () => {
         if (index + 1 < order.length) this.runTrial(part, order, index + 1);
-        else if (part === "A") this.show({ phase: "break", untilMs: Date.now() + BREAK_SECONDS * 1000 });
+        else if (part === "A") this.show({ phase: "ready_friends" });
         else this.show({ phase: "ready_C" });
       });
     });
+  }
+
+  /** Reading, with many short looks to the side. No single look is long enough for the 8-second rule. */
+  public startFriends(): void {
+    if (this.view.phase !== "ready_friends") return;
+    this.friends = { startMs: Date.now(), endMs: Date.now() };
+    this.show({ phase: "friends", trialNumber: 0, notFollowed: false });
+    const look = (done: number) => {
+      this.show({ phase: "friends_look" });
+      this.output.speak("Look at your friend.");
+      this.after(FRIENDS.lookSeconds, () => {
+        this.output.beep();
+        this.show({ phase: "friends" });
+        const last = done + 1 === FRIENDS.looks;
+        const pause = FRIENDS.everySeconds - FRIENDS.lookSeconds;
+        this.after(last ? pause - FRIENDS.firstAfterSeconds : pause, () => {
+          if (!last) return look(done + 1);
+          this.friends!.endMs = Date.now();
+          this.show({ phase: "break", untilMs: Date.now() + BREAK_SECONDS * 1000 });
+        });
+      });
+    };
+    this.after(FRIENDS.firstAfterSeconds, () => look(0));
   }
 
   /** Marks or unmarks the trial that is running or has just ended. */
@@ -169,6 +194,8 @@ export class StudyRunner {
     if (this.timer !== null) clearTimeout(this.timer);
     this.awayKey(0, false);
     this.awayKey(1, false);
+    // Stopped in the middle: the part does not count.
+    if (this.view.phase === "friends" || this.view.phase === "friends_look") this.friends = null;
     if (this.reading) this.reading.endMs = Date.now();
     this.setHidden(false);
     this.show({ phase: "done", trial: null, untilMs: null });
@@ -179,7 +206,7 @@ export class StudyRunner {
     return {
       format: FILE_FORMAT, version: FILE_VERSION, purpose, code, glasses, startedAt: this.startedAt,
       studyMode: "screen", orderSeed, observers, readingTextWords, finished: this.finished,
-      trials: this.trials, reading: this.reading, hidden: this.hidden, samples: this.samples,
+      trials: this.trials, friends: this.friends, reading: this.reading, hidden: this.hidden, samples: this.samples,
     };
   }
 }
