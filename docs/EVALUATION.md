@@ -394,7 +394,7 @@ A check made on 2026-12-24 (`21c7c09`), not a Paper 1 result. The app has the 12
 
 For the study "does the app notice when a student looks away?". The rules are in [Paper 2 plan Looking Away.md](Paper%202%20plan%20Looking%20Away.md). **Nothing has been measured yet.** Nobody is recorded before the written ethics answer (section 8 of the plan).
 
-**Study page:** start the frontend with `npm run dev` and open <http://localhost:5173/?study=looking-away>. It exists only on the development server, needs no login and does not send the numbers to a server. At the end the observer saves one file with numbers and trial marks. Reload the page before each new person.
+**Study page:** start the frontend with `npm run dev` and open <http://localhost:5173/?study=looking-away>. It exists only on the development server, needs no login and does not send the numbers to a server. Before the camera starts, the page shows a picture of each of the 13 tasks, so the person can practise; the picture comes again when the task starts. This adds a few minutes to the 2 minutes of set-up in the plan. At the end the observer saves one file with numbers and trial marks. Reload the page before each new person.
 
 **Scoring script**, from `frontend/`:
 

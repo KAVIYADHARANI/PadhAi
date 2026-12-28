@@ -10,8 +10,9 @@ import { focusEvaluator } from "../buddy/focusEvaluator";
 import { reminderManager } from "../buddy/reminderManager";
 import { signalManager } from "../buddy/signalManager";
 import { speechService, useMuted } from "../services/voice";
-import { codeIsValid, Purpose } from "../study/protocol";
+import { codeIsValid, Purpose, TRIAL_TYPES } from "../study/protocol";
 import { RunnerView, StudyRunner } from "../study/runner";
+import { TaskPicture } from "../study/TaskPicture";
 
 const TEXT_KEY = "study_reading_text";
 const NO_FRAMES_MS = 3000;
@@ -60,6 +61,7 @@ export const LookingAwayStudyPage: React.FC = () => {
   const [text, setText] = useState(() => localStorage.getItem(TEXT_KEY) ?? "");
   const [ticks, setTicks] = useState<boolean[]>([]);
   const [soundOk, setSoundOk] = useState(false);
+  const [learning, setLearning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<RunnerView | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -143,6 +145,32 @@ export const LookingAwayStudyPage: React.FC = () => {
       active.stop();
     }
   };
+
+  if (view === null && learning) {
+    return (
+      <main className="mx-auto min-h-screen max-w-6xl space-y-5 bg-app p-8 text-body">
+        <h1 className="text-2xl font-bold text-heading">Learn the tasks</h1>
+        <p className="text-lg">
+          The camera is still off. Try every task once now, and ask if something is not clear. During the test a
+          voice tells you what to do. <strong>When you hear the beep, look at the screen again.</strong>
+        </p>
+        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {TRIAL_TYPES.map((type) => (
+            <li key={type.id} className="card-panel space-y-2 p-3">
+              <TaskPicture type={type.id} label={type.name} className="w-full" />
+              <h2 className="font-bold text-heading">{type.name}</h2>
+              <p>{type.show}</p>
+            </li>
+          ))}
+        </ol>
+        <div className="flex flex-wrap items-center gap-3">
+          <button className={plainButton} onClick={() => setLearning(false)}>Back</button>
+          <button className={button} onClick={start}>Turn on the camera</button>
+          <span>Press this only when you sit normally and look at the screen.</span>
+        </div>
+      </main>
+    );
+  }
 
   if (view === null) {
     const ready =
@@ -230,11 +258,14 @@ export const LookingAwayStudyPage: React.FC = () => {
           ))}
         </div>
         <p className="text-sm text-muted">
-          Keys: N marks a trial as "not followed" (press again to undo). In the reading part, hold Z (observer 1)
+          Keys: N marks a trial as "not followed" (press again to undo), for example when only the eyes move but the
+          whole head should. In the reading part, hold Z (observer 1)
           or M (observer 2) while the person looks away.
         </p>
-        <button className={button} disabled={!ready} onClick={start}>Turn on the camera</button>
-        <p className="text-sm text-muted">Press this only when the person sits normally and looks at the screen.</p>
+        <button className={button} disabled={!ready} onClick={() => { setLearning(true); document.documentElement.scrollTop = 0; }}>
+          Next: learn the tasks
+        </button>
+        <p className="text-sm text-muted">Now give the place to the person. The camera stays off on the next page.</p>
       </main>
     );
   }
@@ -271,7 +302,16 @@ export const LookingAwayStudyPage: React.FC = () => {
           </>
         )}
         {view.phase === "rest" && <p>Look at the screen.</p>}
-        {view.phase === "trial" && <p>{view.trial!.show}</p>}
+        {view.phase === "trial" && (
+          <>
+            <p>{view.trial!.show}</p>
+            <TaskPicture
+              type={view.trial!.id}
+              label={view.trial!.name}
+              className={`mx-auto ${showText ? "w-48" : "w-full max-w-xl"}`}
+            />
+          </>
+        )}
         {view.phase === "break" && (
           <>
             <p>Break: {clock}</p>
@@ -283,7 +323,8 @@ export const LookingAwayStudyPage: React.FC = () => {
         )}
         {view.phase === "ready_C" && (
           <>
-            <p>Observer: put the normal light back on. Next, read a text for 10 minutes as you normally do.</p>
+            <p>Observer: put the normal light back on. Next, read a text silently for 10 minutes, as you normally
+              do. You do not have to finish it. Please do not talk.</p>
             <button className={button} onClick={() => active.startReading()}>Start reading</button>
           </>
         )}

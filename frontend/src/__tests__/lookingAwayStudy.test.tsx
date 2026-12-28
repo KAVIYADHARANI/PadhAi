@@ -5,8 +5,9 @@ import { focusEvaluator } from "../buddy/focusEvaluator";
 import { signalManager } from "../buddy/signalManager";
 import { LookingAwayStudyPage } from "../pages/LookingAwayStudyPage";
 import { speechService } from "../services/voice";
-import { buildOrder, checkStudyFile, seededRandom } from "../study/protocol";
+import { buildOrder, checkStudyFile, seededRandom, TRIAL_TYPES } from "../study/protocol";
 import { RunnerInfo, RunnerView, StudyRunner } from "../study/runner";
+import { TASK_PICTURES } from "../study/TaskPicture";
 import { frame } from "./helpers/syntheticStudy";
 
 const INFO: RunnerInfo = {
@@ -124,7 +125,11 @@ describe("StudyRunner", () => {
 });
 
 describe("study page", () => {
-  const start = () => screen.getByRole("button", { name: "Turn on the camera" });
+  const start = () => screen.getByRole("button", { name: "Next: learn the tasks" });
+  const startCamera = async () => {
+    fireEvent.click(start());
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Turn on the camera" })));
+  };
   const fillInRehearsal = () => {
     fireEvent.change(screen.getByLabelText(/Code, never a name/), { target: { value: "R01" } });
     fireEvent.click(screen.getByLabelText("No"));
@@ -143,11 +148,42 @@ describe("study page", () => {
     expect(speechService.getMuted()).toBe(false);
   });
 
+  it("shows a picture of every task before the camera starts, and again during the task", async () => {
+    const camera = vi.spyOn(signalManager, "start").mockResolvedValue(true);
+    let send: (s: ReturnType<typeof frame>) => void = () => undefined;
+    vi.spyOn(signalManager, "subscribeSignals").mockImplementation((listener) => {
+      send = listener;
+      return () => undefined;
+    });
+    vi.spyOn(signalManager, "getState").mockReturnValue({ ...signalManager.getState(), modelStatus: "ready" });
+    render(<LookingAwayStudyPage />);
+    fillInRehearsal();
+    fireEvent.click(start());
+    expect(TRIAL_TYPES).toHaveLength(13);
+    for (const type of TRIAL_TYPES) {
+      expect(screen.getByRole("img", { name: type.name })).not.toBeEmptyDOMElement();
+      expect(TASK_PICTURES[type.id]).toBeDefined();
+      expect(screen.getAllByText(type.show)).not.toHaveLength(0);
+    }
+    expect(camera).not.toHaveBeenCalled();
+
+    vi.useFakeTimers();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Turn on the camera" })));
+    act(() => {
+      for (let ms = 0; ms <= 15_000; ms += 125) send(frame(Date.now() + ms));
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Start Part A/ }));
+    act(() => void vi.advanceTimersByTime(8_000));
+    const shown = screen.getByRole("img").getAttribute("aria-label");
+    const task = TRIAL_TYPES.find((t) => t.name === shown)!;
+    expect(screen.getByText(task.show)).toBeInTheDocument();
+  });
+
   it("never speaks a reminder, not even when the face is lost", async () => {
     vi.spyOn(signalManager, "start").mockResolvedValue(true);
     render(<LookingAwayStudyPage />);
     fillInRehearsal();
-    await act(async () => void fireEvent.click(start()));
+    await startCamera();
     const speak = vi.spyOn(speechService, "speak");
     const events: string[] = [];
     const stop = focusEvaluator.subscribe((e) => events.push(e.type));
@@ -183,7 +219,7 @@ describe("study page", () => {
     fireEvent.change(screen.getByLabelText(/Code, never a name/), { target: { value: "Ravi" } });
     expect(start()).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/Code, never a name/), { target: { value: "P01" } });
-    await act(async () => void fireEvent.click(start()));
+    await startCamera();
     expect(camera).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/Loading the face model/)).toBeInTheDocument();
   });
