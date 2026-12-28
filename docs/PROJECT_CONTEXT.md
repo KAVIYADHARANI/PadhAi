@@ -333,7 +333,7 @@ All of this runs **in the browser**. Files are in `frontend/src/workers/` and `f
   - The EAR (eye aspect ratio) uses 6 landmarks per eye: `EAR = (|p2−p6| + |p3−p5|) / (2 × |p1−p4|)`, averaged over both eyes.
   - EAR closure = `clamp((0.24 − EAR) / 0.11, 0, 1)` when EAR < 0.22, otherwise 0.
 - **Yawn signal:** MediaPipe's `jawOpen` score.
-- **Head pose:** pitch, yaw and roll, from MediaPipe's face transform.
+- **Head pose:** pitch, yaw and roll, from MediaPipe's face transform. Negative pitch means looking down (until 2026-12-28 the sign was the wrong way round).
 - **Quality score** (0–100) = `60 × share of landmarks inside the frame + 40 × min(1, face_area / 0.08)`.
 
 **Calibration** (`calibration.ts`; the live camera path in `signalManager.ts` uses **15 s**, the buddy engine's own copy uses 20 s):

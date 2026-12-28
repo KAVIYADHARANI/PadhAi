@@ -1,3 +1,7 @@
+import { DEFAULT_BASELINE } from "../buddy/calibration";
+import { DrowsinessDetector } from "../buddy/drowsiness";
+import { FocusEvaluator } from "../buddy/focusEvaluator";
+import { FaceSignalsPayload } from "../buddy/types";
 import { describe, expect, it } from "vitest";
 import {
   analyzeFrameFallback,
@@ -57,7 +61,7 @@ describe("face-signals.worker mathematical calculations", () => {
     expect(Math.abs(neutralPose.yaw)).toBeLessThan(0.01);
     expect(Math.abs(neutralPose.roll)).toBeLessThan(0.01);
 
-    // 2. Head pitched downward (looking down at notes)
+    // 2. Head pitched downward (looking down at notes): negative, as types.ts says
     // Rotation around X axis by +30 degrees (m9 = -sin(30 deg) = -0.5, m5 = cos(30 deg) = 0.866)
     const lookingDownMatrix = [
       1, 0, 0, 0,
@@ -66,7 +70,7 @@ describe("face-signals.worker mathematical calculations", () => {
       0, 0, 0, 1,
     ];
     const lookingDownPose = extractEulerAngles(lookingDownMatrix);
-    expect(lookingDownPose.pitch).toBeCloseTo(30, 0);
+    expect(lookingDownPose.pitch).toBeCloseTo(-30, 0);
 
     // 3. Head turned right
     // Rotation around Y axis by +45 degrees (m8 = sin(45 deg) = 0.707, m10 = cos(45 deg) = 0.707)
@@ -78,6 +82,46 @@ describe("face-signals.worker mathematical calculations", () => {
     ];
     const turnedRightPose = extractEulerAngles(turnedRightMatrix);
     expect(turnedRightPose.yaw).toBeCloseTo(45, 0);
+  });
+
+  describe("up and down, from the face matrix to the decision", () => {
+    /** Positive degrees turn the top of the head towards the camera: the face looks down. */
+    const lookingDown = (degrees: number): FaceSignalsPayload => {
+      const a = (degrees * Math.PI) / 180;
+      const { pitch, yaw, roll } = extractEulerAngles([
+        1, 0, 0, 0,
+        0, Math.cos(a), Math.sin(a), 0,
+        0, -Math.sin(a), Math.cos(a), 0,
+        0, 0, 0, 1,
+      ]);
+      return {
+        timestamp: 0, facePresent: true, qualityScore: 90, eyeBlinkLeft: 0, eyeBlinkRight: 0, eyeClosure: 0,
+        earFallback: 0.3, jawOpen: 0, pitchDeg: pitch, yawDeg: yaw, rollDeg: roll,
+      };
+    };
+
+    it.each([
+      ["looking down at the book is fine", 40, "focused"],
+      ["looking up is not", -40, "looking_away"],
+    ])("in book notes mode, %s", (_, degrees, state) => {
+      const evaluator = new FocusEvaluator();
+      const options = { cameraEnabled: true, tabVisible: true, studyMode: "book_notes" as const };
+      evaluator.process(lookingDown(degrees), { ...options, nowMs: 0 });
+      expect(evaluator.process(lookingDown(degrees), { ...options, nowMs: 9000 })).toBe(state);
+    });
+
+    it.each([
+      ["down and up again is a nod", 35, 1],
+      ["up and down again is not", -35, 0],
+    ])("a head that goes %s", (_, degrees, nods) => {
+      const detector = new DrowsinessDetector();
+      let count = 0;
+      for (let i = 0; i < 24; i++) {
+        const signal = { ...lookingDown(i >= 10 && i < 16 ? degrees : 0), timestamp: i * 125 };
+        count = detector.processSignal(signal, DEFAULT_BASELINE).headNodCount;
+      }
+      expect(count).toBe(nods);
+    });
   });
 
   it("calculateQualityScore returns high score for centered, in-bounds face", () => {
