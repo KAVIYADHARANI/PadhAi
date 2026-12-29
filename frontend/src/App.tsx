@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { Navbar } from "./components/Navbar";
@@ -12,6 +12,9 @@ import { navigate, Route, useRoute } from "./router";
 import { ErrorNote, OfflineBanner } from "./components/ui";
 import { Tutor } from "./components/tutor/Tutor";
 import { ScreenNotificationBanner } from "./components/buddy/ScreenNotificationBanner";
+
+// Paper 2 study page: only on the development server, never in a production build.
+const StudyPage = import.meta.env.DEV ? lazy(() => import("./pages/LookingAwayStudyPage")) : null;
 
 /** Loads the course named in the address, so direct links and refresh work. */
 const CourseRoute: React.FC<{ route: Extract<Route, { name: "course" | "lesson" }> }> = ({ route }) => {
@@ -79,6 +82,14 @@ const MainContent: React.FC = () => {
 };
 
 export const App: React.FC = () => {
+  if (StudyPage && new URLSearchParams(window.location.search).get("study") === "looking-away") {
+    return (
+      <Suspense fallback={null}>
+        <StudyPage />
+      </Suspense>
+    );
+  }
+
   return (
     <ThemeProvider>
       <AuthProvider>

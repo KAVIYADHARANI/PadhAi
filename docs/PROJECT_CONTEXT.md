@@ -202,7 +202,7 @@ sufficient = (best RRF score >= RETRIEVAL_MIN_SCORE) OR (best dense similarity >
 
 There is no default threshold: the app refuses to start if the fallback is on without one. Because the check above never blocks, in practice the fallback runs after a model refusal, which costs one extra AI call. A small measurement points to 0.42 ([EVALUATION.md](EVALUATION.md#scope-threshold-for-the-labelled-fallback)).
 
-**Follow-up questions.** The last 3 questions and replies of the course chat (at most 600 characters each) go into the prompt as context, not as evidence. The search also runs a second time with the earlier questions added, and its best 2 new chunks take the last 2 of the 6 places. So "explain that more" finds the pages of the question before it ([check](EVALUATION.md#follow-up-search)). Blocked messages are left out. The chat inside a lesson is not stored, so the browser sends its last 6 messages; the server scans them like new messages and drops flagged ones.
+**Follow-up questions.** The last 3 questions and replies of the course chat (at most 600 characters each) go into the prompt as context, not as evidence. The search also runs a second time with the earlier questions added, and its best 2 new chunks take the last 2 of the 6 places. So "explain that more" finds the pages of the question before it ([check](EVALUATION.md#follow-up-search)). Blocked messages are left out. The chat inside a lesson is not stored, so the browser sends its last 6 messages; the server scans them like new messages and drops flagged ones. In a lesson, the text of the open section is also searched and takes the last 3 of the 6 places (2 when there are earlier questions), and it goes into the prompt as context. So "explain this" finds the pages of the section on the screen.
 
 ### 4.6 Citation checking
 
@@ -334,13 +334,13 @@ All of this runs **in the browser**. Files are in `frontend/src/workers/` and `f
   - The EAR (eye aspect ratio) uses 6 landmarks per eye: `EAR = (|p2−p6| + |p3−p5|) / (2 × |p1−p4|)`, averaged over both eyes.
   - EAR closure = `clamp((0.24 − EAR) / 0.11, 0, 1)` when EAR < 0.22, otherwise 0.
 - **Yawn signal:** MediaPipe's `jawOpen` score.
-- **Head pose:** pitch, yaw and roll, from MediaPipe's face transform.
+- **Head pose:** pitch, yaw and roll, from MediaPipe's face transform. Negative pitch means looking down (until 2026-12-28 the sign was the wrong way round).
 - **Quality score** (0–100) = `60 × share of landmarks inside the frame + 40 × min(1, face_area / 0.08)`.
 
 **Calibration** (`calibration.ts`; the live camera path in `signalManager.ts` uses **15 s**, the buddy engine's own copy uses 20 s):
 
 - Collect frames where a face is present and quality ≥ 40.
-- After 15 s **and** at least 30 such frames, compute the student's normal eye closure.
+- After 15 s **and** at least 30 such frames, compute the student's normal eye closure. The 15 s start when the face is first seen, and start again if it is lost for more than 1 s.
 - Then set:
   - `closed_threshold = clamp(mean + max(0.25, 3 × std), 0.55, 0.75)`
   - yawn threshold 0.65

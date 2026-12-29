@@ -241,6 +241,27 @@ describe("LessonView Component", () => {
     });
   });
 
+  it("tells the tutor which section is open, so \"this\" has a meaning", async () => {
+    vi.mocked(api.sendLessonChatMessage).mockClear().mockResolvedValue({
+      reply: "Simple.", clean_answer: "Simple.", sources: [], citations: [], tone: "patient",
+    });
+    render(
+      <LessonView course={mockCourse} roadmapItem={mockRoadmapItem} taskId="d1_t1" onBackToRoadmap={vi.fn()} />
+    );
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^Ask ${MASCOT_NAME}`) }));
+    const ask = async (calls: number) => {
+      const input = screen.getByPlaceholderText(/Ask a question about/);
+      fireEvent.change(input, { target: { value: "Explain this" } });
+      fireEvent.submit(input.closest("form")!);
+      await waitFor(() => expect(api.sendLessonChatMessage).toHaveBeenCalledTimes(calls));
+      await waitFor(() => expect(screen.getAllByText("Simple.")).toHaveLength(calls));
+      return vi.mocked(api.sendLessonChatMessage).mock.calls[calls - 1][3].current_section_title;
+    };
+    expect(await ask(1)).toBeUndefined(); // the introduction is open
+    fireEvent.click(screen.getByRole("button", { name: "Next step" }));
+    expect(await ask(2)).toBe("Definition of a Vector Space");
+  });
+
   it("toggles section reading completion status", async () => {
     render(
       <LessonView

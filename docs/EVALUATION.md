@@ -16,6 +16,7 @@ How the measured parts work is explained in [PROJECT_CONTEXT.md](PROJECT_CONTEXT
 5. [What is still missing for a paper](#5-what-is-still-missing-for-a-paper)
 6. [Scripts and datasets](#6-scripts-and-datasets)
 7. [Paper 1 evaluation](#7-paper-1-evaluation)
+8. [Paper 2 tools](#8-paper-2-tools)
 
 Saved result files live in `eval/results/`. That folder is ignored by git, so the files exist only on the machine that ran them. The numbers below are copied from those files.
 
@@ -260,6 +261,7 @@ This list was written before the [Paper 1 evaluation](#7-paper-1-evaluation), wh
 | `scripts/check_embeddings.py` | Embedder sanity check: dimensions, normalisation, related vs unrelated pairs, speed, RAM | The configured one (`EMBED_PROVIDER`) | none | printed only |
 | `scripts/reembed_chunks.py` | Finds chunks stored with fake vectors and re-embeds them. Dry run unless `--apply --yes`. | The configured one | none | printed only |
 | `scripts/load_test.py`, `scripts/load_test_k6.js` | Concurrent requests to `/health` | — | none | printed only |
+| `frontend/scripts/score_paper2.mjs` | Scores looking-away study files ([§8](#8-paper-2-tools)) | — | none | the folder given with `--out` |
 
 | Dataset | Size | Content |
 |---|---|---|
@@ -385,3 +387,30 @@ A check made on 2026-12-24 (`21c7c09`), not a Paper 1 result. The app has the 12
 - **The prompt contradicts itself about citations.** The system prompt says to list pages only at the end; the user message says to cite after each claim. This affects the per-sentence citation scores.
 - **Without retrieval** uses a general-knowledge prompt, without the course and topic names that the fallback gets. The tutor prompt tells the model to decline when there are no notes. `--closed-book-prompt production` runs that version.
 - **Rewritten questions** are judged with a threshold tuned on the original questions.
+
+---
+
+## 8. Paper 2 tools
+
+For the study "does the app notice when a student looks away?". The rules are in [Paper 2 plan Looking Away.md](Paper%202%20plan%20Looking%20Away.md). **Nothing has been measured yet.** Nobody is recorded before the written ethics answer (section 8 of the plan).
+
+**Study page:** start the frontend with `npm run dev` and open <http://localhost:5173/?study=looking-away>. It exists only on the development server, needs no login and does not send the numbers to a server. Before the camera starts, the page shows a picture of each of the 13 tasks, so the person can practise; the picture comes again when the task starts. At the end the observer saves one file with numbers and trial marks. Reload the page before each new person.
+
+**Scoring script**, from `frontend/`:
+
+```bash
+npm run score:paper2 -- --out D:/Paper2/report D:/Paper2/files
+```
+
+It replays each file through the app's own detector code and writes `report.md`, `trials.csv` and `people.json`. Files from the authors' rehearsal or with made-up numbers need `--not-results`, and the report is then marked "NOT A RESULT". Keep all files outside the repository; names that start with `paper2_` are also ignored by git.
+
+Choices behind the numbers, to confirm before the first person:
+
+- The trial clock starts when the voice starts to speak, so a 4-second glance includes the short instruction.
+- V2 counts a lost face as away if the head was past the limits at most 1 second before the face was lost (`LOST_AFTER_TURN_MS` in `frontend/src/study/detectors.ts`). It ends when the face is seen again.
+- With two observers, observer 1 decides the false alarms while reading. Observer 2 is used only for the agreement.
+- A trial with a hidden browser tab or without any camera numbers is left out as "technical fault" and counted.
+- V4 counts many short looks to the side as looking away: at least 3 looks and 12 seconds in total within 60 seconds (`OFTEN` in `frontend/src/study/detectors.ts`). These numbers are a rule of thumb.
+- The target is for normal light. Dim light and both together are reported next to it. Looking down is reported on its own.
+
+The tests use made-up numbers with a known right answer (`frontend/src/__tests__/lookingAwayScore.test.ts`). They show that the script counts correctly, not how well the detector works.

@@ -125,6 +125,41 @@ async def test_follow_up_also_searches_with_the_earlier_question(db_session):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("history", "expected"), [([], [1, 2, 3, 11, 12, 13]), (HISTORY, [1, 2, 21, 22, 11, 12])]
+)
+async def test_lesson_question_also_searches_with_the_open_section(db_session, history, expected):
+    """ "Explain this" alone finds pages that have nothing to do with the open lesson."""
+    section = "Introduction to Java\nJava runs on every platform."
+    message = "Explain this like I'm a beginner"
+    found = {
+        message: [result(i, 7, i) for i in range(1, 7)],
+        section: [result(i, 7, i) for i in (1, 11, 12, 13, 14)],
+        f"What is a mutex?\n{message}": [result(i, 7, i) for i in (21, 22, 23)],
+    }
+    embedder = SimpleNamespace(embed_texts=AsyncMock(side_effect=lambda t: [[0.0]] * len(t)))
+    gateway = SimpleNamespace(chat_completion=AsyncMock(return_value=SimpleNamespace(text="x [doc p.1]")))
+    with (
+        patch("app.ai.tutor.graph.get_embedder", return_value=embedder),
+        patch("app.ai.tutor.graph.hybrid_search", side_effect=lambda **kw: found[kw["query_text"]]),
+    ):
+        state = await tutor_node(
+            {
+                "db": db_session,
+                "gateway": gateway,
+                "user_id": 1,
+                "course_id": 1,
+                "message": message,
+                "history": history,
+                "lesson_text": section,
+            }
+        )
+    assert [c.chunk_id for c in state["retrieved_chunks"]] == expected
+    prompt = gateway.chat_completion.call_args.kwargs["messages"][-1]["content"]
+    assert f"<open_lesson>\n{section}\n</open_lesson>" in prompt
+
+
+@pytest.mark.asyncio
 async def test_query_rewrite_knows_the_earlier_question():
     gateway = SimpleNamespace(chat_completion=AsyncMock(return_value=SimpleNamespace(text="mutex")))
     await rewrite_query(gateway, "Explain that more", "What is a mutex?")

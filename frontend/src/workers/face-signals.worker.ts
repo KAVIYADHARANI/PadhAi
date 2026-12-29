@@ -89,7 +89,7 @@ export function extractEulerAngles(
 
   // pitch: rotation around X axis (nodding). Looking down yields negative degrees.
   const clampedM9 = Math.max(-1, Math.min(1, m9));
-  const pitch = Math.asin(-clampedM9) * (180 / Math.PI);
+  const pitch = Math.asin(clampedM9) * (180 / Math.PI);
 
   // yaw: rotation around Y axis (turning head left/right).
   const yaw = Math.atan2(m8, m10) * (180 / Math.PI);
