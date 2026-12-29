@@ -16,6 +16,8 @@ vi.mock("../services/api", () => ({
     sendLessonChatMessage: vi.fn(),
     getCourseFlashcards: vi.fn(),
     getDueFlashcards: vi.fn(),
+    getLessonNotes: vi.fn(() => Promise.resolve([])),
+    saveLessonNote: vi.fn(() => Promise.resolve({})),
   },
   ApiError: class ApiError extends Error {
     status: number;
@@ -200,6 +202,17 @@ describe("LessonView Component", () => {
       expect(screen.getByText("Definition of a Vector Space")).toBeInTheDocument();
       expect(screen.getByText("Linear Combination")).toBeInTheDocument();
     });
+  });
+
+  it("keeps typed notes while the student looks at another part", async () => {
+    render(<LessonView course={mockCourse} roadmapItem={mockRoadmapItem} taskId="d1_t1" onBackToRoadmap={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit notes" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "My notes" }), { target: { value: "My own words" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Lesson" }));
+    expect(screen.queryByRole("textbox", { name: "My notes" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "My notes" }));
+    expect(screen.getByRole("textbox", { name: "My notes" })).toHaveValue("My own words");
   });
 
   it("sends the earlier messages with a follow-up question", async () => {

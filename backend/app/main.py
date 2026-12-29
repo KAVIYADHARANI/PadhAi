@@ -22,6 +22,7 @@ from app.api import documents as api_documents
 from app.api import flashcards as api_flashcards
 from app.api import lessons as api_lessons
 from app.api import me as api_me
+from app.api import notes as api_notes
 from app.api import progress as api_progress
 from app.api import quizzes as api_quizzes
 from app.api import roadmap as api_roadmap
@@ -161,6 +162,7 @@ app.include_router(api_dashboard.router)
 app.include_router(api_roadmap.router, dependencies=_llm_usage_deps)
 app.include_router(api_roadmap.alias_router, dependencies=_llm_usage_deps)
 app.include_router(api_lessons.router, dependencies=_llm_usage_deps)
+app.include_router(api_notes.router)
 app.include_router(api_flashcards.router, dependencies=_llm_usage_deps)
 app.include_router(api_sessions.router)
 app.include_router(api_buddy.router)

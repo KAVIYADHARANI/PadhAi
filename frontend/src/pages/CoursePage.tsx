@@ -6,6 +6,7 @@ import { CameraMonitor } from "../components/buddy/CameraMonitor";
 import { signalManager } from "../buddy/signalManager";
 import { DocumentUpload } from "../components/DocumentUpload";
 import { FlashcardsView } from "../components/FlashcardsView";
+import { SavedNotes } from "../components/LessonNotes";
 import { LessonView } from "../components/LessonView";
 import { ProgressView } from "../components/ProgressView";
 import { QuizView } from "../components/QuizView";
@@ -124,7 +125,8 @@ export const CoursePage: React.FC<CoursePageProps> = ({ course, route }) => {
         <div className="min-w-0 space-y-4">
           {activeTab === "materials" && (
             <>
-              <h2 className="text-lg">Your notes</h2>
+              <SavedNotes courseId={course.id} onOpenLesson={openLesson} />
+              <h2 className="text-lg">Your PDFs</h2>
               <DocumentUpload courseId={course.id} onNext={() => setActiveTab("roadmap")} />
             </>
           )}

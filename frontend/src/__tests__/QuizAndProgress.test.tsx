@@ -20,6 +20,7 @@ vi.mock("../services/api", async (importOriginal) => {
       submitAttempt: vi.fn(),
       getCourseProgress: vi.fn(),
       getCourseDocuments: vi.fn(() => Promise.resolve([])),
+      getLessonNotes: vi.fn(() => Promise.resolve([])),
       getBuddySettings: vi.fn(() => Promise.resolve({ address_term: "boss", tone_mode: "balanced" })),
       startStudySession: vi.fn(() => Promise.resolve({ id: 1, course_id: 1, pomodoros: 0 })),
       updateStudySession: vi.fn(() => Promise.resolve({ id: 1 })),
@@ -317,7 +318,7 @@ describe("Quiz and Progress Views", () => {
 
       expect(within(screen.getByRole("navigation", { name: "Course" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["Today", "Progress", "Practise", "Notes"]);
       expect(screen.getByRole("button", { name: "Notes" })).toHaveAttribute("aria-current", "page");
-      expect(screen.getByText("Your notes")).toBeInTheDocument();
+      expect(screen.getByText("Your PDFs")).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("button", { name: "Practise" }));
       await waitFor(() => {
