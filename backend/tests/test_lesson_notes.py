@@ -24,7 +24,8 @@ def lesson(client: TestClient, session_per_request):
         db.add(item)
         db.flush()
         row = Lesson(
-            course_id=course.id, roadmap_item_id=item.id, task_id="d1t1", user_id=me.id, title="Calvin cycle"
+            course_id=course.id, roadmap_item_id=item.id, task_id="d1t1", user_id=me.id, title="Calvin cycle",
+            sources=[{"document_id": 1, "document_name": "bio.pdf", "page": 4}],
         )
         db.add(row)
         db.commit()
@@ -50,6 +51,7 @@ def test_a_saved_note_can_be_read_again(client, lesson):
         (lesson.id, "Calvin cycle", "# My words\n- RuBisCO")
     ]
     assert (notes[0]["item_id"], notes[0]["task_id"]) == (lesson.roadmap_item_id, "d1t1")
+    assert [(s["document_name"], s["page"]) for s in notes[0]["sources"]] == [("bio.pdf", 4)]
 
 
 def test_saving_again_changes_the_same_note(client, lesson):
@@ -69,6 +71,7 @@ def test_a_note_outlives_its_lesson(client, lesson, session_per_request):
     [note] = client.get(url(lesson.course_id), headers=ME).json()
     assert (note["title"], note["body"]) == ("Calvin cycle", "keep me")
     assert (note["item_id"], note["task_id"]) == (None, None)
+    assert note["sources"] == []
 
 
 def test_nobody_else_can_read_change_or_delete_a_note(client, lesson):

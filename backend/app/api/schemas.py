@@ -313,6 +313,8 @@ class LessonNoteResponse(BaseModel):
     task_id: str | None
     title: str
     body: str
+    # The lesson's sources, to name the document behind a page marker
+    sources: list[dict[str, Any]]
     updated_at: datetime
 
 

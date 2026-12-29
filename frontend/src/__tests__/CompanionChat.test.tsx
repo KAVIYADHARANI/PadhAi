@@ -224,7 +224,7 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
     await waitFor(() => {
       expect(screen.getByText("What is an eigenvalue?")).toBeInTheDocument();
       expect(screen.getByText(/Here is the explanation grounded in your notes/)).toBeInTheDocument();
-      expect(screen.getAllByText("[doc p.4]")).toHaveLength(2); // in the sentence, and as its source
+      expect(screen.getAllByText("p.4")).toHaveLength(2); // in the sentence, and as its source
     });
   });
 
@@ -335,8 +335,8 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
       render(<CompanionChat courseId={1} onClose={onClose} onRequestBreak={vi.fn()} />);
       await ask("Why?");
 
-      for (const name of ["[doc p.3]", "bio.pdf p.3"]) {
-        fireEvent.click(await screen.findByRole("button", { name }));
+      for (const i of [0, 1]) {
+        fireEvent.click((await screen.findAllByRole("button", { name: "bio.pdf p.3" }))[i]);
         const dialog = screen.getByRole("dialog", { name: "Source, page 3" });
         expect(dialog).toHaveTextContent("Cells divide by **mitosis** <img src=x>.");
         expect(dialog.querySelector("strong, img")).toBeNull();
@@ -350,7 +350,7 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
     it("says so when a reply came without an excerpt", async () => {
       renderChat();
       await ask("What is an eigenvalue?");
-      fireEvent.click((await screen.findAllByRole("button", { name: "[doc p.4]" }))[0]);
+      fireEvent.click((await screen.findAllByRole("button", { name: "p.4" }))[0]);
       expect(screen.getByRole("dialog", { name: "Source, page 4" })).toHaveTextContent("The excerpt is not saved with older answers.");
     });
 
@@ -456,7 +456,7 @@ describe("Interactive CompanionChat & Buddy Integration", () => {
       fireEvent.click(await screen.findByRole("button", { name: /listen to answer/i }));
       expect(speak.mock.calls[0][0]).toContain("Eigenvalues satisfy");
       expect(speak.mock.calls[0][0]).not.toContain("p.14");
-      expect(screen.getAllByRole("button", { name: "[doc p.14]" })).toHaveLength(2);
+      expect(screen.getAllByRole("button", { name: "p.14" })).toHaveLength(2);
     });
   });
 

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Pencil, Save, Trash2 } from "lucide-react";
 import { api, ApiError } from "../services/api";
+import { sectionSources } from "../citations";
 import type { Lesson, LessonNote } from "../types";
 import { renderMarkdownContent } from "./buddy/CompanionChat";
 import { Dialog, ErrorNote } from "./ui";
@@ -12,7 +13,7 @@ const savedOn = (note: LessonNote) =>
   `Saved ${new Date(note.updated_at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`;
 
 /** The lesson as plain text, for the student to change and add to. */
-const lessonAsText = ({ content }: Lesson): string => {
+const lessonAsText = ({ content, sources }: Lesson): string => {
   const list = (items: string[]) => items.map((x) => `- ${x}`).join("\n");
   const part = (title: string, body: string) => body && `## ${title}\n${body}`;
   return [
@@ -22,7 +23,7 @@ const lessonAsText = ({ content }: Lesson): string => {
         s.content,
         s.code_snippet && `\`\`\`\n${s.code_snippet}\n\`\`\``,
         s.key_concepts?.length && `**Remember:** ${s.key_concepts.join(", ")}`,
-        s.source_citations?.join(" "),
+        s.source_citations?.length && `Source: ${sectionSources(s.source_citations, sources)}`,
       ].filter(Boolean).join("\n"))),
     part("Key terms", list(content.key_terms.map((k) => `**${k.term}**: ${k.definition}`))),
     ...content.worked_examples.map((e) => part(`Example: ${e.problem}`, list([...e.step_by_step_solution, e.explanation]))),
@@ -31,9 +32,9 @@ const lessonAsText = ({ content }: Lesson): string => {
 };
 
 /** Saved text in the board's handwriting. The shared renderer is sized for chat bubbles, so sizes are set here. */
-const NoteBody: React.FC<{ body: string }> = ({ body }) => (
+const NoteBody: React.FC<{ note: LessonNote }> = ({ note }) => (
   <div className="break-words leading-relaxed text-heading [&_:is(h2,h3,h4)]:pt-3 [&_:is(h2,h3,h4)]:font-hand [&_:is(h2,h3,h4)]:text-2xl [&_:is(h2,h3,h4)]:text-ink-blue [&_code]:text-base [&_div]:text-lg [&_p]:text-lg [&_p]:leading-relaxed">
-    {renderMarkdownContent(body)}
+    {renderMarkdownContent(note.body, note.sources)}
   </div>
 );
 
@@ -114,7 +115,7 @@ export const LessonNotes: React.FC<{ courseId: number; lesson: Lesson; hidden: b
       {loaded && note && !writing && (
         <>
           <p role="status" className="text-sm text-muted">{savedOn(note)}</p>
-          <NoteBody body={note.body} />
+          <NoteBody note={note} />
         </>
       )}
     </section>
@@ -156,7 +157,7 @@ export const SavedNotes: React.FC<{ courseId: number; onOpenLesson: (itemId: num
             <span className="font-bold text-heading">{note.title}</span> <span className="block text-sm text-muted">{savedOn(note)}</span>
           </summary>
           <div className="space-y-4 border-t border-line p-4">
-            <NoteBody body={note.body} />
+            <NoteBody note={note} />
             <div className="flex flex-wrap gap-2">
               {note.item_id !== null && note.task_id !== null && (
                 <button type="button" className="btn-quiet" onClick={() => onOpenLesson(note.item_id!, note.task_id!)}>Open lesson</button>

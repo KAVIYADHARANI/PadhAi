@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { pageLabel } from "../../citations";
 import {
   AlertCircle,
   BookOpen,
@@ -46,9 +47,9 @@ export interface CompanionChatProps {
  * Lightweight inline markdown and citation renderer.
  * Ensures code blocks scroll horizontally INSIDE the block only,
  * and text wraps naturally with zero horizontal scrolling on bubbles.
- * With onCite, each page marker is a button that opens its source.
+ * A page marker shows its document's name, looked up in sources; with onCite it is a button that opens the source.
  */
-export function renderMarkdownContent(content: string, onCite?: (page: number) => void): React.ReactNode {
+export function renderMarkdownContent(content: string, sources?: SourceReference[], onCite?: (page: number) => void): React.ReactNode {
   const parts = content.split(/(```[\s\S]*?```)/g);
 
   return parts.map((part, pIdx) => {
@@ -80,21 +81,21 @@ export function renderMarkdownContent(content: string, onCite?: (page: number) =
           if (line.startsWith("### ")) {
             return (
               <h4 key={lIdx} className="font-bold text-heading text-xs pt-1">
-                {formatInline(line.slice(4), onCite)}
+                {formatInline(line.slice(4), sources, onCite)}
               </h4>
             );
           }
           if (line.startsWith("## ")) {
             return (
               <h3 key={lIdx} className="font-bold text-heading text-sm pt-1">
-                {formatInline(line.slice(3), onCite)}
+                {formatInline(line.slice(3), sources, onCite)}
               </h3>
             );
           }
           if (line.startsWith("# ")) {
             return (
               <h2 key={lIdx} className="font-bold text-heading text-base pt-1">
-                {formatInline(line.slice(2), onCite)}
+                {formatInline(line.slice(2), sources, onCite)}
               </h2>
             );
           }
@@ -104,7 +105,7 @@ export function renderMarkdownContent(content: string, onCite?: (page: number) =
             return (
               <div key={lIdx} className="flex items-start gap-1.5 ml-2 text-xs">
                 <span className="text-primary font-bold">•</span>
-                <span className="flex-1">{formatInline(line.trim().slice(2), onCite)}</span>
+                <span className="flex-1">{formatInline(line.trim().slice(2), sources, onCite)}</span>
               </div>
             );
           }
@@ -115,14 +116,14 @@ export function renderMarkdownContent(content: string, onCite?: (page: number) =
             return (
               <div key={lIdx} className="flex items-start gap-1.5 ml-2 text-xs">
                 <span className="text-primary font-semibold">{numMatch[1]}.</span>
-                <span className="flex-1">{formatInline(numMatch[2], onCite)}</span>
+                <span className="flex-1">{formatInline(numMatch[2], sources, onCite)}</span>
               </div>
             );
           }
 
           return (
             <p key={lIdx} className="text-xs leading-relaxed break-words">
-              {formatInline(line, onCite)}
+              {formatInline(line, sources, onCite)}
             </p>
           );
         })}
@@ -131,7 +132,7 @@ export function renderMarkdownContent(content: string, onCite?: (page: number) =
   });
 }
 
-function formatInline(str: string, onCite?: (page: number) => void): React.ReactNode[] {
+function formatInline(str: string, sources?: SourceReference[], onCite?: (page: number) => void): React.ReactNode[] {
   const tokens = str.split(/(`[^`]+`|\*\*[^*]+\*\*|\[(?:doc\s+)?p\.?\s*\d+\])/g);
   return tokens.map((token, tIdx) => {
     if (token.startsWith("`") && token.endsWith("`")) {
@@ -152,24 +153,26 @@ function formatInline(str: string, onCite?: (page: number) => void): React.React
       );
     }
     if (/^\[(?:doc\s+)?p\.?\s*\d+\]$/i.test(token)) {
+      const page = Number(token.match(/\d+/)![0]);
+      const label = pageLabel(page, sources);
       if (onCite) {
         return (
           <button
             key={tIdx}
             type="button"
-            onClick={() => onCite(Number(token.match(/\d+/)![0]))}
-            className="relative mx-0.5 min-h-0 min-w-0 rounded-full border border-primary/20 bg-primary-light px-1.5 py-0.5 text-xs font-medium text-primary underline after:absolute after:-inset-2"
+            onClick={() => onCite(page)}
+            className="relative mx-0.5 min-h-0 min-w-0 max-w-full rounded-xl border border-primary/20 bg-primary-light px-1.5 py-0.5 text-left text-xs font-medium text-primary underline after:absolute after:-inset-2"
           >
-            {token}
+            {label}
           </button>
         );
       }
       return (
         <span
           key={tIdx}
-          className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-primary-light text-primary border border-primary/20 text-xs font-medium mx-0.5"
+          className="mx-0.5 inline-block max-w-full rounded-xl border border-primary/20 bg-primary-light px-1.5 py-0.5 text-xs font-medium text-primary"
         >
-          {token}
+          {label}
         </span>
       );
     }
@@ -660,7 +663,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                   {isUser ? (
                     <p className="whitespace-pre-wrap break-words">{msg.content}</p>
                   ) : (
-                    renderMarkdownContent(bodyToRender, (page) => openPage(page, msg.sources))
+                    renderMarkdownContent(bodyToRender, msg.sources, (page) => openPage(page, msg.sources))
                   )}
                 </div>
 
@@ -673,7 +676,7 @@ export const CompanionChat: React.FC<CompanionChatProps> = ({
                     </span>
                     {(msg.sources?.length
                       ? msg.sources.map((src) => ({ label: `${src.document_name} p.${src.page}`, open: () => setCited({ page: src.page, sources: [src] }) }))
-                      : msg.citations.map((cite) => ({ label: cite, open: () => openPage(Number(cite.match(/\d+/)?.[0] ?? 0)) }))
+                      : msg.citations.map((cite) => Number(cite.match(/\d+/)?.[0] ?? 0)).map((page) => ({ label: pageLabel(page), open: () => openPage(page) }))
                     ).map((cite, cIdx) => (
                       <button
                         key={cIdx}

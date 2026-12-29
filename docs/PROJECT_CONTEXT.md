@@ -499,7 +499,7 @@ The in-app privacy page is `frontend/src/pages/PrivacyPage.tsx`.
 **Upload and storage**
 
 5. Scanned PDFs need the optional `indra-ocr` package; it has not been tested. Image uploads are rejected.
-6. PDFs uploaded before migration `014` show their random stored name in the file list and in sources. Upload them again to see the real name.
+6. The real name of a PDF uploaded before migration `014` was not kept; migration `016` names it after its course (for example `Biology.pdf`). Upload it again to see the real name.
 7. Uploaded files are stored on local disk only. S3/R2 storage is not built; the backend refuses to start with `STORAGE_BACKEND=s3`.
 
 **Chat**

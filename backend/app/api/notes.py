@@ -11,7 +11,9 @@ from app.db.session import get_db
 router = APIRouter(prefix="/api/courses/{course_id}/notes", tags=["notes"])
 
 
-def _response(note: LessonNote, item_id: int | None, task_id: str | None) -> LessonNoteResponse:
+def _response(
+    note: LessonNote, item_id: int | None, task_id: str | None, sources: list[dict] | None
+) -> LessonNoteResponse:
     return LessonNoteResponse(
         id=note.id,
         lesson_id=note.lesson_id,
@@ -19,6 +21,7 @@ def _response(note: LessonNote, item_id: int | None, task_id: str | None) -> Les
         task_id=task_id,
         title=note.title,
         body=note.body,
+        sources=sources or [],
         updated_at=note.updated_at,
     )
 
@@ -31,7 +34,7 @@ def list_notes(
     if not db.query(Course.id).filter(Course.id == course_id, Course.user_id == current_user.id).first():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found")
     rows = (
-        db.query(LessonNote, Lesson.roadmap_item_id, Lesson.task_id)
+        db.query(LessonNote, Lesson.roadmap_item_id, Lesson.task_id, Lesson.sources)
         .outerjoin(Lesson, Lesson.id == LessonNote.lesson_id)
         .filter(LessonNote.course_id == course_id, LessonNote.user_id == current_user.id)
         .order_by(LessonNote.updated_at.desc(), LessonNote.id.desc())
@@ -73,7 +76,7 @@ def save_note(
     note.title = lesson.title
     note.body = payload.body
     db.commit()
-    return _response(note, lesson.roadmap_item_id, lesson.task_id)
+    return _response(note, lesson.roadmap_item_id, lesson.task_id, lesson.sources)
 
 
 @router.delete("/{note_id}", status_code=status.HTTP_204_NO_CONTENT)

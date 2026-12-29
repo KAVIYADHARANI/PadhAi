@@ -343,6 +343,7 @@ export interface LessonNote {
   task_id: string | null;
   title: string;
   body: string;
+  sources: SourceReference[];
   updated_at: string;
 }
 

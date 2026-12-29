@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { renderMarkdownContent } from "./buddy/CompanionChat";
 import { MASCOT_NAME } from "../brand";
+import { listSources, sectionSources } from "../citations";
 import { api, ApiError } from "../services/api";
 import { speechService, useMuted, useSpeechRecognition } from "../services/voice";
 import type { BuddyState, QuizEvent } from "../buddy/types";
@@ -546,7 +547,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                       )}
                       {!!section.key_concepts?.length && <p className="remember font-hand text-xl text-ink-purple">Remember: {section.key_concepts.join(", ")}</p>}
                       <div className="flex flex-wrap items-center gap-3">
-                        {!!section.source_citations?.length && <span className="text-sm font-bold text-ink-blue">{section.source_citations.join(" ")}</span>}
+                        {!!section.source_citations?.length && <span className="text-sm font-bold text-ink-blue">{sectionSources(section.source_citations, lesson.sources)}</span>}
                         <button type="button" className="btn-quiet ml-auto text-sm" aria-pressed={isDone} onClick={() => handleToggleSectionComplete(section.id)}>
                           <CheckCircle2 size={18} aria-hidden className={isDone ? "text-success" : ""} /> <span>{isDone ? "Read" : "Mark as Read"}</span>
                         </button>
@@ -581,7 +582,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                       </div>
                     ))}
                     {!!lesson.sources?.length && (
-                      <p className="text-sm text-muted">From your documents: {lesson.sources.map((x) => `${x.document_name} p.${x.page}`).join(", ")}</p>
+                      <p className="text-sm text-muted">From your documents: {listSources(lesson.sources)}</p>
                     )}
 
                     {!!questions.length && (
@@ -643,9 +644,9 @@ export const LessonView: React.FC<LessonViewProps> = ({
                   {chatMessages.map((msg, idx) => (
                     <div key={idx} className={`rounded p-3 ${msg.role === "user" ? "ml-8 bg-primary-light" : "mr-8 border border-line bg-surface"}`}>
                       <p className="text-sm font-bold text-muted">{msg.role === "user" ? "You" : MASCOT_NAME}</p>
-                      {msg.role === "user" ? <p className="whitespace-pre-line">{msg.content}</p> : renderMarkdownContent(msg.content)}
+                      {msg.role === "user" ? <p className="whitespace-pre-line">{msg.content}</p> : renderMarkdownContent(msg.content, msg.sources)}
                       {!!msg.sources?.length && (
-                        <p className="mt-2 border-t border-line pt-2 text-sm text-ink-blue">Grounded in: {msg.sources.map((x) => `[${x.document_name} p.${x.page}]`).join(" ")}</p>
+                        <p className="mt-2 border-t border-line pt-2 text-sm text-ink-blue">Grounded in: {listSources(msg.sources)}</p>
                       )}
                     </div>
                   ))}

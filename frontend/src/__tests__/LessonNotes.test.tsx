@@ -16,6 +16,7 @@ vi.mock("../services/api", () => ({
 const lesson = {
   id: 5,
   title: "Calvin cycle",
+  sources: [{ document_name: "bio.pdf", page: 4 }],
   content: {
     introduction: "Plants fix carbon.",
     prerequisites: [],
@@ -29,7 +30,7 @@ const lesson = {
 } as unknown as Lesson;
 
 const note: LessonNote = {
-  id: 9, lesson_id: 5, item_id: 2, task_id: "d1t1", title: "Calvin cycle", body: "# My words\n- Three steps", updated_at: "2026-12-29T10:00:00Z",
+  id: 9, lesson_id: 5, item_id: 2, task_id: "d1t1", title: "Calvin cycle", body: "# My words\n- Three steps", sources: [{ document_name: "bio.pdf", page: 4 }], updated_at: "2026-12-29T10:00:00Z",
 };
 const box = () => screen.findByRole<HTMLTextAreaElement>("textbox", { name: "My notes" });
 
@@ -44,7 +45,7 @@ describe("Notes inside a lesson", () => {
   it("starts from the lesson's own text, so the student can change it", async () => {
     render(<LessonNotes courseId={1} lesson={lesson} hidden={false} />);
     const text = (await box()).value;
-    for (const part of ["Plants fix carbon.", "## 1. Three steps", "Fixation comes first.", "RuBisCO", "[doc p.4]", "- **RuBP**: A five-carbon sugar.", "Carbon becomes sugar.", "- Needs ATP."]) {
+    for (const part of ["Plants fix carbon.", "## 1. Three steps", "Fixation comes first.", "RuBisCO", "Source: bio.pdf p.4", "- **RuBP**: A five-carbon sugar.", "Carbon becomes sugar.", "- Needs ATP."]) {
       expect(text).toContain(part);
     }
   });
@@ -129,6 +130,12 @@ describe("Saved notes of a course", () => {
     // Only the note whose lesson still exists can open it.
     fireEvent.click(screen.getByRole("button", { name: "Open lesson", hidden: true }));
     expect(open).toHaveBeenCalledWith(2, "d1t1");
+  });
+
+  it("names the document in notes that still hold a page marker", async () => {
+    vi.mocked(api.getLessonNotes).mockResolvedValue([{ ...note, body: "Calvin [doc p.4]" }]);
+    render(<SavedNotes courseId={1} onOpenLesson={vi.fn()} />);
+    expect(await screen.findByText("bio.pdf p.4")).toBeInTheDocument();
   });
 
   it("deletes a note only after the student confirms", async () => {
