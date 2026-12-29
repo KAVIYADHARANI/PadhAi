@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft, ArrowRight, CheckCircle2, ChevronLeft, Code2, Copy, ExternalLink, Eye, Lightbulb, Pause,
   Play, RefreshCw, Send, Video, Volume2, XCircle,
-  Maximize2,
+  Maximize2, Pencil,
 } from "lucide-react";
 import { renderMarkdownContent } from "./buddy/CompanionChat";
 import { MASCOT_NAME } from "../brand";
@@ -13,6 +13,7 @@ import { useActiveReminder } from "../hooks/useActiveReminder";
 import { Tutor } from "./tutor/Tutor";
 import { CameraMonitor } from "./buddy/CameraMonitor";
 import { FlashcardsView } from "./FlashcardsView";
+import { LessonNotes } from "./LessonNotes";
 import { QuizView } from "./QuizView";
 import { Dialog, ErrorNote } from "./ui";
 import { MicButton, MuteButton, VoiceStatus } from "./VoiceInput";
@@ -40,7 +41,7 @@ interface LessonViewProps {
   onQuizEvent?: (event: QuizEvent) => void;
 }
 
-type Panel = "lesson" | "quiz" | "flashcards" | "resources" | "videos" | "exercises" | "reflection";
+type Panel = "lesson" | "notes" | "quiz" | "flashcards" | "resources" | "videos" | "exercises" | "reflection";
 
 const QUICK_PROMPTS = [
   "Explain this like I'm a beginner",
@@ -421,6 +422,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
       <nav aria-label="Lesson parts" className="flex shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-line px-3 sm:py-1 [&>button]:shrink-0 [&>button]:-outline-offset-2">
         {([
           ["lesson", "Lesson", 0],
+          ["notes", "My notes", 0],
           ["quiz", "Topic quiz", 0],
           ["flashcards", "Topic flashcards", 0],
           ["exercises", "Practice Exercises", content?.exercises.length],
@@ -489,7 +491,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
         {/* Reading column: the board, with its ask box and buttons lined up under the text. */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="relative flex min-h-0 flex-1 flex-col">
-        <main className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${panel === "lesson" ? "board" : ""}`}>
+        <main className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${panel === "lesson" || panel === "notes" ? "board" : ""}`}>
           <div className={`mx-auto max-w-3xl space-y-4 px-4 py-3 md:p-8 ${tutorOpen ? "" : "pb-40 md:pb-48 md:max-xl:pr-48"}`}>
             {(loading || generating) && (
               <div role="status" className="space-y-3">
@@ -501,10 +503,16 @@ export const LessonView: React.FC<LessonViewProps> = ({
             {error && !loading && <ErrorNote message={error} onRetry={loadLessonData} retryLabel="Retry" />}
             {saveError && <ErrorNote message={`Not saved: ${saveError}`} />}
 
+            {/* Stays mounted, so typed notes survive a look at the other parts. */}
+            {lesson && <LessonNotes key={lesson.id} courseId={course.id} lesson={lesson} hidden={!ready || panel !== "notes"} />}
+
             {ready && content && panel === "lesson" && (
               <div className="space-y-6 text-lg leading-relaxed text-heading">
                 <section className="space-y-3">
-                  <h2 className="font-hand text-3xl text-ink-purple"><span className="marker">Today's idea</span></h2>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="font-hand text-3xl text-ink-purple"><span className="marker">Today's idea</span></h2>
+                    <button type="button" className="btn-quiet text-base" onClick={() => setPanel("notes")}><Pencil size={18} aria-hidden /> Edit notes</button>
+                  </div>
                   <p>{content.introduction}</p>
                   {!!roadmapItem.learning_objectives?.length && (
                     <ul className="list-disc pl-6 text-base">{roadmapItem.learning_objectives.map((o) => <li key={o}>{o}</li>)}</ul>

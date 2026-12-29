@@ -78,6 +78,7 @@ Status words:
 | Flashcards | Question/answer cards with review dates | AI writes cards; duplicates are removed; SM-2 schedules reviews ([4.9](#49-sm-2-spaced-repetition)). | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23)) | `backend/app/ai/flashcards/flashcard_gen.py`, `backend/app/learning/srs.py` |
 | Study plan (roadmap) | Day-by-day plan | A fixed planner decides days, topics and minutes ([4.10](#410-study-planner)); AI only writes titles and descriptions. | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23)) | `backend/app/learning/planner.py`, `backend/app/ai/roadmap/roadmap_gen.py` |
 | Lessons | Notes, exercises and links for one plan task | Smart AI model plus optional web search (DuckDuckGo or Tavily) and YouTube search. | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23)) | `backend/app/ai/lesson/lesson_gen.py`, `backend/app/api/lessons.py` |
+| My lesson notes | The student's own copy of a lesson's notes, to change, add to and read later | Starts from the lesson text; saved as plain text, separate from the lesson, so "Regenerate Notes" or a new plan never changes it. Listed in the course's Notes tab. | Working in tests only | `backend/app/api/notes.py`, `frontend/src/components/LessonNotes.tsx` |
 | Dashboard | Due cards, focus trend, streak, mastery | Real numbers from `GET /api/dashboard`, using the student's browser time zone. Empty states when there is no data. | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23)) | `backend/app/api/dashboard.py`, `frontend/src/pages/DashboardPage.tsx` |
 | Weekly recap | Short summary of the week | Counts from the database; AI writes the wording only if there was activity. | Working ([second browser run](EVALUATION.md#31-second-browser-run-2026-12-23): the counts matched the activity) | `backend/app/ai/recap/recap_gen.py` |
 | Study buddy and Pomodoro | Timer, mascot, short messages, break suggestions | Rule engine in the browser; lines come from a fixed line bank. | Partly working. Sessions were saved in the browser run. All line-bank lines are still marked "review pending". | `frontend/src/buddy/engine.ts`, `frontend/src/components/buddy/` |
@@ -460,7 +461,7 @@ The browser run used OpenRouter's Llama 3.3 70B and Llama 3.1 8B. Groq moved to 
 
 - Account details from Firebase (user ID, email, display name).
 - Uploaded files (on the server's disk), their text chunks and embeddings.
-- Chat messages (**full text** is stored, so the history can be shown), quiz questions and answers, flashcards, plans, lessons.
+- Chat messages (**full text** is stored, so the history can be shown), quiz questions and answers, flashcards, plans, lessons, and the student's own lesson notes.
 - Study-session numbers only: Pomodoro count, `focus_avg`, `drowsy_minutes`, break outcomes.
 - AI usage counts (no text). Safety events (no text).
 - Request logs: method, route, status and time taken. Message text and document text are not logged.
@@ -477,7 +478,7 @@ The browser run used OpenRouter's Llama 3.3 70B and Llama 3.1 8B. Groq moved to 
 
 **Deleting data.**
 
-- Deleting a course deletes its documents, files, chunks, topics, quizzes, flashcards, plans, lessons, chats and sessions.
+- Deleting a course deletes its documents, files, chunks, topics, quizzes, flashcards, plans, lessons, lesson notes, chats and sessions.
 - `DELETE /api/me` deletes the account and everything linked to it.
 - Copies already sent to AI providers are under those providers' policies.
 

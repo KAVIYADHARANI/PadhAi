@@ -335,6 +335,17 @@ export interface LessonProgress {
   updated_at: string;
 }
 
+/** The student's own notes for a lesson. item_id and task_id are null once the lesson is gone. */
+export interface LessonNote {
+  id: number;
+  lesson_id: number | null;
+  item_id: number | null;
+  task_id: string | null;
+  title: string;
+  body: string;
+  updated_at: string;
+}
+
 export interface LessonProgressUpdateRequest {
   section_id?: string;
   section_completed?: boolean;

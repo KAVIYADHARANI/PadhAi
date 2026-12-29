@@ -775,6 +775,31 @@ class LessonProgress(Base):
     )
 
 
+class LessonNote(Base):
+    """A student's own notes for a lesson. They outlive it: a new plan replaces lessons."""
+
+    __tablename__ = "lesson_notes"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    course_id = Column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False)
+    lesson_id = Column(Integer, ForeignKey("lessons.id", ondelete="SET NULL"), nullable=True)
+    title = Column(String(255), nullable=False)
+    body = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False)
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        UniqueConstraint("lesson_id", name="uq_lesson_notes_lesson"),
+        Index("ix_lesson_notes_user_course", "user_id", "course_id"),
+    )
+
+
 class Flashcard(Base):
     """Spaced repetition flashcard generated from topic chunks."""
 

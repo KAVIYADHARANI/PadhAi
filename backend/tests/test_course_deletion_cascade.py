@@ -20,6 +20,7 @@ from app.db.models import (
     Document,
     Flashcard,
     Lesson,
+    LessonNote,
     LessonProgress,
     Mastery,
     Question,
@@ -130,6 +131,7 @@ def seed_complete_course(db_session, user_id: int, course_name: str, storage) ->
         completed=True,
     )
     db_session.add(lp)
+    db_session.add(LessonNote(course_id=course.id, lesson_id=lesson.id, user_id=user_id, title="Intro", body="My words"))
 
     thread = ChatThread(course_id=course.id, user_id=user_id)
     db_session.add(thread)
@@ -199,11 +201,13 @@ def test_full_course_cascade_deletion(client: TestClient, db_session, tmp_path):
     assert db_session.query(RoadmapItem).filter(RoadmapItem.course_id == course1.id).count() == 0
     assert db_session.query(Lesson).filter(Lesson.course_id == course1.id).count() == 0
     assert db_session.query(LessonProgress).filter(LessonProgress.course_id == course1.id).count() == 0
+    assert db_session.query(LessonNote).filter(LessonNote.course_id == course1.id).count() == 0
     assert db_session.query(ChatThread).filter(ChatThread.course_id == course1.id).count() == 0
     assert db_session.query(ChatMessageRecord).filter(ChatMessageRecord.course_id == course1.id).count() == 0
     assert db_session.query(StudySession).filter(StudySession.course_id == course1.id).count() == 0
 
     # Assert User 2's data is 100% UNTOUCHED
+    assert db_session.query(LessonNote).filter(LessonNote.course_id == course2.id).count() == 1
     assert storage.exists(file2_uri) is True
     assert db_session.query(Course).filter(Course.id == course2.id).count() == 1
     assert db_session.query(Document).filter(Document.course_id == course2.id).count() == 1

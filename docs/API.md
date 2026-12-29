@@ -130,6 +130,14 @@ When the backend runs locally, interactive docs are at `http://127.0.0.1:8000/do
 | PATCH | `…/lesson/progress` | Update sections, exercises, reflection, time, completion, quiz score |
 | POST | `…/lesson/chat` | Ask the tutor about this lesson (same chat graph, lesson context added). Optional `history`: up to 6 earlier messages, each `{"role", "content"}` |
 
+**The student's own lesson notes** (one note per lesson, up to 50,000 characters; no AI is used):
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/api/courses/{course_id}/notes` | All the student's notes in the course, last changed first. `item_id` and `task_id` say where the lesson opens; they are null once the lesson is gone |
+| PUT | `/api/courses/{course_id}/notes` | Create or replace the note of a lesson: `{"lesson_id", "body"}` |
+| DELETE | `/api/courses/{course_id}/notes/{note_id}` | Delete a note |
+
 ## Flashcards
 
 | Method | Path | What it does |

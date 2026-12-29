@@ -300,6 +300,22 @@ class LessonProgressResponse(BaseModel):
     updated_at: datetime
 
 
+class LessonNoteSave(BaseModel):
+    lesson_id: int
+    body: str = Field(..., max_length=50_000, pattern=r"\S")
+
+
+class LessonNoteResponse(BaseModel):
+    id: int
+    lesson_id: int | None
+    # Where the lesson opens; empty once the lesson is gone
+    item_id: int | None
+    task_id: str | None
+    title: str
+    body: str
+    updated_at: datetime
+
+
 class LessonProgressUpdateRequest(BaseModel):
     section_id: str | None = None
     section_completed: bool | None = None

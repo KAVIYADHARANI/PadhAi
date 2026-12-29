@@ -83,6 +83,7 @@ def delete_course(
         ChatThread,
         Flashcard,
         Lesson,
+        LessonNote,
         LessonProgress,
         Mastery,
         Question,
@@ -119,7 +120,8 @@ def delete_course(
     db.query(ChatMessageRecord).filter(ChatMessageRecord.course_id == course.id).delete(synchronize_session=False)
     db.query(ChatThread).filter(ChatThread.course_id == course.id).delete(synchronize_session=False)
 
-    # 5. Delete lessons and progress
+    # 5. Delete lessons, progress and the student's notes
+    db.query(LessonNote).filter(LessonNote.course_id == course.id).delete(synchronize_session=False)
     db.query(LessonProgress).filter(LessonProgress.course_id == course.id).delete(synchronize_session=False)
     db.query(Lesson).filter(Lesson.course_id == course.id).delete(synchronize_session=False)
 

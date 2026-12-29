@@ -13,6 +13,7 @@ import {
   FlashcardReviewResult,
   Lesson,
   LessonChatResponse,
+  LessonNote,
   LessonProgress,
   LessonProgressUpdateRequest,
   QuizResponse,
@@ -460,6 +461,21 @@ export const api = {
         body: JSON.stringify(payload),
       }
     );
+  },
+
+  async getLessonNotes(courseId: number): Promise<LessonNote[]> {
+    return request<LessonNote[]>(`/api/courses/${courseId}/notes`);
+  },
+
+  async saveLessonNote(courseId: number, lessonId: number, body: string): Promise<LessonNote> {
+    return request<LessonNote>(`/api/courses/${courseId}/notes`, {
+      method: "PUT",
+      body: JSON.stringify({ lesson_id: lessonId, body }),
+    });
+  },
+
+  async deleteLessonNote(courseId: number, noteId: number): Promise<void> {
+    await request<void>(`/api/courses/${courseId}/notes/${noteId}`, { method: "DELETE" });
   },
 
   async sendLessonChatMessage(

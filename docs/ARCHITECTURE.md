@@ -41,7 +41,7 @@ flowchart TB
 
     GW -->|HTTPS| LLMs["LLM providers:<br/>OpenRouter, Groq, Cerebras, Google AI Studio"]
     Gen -.->|lessons only| Web["DuckDuckGo / Tavily, YouTube Data API"]
-    Backend --> DB[("PostgreSQL 16 + pgvector<br/>21 tables")]
+    Backend --> DB[("PostgreSQL 16 + pgvector<br/>22 tables")]
     Ingest --> Disk[("Local file storage<br/>STORAGE_LOCAL_DIR")]
 ```
 
@@ -152,14 +152,14 @@ Notes:
 
 ## 4. Database
 
-PostgreSQL 16 with the `vector` extension. **21 application tables** plus `alembic_version`, created by Alembic migrations `001` to `013` (`backend/alembic/versions/`). Models: `backend/app/db/models.py`.
+PostgreSQL 16 with the `vector` extension. **22 application tables** plus `alembic_version`, created by Alembic migrations `001` to `015` (`backend/alembic/versions/`). Models: `backend/app/db/models.py`.
 
 | Group | Tables | Notes |
 |---|---|---|
 | Users and courses | `users`, `courses` | `users.firebase_uid` links to Firebase. A course holds `goal_days`, `hours_per_day`, `level`. |
 | Documents and search | `documents`, `chunks`, `topics`, `chunk_topics` | `chunks.embedding` is `halfvec(1024)` with an HNSW cosine index; `chunks.tsv` is a `tsvector` with a GIN index that Postgres generates from the heading and text; `chunks.page` is exact (one page per chunk); `topics.grouping_method` is `llm` or `heuristic`. |
 | Practice | `questions`, `attempts`, `mastery`, `flashcards` | `questions.source_chunk_ids` links each question to its chunks; `flashcards` hold SM-2 state (`reps`, `interval_days`, `ease_factor`, `due_date`). |
-| Plans and lessons | `roadmap_items`, `lessons`, `lesson_progress` | One `roadmap_items` row per day, with its tasks as JSON. |
+| Plans and lessons | `roadmap_items`, `lessons`, `lesson_progress`, `lesson_notes` | One `roadmap_items` row per day, with its tasks as JSON. `lesson_notes` hold the student's own text; `lesson_id` becomes null when a new plan removes the lesson, so the note stays. |
 | Chat and buddy | `chat_threads`, `chat_messages`, `study_sessions`, `break_events`, `buddy_state` | `chat_messages` store full message text and citations; `study_sessions` store only numbers. |
 | Accounting and safety | `llm_usage`, `rate_limit_events`, `guardrail_events` | No message or document text in any of these. |
 
